@@ -153,6 +153,17 @@
 
     <!-- Center workspace -->
     <section id="workspace">
+      <div id="businessCardSides" class="business-card-sides" role="group" aria-label="Business card sides" hidden>
+        <div class="business-card-side-heading">
+          <strong>Business card</strong>
+          <span>3.5 × 2 in · 1050 × 600 px · 300 DPI</span>
+        </div>
+        <div class="business-card-side-tabs" role="group" aria-label="Choose which side to design">
+          <button type="button" class="business-card-side-tab is-active" id="businessCardFront" aria-pressed="true" data-business-card-side="front"><i data-lucide="credit-card"></i><span>Front</span></button>
+          <button type="button" class="business-card-side-tab" id="businessCardBack" aria-pressed="false" data-business-card-side="back"><i data-lucide="contact"></i><span>Back</span></button>
+        </div>
+        <p class="business-card-side-note" id="businessCardSideNote">Design the front of your card. Switch to Back to create the reverse side independently.</p>
+      </div>
       <div id="precisionToolbar" class="precision-toolbar" role="toolbar" aria-label="Canvas precision tools">
         <button type="button" class="precision-drag-handle" id="precisionDragHandle" aria-label="Collapse precision tools; hold and drag to move" title="Click to collapse; hold and drag to move"><i data-lucide="grip"></i></button>
         <button type="button" class="precision-toggle" id="toggleGrid" aria-pressed="false" title="Show or hide the canvas grid"><i data-lucide="grid-3x3"></i><span>Grid</span></button>
@@ -218,6 +229,7 @@
           <label class="export-field" id="jpgQualityField"><span>JPEG quality <output id="studioQualityValue">92%</output></span><input id="studioQuality" type="range" min="60" max="100" value="92"></label>
           <label class="export-check" id="transparentField"><input id="studioTransparent" type="checkbox"><span><strong>Transparent background</strong><small>PNG only. Removes the page background colour. A full-page rectangle, image or gradient object remains part of the artwork.</small></span></label>
           <label class="export-field" id="pdfDpiField"><span>PDF print resolution</span><select id="studioDpi"><option value="72">72 DPI · Draft</option><option value="150">150 DPI · Standard</option><option value="300" selected>300 DPI · High quality</option><option value="600">600 DPI · Very high quality</option></select></label>
+          <label class="export-check" id="businessCardPdfField" hidden><input id="studioBusinessCardBothSides" type="checkbox" checked><span><strong>Export both sides</strong><small>Creates a two-page PDF: Front first, Back second. Turn off to export only the side currently selected.</small></span></label>
         </div>
         <aside class="export-summary">
           <div class="export-summary-icon" id="studioSummaryIcon" aria-hidden="true"><i data-lucide="file-image"></i></div>

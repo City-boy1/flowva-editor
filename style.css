@@ -427,3 +427,16 @@ body:not(.timeline-enabled) #exportMenu [data-export=\"video\"]{display:none!imp
 /* Preset-aware precision: a trim-margin overlay is only offered for print layouts. */
 body:not([data-design-profile="print"]) #toggleBleed[hidden]{display:none!important}
 #quickVideoExport[hidden]{display:none!important}
+
+
+/* Task 03.7.3 — dedicated two-sided business-card workspace */
+.business-card-sides{position:absolute;z-index:13;top:10px;right:10px;display:flex;align-items:center;gap:12px;max-width:calc(100% - 20px);padding:7px 9px;border:1px solid rgba(108,92,231,.18);border-radius:12px;background:rgba(255,255,255,.96);box-shadow:0 4px 18px rgba(35,30,70,.10);backdrop-filter:blur(9px)}
+.business-card-sides[hidden]{display:none!important}
+.business-card-side-heading{display:grid;gap:2px;min-width:0}.business-card-side-heading strong{font-size:10px;color:#302b49}.business-card-side-heading span{font-size:8.5px;color:#77718a;white-space:nowrap}
+.business-card-side-tabs{display:flex;gap:4px;padding:3px;border-radius:9px;background:#f2f0fb}
+.business-card-side-tab{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:31px;padding:6px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:#625d72;font-family:inherit;font-size:10px;font-weight:600;cursor:pointer}
+.business-card-side-tab svg{width:13px;height:13px}.business-card-side-tab.is-active{border-color:#ded8ff;background:#fff;color:#5747d0;box-shadow:0 1px 4px rgba(45,35,100,.08)}
+.business-card-side-note{position:absolute;top:calc(100% + 5px);right:0;margin:0;padding:5px 8px;border-radius:7px;background:rgba(45,40,65,.82);color:#fff;font-size:8px;line-height:1.35;max-width:235px;opacity:0;pointer-events:none;transition:opacity .15s}
+.business-card-sides:focus-within .business-card-side-note{opacity:1}
+@media(max-width:760px){.business-card-sides{top:7px;right:7px;gap:7px;padding:5px 6px}.business-card-side-heading strong{font-size:9px}.business-card-side-heading span{font-size:7px}.business-card-side-tab{min-height:29px;padding:5px 7px;font-size:9px}.business-card-side-note{max-width:190px}}
+@media(max-width:440px){.business-card-sides{gap:5px}.business-card-side-heading span{display:none}.business-card-side-tab{gap:3px;padding:5px 6px}.business-card-side-tab svg{width:12px;height:12px}}

@@ -46,7 +46,7 @@ const COLORS = { purple: '#6C5CE7', dark: '#2D3436', light: '#F8F9FA' };
 const BLANK_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 // Custom properties we add to every object (saved in JSON, used by timeline/layers)
 const PROPS = ['fvId','fvName','fvType','fvStart','fvEnd','fvAnim','fvLocked','fvFontData','fvShadowPreset',
-               'fvOriginalImageWidth','fvOriginalImageHeight','fvCropScaleX','fvCropScaleY','fvCropAppliedScaleX','fvCropAppliedScaleY','fvImageMask','fvImageAdjustments','fvTextEffectPreset','fvTextEffectOriginalFill','fvTextEffectOriginalStroke','fvTextEffectOriginalStrokeWidth','fvTextEffectOriginalShadow',
+               'fvBusinessCardSide','fvLayerVisible','fvOriginalImageWidth','fvOriginalImageHeight','fvCropScaleX','fvCropScaleY','fvCropAppliedScaleX','fvCropAppliedScaleY','fvImageMask','fvImageAdjustments','fvTextEffectPreset','fvTextEffectOriginalFill','fvTextEffectOriginalStroke','fvTextEffectOriginalStrokeWidth','fvTextEffectOriginalShadow',
                'lockMovementX','lockMovementY','lockRotation','lockScalingX','lockScalingY','hasControls'];
 
 const $  = (s, r = document) => r.querySelector(s);
@@ -84,6 +84,7 @@ const S = {
   brand: JSON.parse(localStorage.getItem('flowva_brand') || 'null') || { colors: [COLORS.purple, COLORS.dark, COLORS.light, '#fdcb6e', '#00b894'], logos: [] },
   uploads: [],
 };
+let activeBusinessCardSide = 'front';
 const media = {};        // fvId -> { type:'video'|'lottie', el, anim }
 const audioTracks = [];  // { id, name, el, start, dur, node }
 const tl = { t: 0, duration: 10, playing: false, preview: false, base: new Map(), pps: 80, last: 0, raf: 0, onEnd: null };
@@ -300,6 +301,13 @@ canvas.on('object:added', e => {
   if (o.fvStart == null) o.fvStart = 0;
   if (o.fvEnd == null) o.fvEnd = tl.duration;
   if (!o.fvAnim) o.fvAnim = 'none';
+  if (document.body.classList.contains('business-card-active')) {
+    // A user-created duplicate or paste belongs to the side currently being edited.
+    // During project restore, preserve the side tag already stored in the file.
+    if (!S.restoring) o.fvBusinessCardSide = activeBusinessCardSide;
+    else if (!o.fvBusinessCardSide) o.fvBusinessCardSide = 'front';
+    if (o.fvLayerVisible == null) o.fvLayerVisible = true;
+  }
   o.fvName = defaultName(o);
   commit();
 });
@@ -335,6 +343,7 @@ function snapshot() {
     schemaVersion: 1,
     workspaceId: activeWorkspaceContext?.workspaceId || 'graphic-design',
     presetId: activeWorkspaceContext?.presetId || null,
+    ...(activeCreatePreset?.id === 'business-card' ? { businessCardActiveSide: activeBusinessCardSide } : {}),
   };
   return json;
 }
@@ -374,6 +383,7 @@ function dataUrlToBlob(dataUrl) {
   return new Blob([bytes], { type: mime });
 }
 function restore(json, done) {
+  if (json?.flowva?.businessCardActiveSide === 'front' || json?.flowva?.businessCardActiveSide === 'back') activeBusinessCardSide = json.flowva.businessCardActiveSide;
   S.restoring = true;
   canvas.discardActiveObject();
   canvas.loadFromJSON(json, () => {
@@ -397,7 +407,8 @@ function restore(json, done) {
     if (json.size && (json.size.w !== canvas.getWidth() || json.size.h !== canvas.getHeight())) resizeCanvas(json.size.w, json.size.h);
     if (json.duration) { tl.duration = json.duration; $('#durInput').value = json.duration; }
     S.restoring = false;
-    canvas.requestRenderAll(); refreshUI(); renderProps(); done && done();
+    applyBusinessCardSideVisibility();
+    canvas.requestRenderAll(); refreshUI(); renderProps(); renderBusinessCardSideControls(); done && done();
   }, (o, obj) => {
     if ((obj.fvType === 'video' || obj.fvType === 'lottie') && media[obj.fvId]) {
       sizeVideoEl(media[obj.fvId].el);
@@ -562,6 +573,8 @@ async function openProject(json) {
   endPreview();
   try {
     await hydrateProjectMedia(json);
+    if (json?.flowva?.businessCardActiveSide === 'front' || json?.flowva?.businessCardActiveSide === 'back') activeBusinessCardSide = json.flowva.businessCardActiveSide;
+    else activeBusinessCardSide = 'front';
     applyProjectWorkspaceContext(json);
     restore(json, () => {
       if (json.name) $('#projectName').value = json.name;
@@ -1621,7 +1634,9 @@ $('#sizeSelect').onchange = e => { if (e.target.value === 'custom') return; cons
 /* --- layers list --- */
 let layerItems = [];
 function renderLayers() {
-  const list = $('#layersList'), objs = canvas.getObjects().slice().reverse(), act = canvas.getActiveObjects();
+  const list = $('#layersList'), allObjects = canvas.getObjects();
+  const objs = (document.body.classList.contains('business-card-active') ? allObjects.filter(o => (o.fvBusinessCardSide || 'front') === activeBusinessCardSide) : allObjects).slice().reverse();
+  const act = canvas.getActiveObjects();
   layerItems = objs;
   list.innerHTML = objs.length ? objs.map((o, i) => `<li class="layer ${act.includes(o) ? 'active' : ''}" data-i="${i}"><i data-lucide="${typeIcon(o)}"></i>
     <span class="lname">${esc(o.fvName)}</span>
@@ -1637,7 +1652,7 @@ $('#layersList').addEventListener('click', e => {
   const li = e.target.closest('.layer'); if (!li) return; const o = layerItems[li.dataset.i]; if (!o) return;
   const btn = e.target.closest('[data-l]'); endPreview();
   if (btn) {
-    if (btn.dataset.l === 'vis') { o.visible = o.visible === false; canvas.discardActiveObject(); }
+    if (btn.dataset.l === 'vis') { o.fvLayerVisible = o.visible === false; o.visible = o.fvLayerVisible; canvas.discardActiveObject(); }
     if (btn.dataset.l === 'lock') setLock(o, !o.fvLocked);
     if (btn.dataset.l === 'del') { canvas.remove(o); }
     canvas.requestRenderAll(); commit(); return;
@@ -1709,6 +1724,8 @@ bindPrecisionToggle('toggleBleed', () => bleedVisible, value => { bleedVisible =
     grip.title = collapsed ? 'Click to expand precision tools; hold and drag to move' : 'Click to collapse; hold and drag to move';
   };
   const toggleCollapsed = () => setCollapsed(!bar.classList.contains('is-collapsed'));
+  // Start compact so precision controls never obscure preset-specific controls.
+  setCollapsed(true);
   grip.addEventListener('pointerdown', e => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     const r = bar.getBoundingClientRect(), w = workspace.getBoundingClientRect();
@@ -2069,8 +2086,26 @@ async function exportAs(fmtName, options = {}) {
       const dpi = clamp(Number(options.dpi || 300), 72, 600);
       const mmW = W / dpi * 25.4, mmH = H / dpi * 25.4;
       const pdf = new jsPDF({ orientation: W > H ? 'l' : 'p', unit: 'mm', format: [mmW, mmH], compress: true });
-      pdf.addImage(canvasExportDataUrl('png', 1, 1, false), 'PNG', 0, 0, mmW, mmH);
-      pdf.setProperties({ title: name, subject: `Print-ready artwork · ${dpi} DPI`, creator: 'FlowvaEditor' }); blob = pdf.output('blob'); mime = 'application/pdf';
+      const isTwoSidedCard = activeCreatePreset?.id === 'business-card' && options.businessCardBothSides === true;
+      const originalSide = activeBusinessCardSide;
+      const sides = isTwoSidedCard ? ['front', 'back'] : [originalSide];
+      try {
+        for (let index = 0; index < sides.length; index++) {
+          if (isTwoSidedCard) {
+            activeBusinessCardSide = sides[index];
+            applyBusinessCardSideVisibility();
+            canvas.renderAll();
+          }
+          const pageArtwork = canvasExportDataUrl('png', 1, 1, false);
+          if (index > 0) pdf.addPage([mmW, mmH], W > H ? 'l' : 'p');
+          pdf.addImage(pageArtwork, 'PNG', 0, 0, mmW, mmH);
+        }
+      } finally {
+        activeBusinessCardSide = originalSide;
+        if (activeCreatePreset?.id === 'business-card') applyBusinessCardSideVisibility();
+        canvas.requestRenderAll();
+      }
+      pdf.setProperties({ title: name, subject: `${isTwoSidedCard ? 'Two-sided business card · front and back · ' : 'Print-ready artwork · '}${dpi} DPI`, creator: 'FlowvaEditor' }); blob = pdf.output('blob'); mime = 'application/pdf';
     } else if (fmtName === 'video') {
       showBusy('Recording video…', 0); const r = await recordVideo(); blob = r.blob; mime = r.mime; ext = r.ext; hideBusy();
     } else {
@@ -2101,7 +2136,7 @@ const EXPORT_PRESENTATION = {
   jpg:  { icon: 'image', title: 'JPEG image', output: 'Pixel dimensions', background: 'Flattened background', note: 'Compressed image output. Transparency is not supported.' },
   webp: { icon: 'globe', title: 'WebP image', output: 'Pixel dimensions', background: 'Flattened background', note: 'Web-optimised raster output. Transparency depends on browser encoder support.' },
   svg:  { icon: 'shapes', title: 'SVG vector artwork', output: 'Scalable SVG', background: 'Artwork objects retained', note: 'Scales without pixelation. Raster images remain embedded raster content and some effects may vary.' },
-  pdf:  { icon: 'file-text', title: 'PDF document', output: 'PDF page size', background: 'Artwork background included', note: 'Single-page PDF with rasterised canvas artwork; not an editable vector PDF or PDF/X file.' }
+  pdf:  { icon: 'file-text', title: 'PDF document', output: 'PDF page size', background: 'Artwork background included', note: 'Rasterised PDF. Business cards can be exported as a two-page PDF (front then back); not an editable vector PDF or PDF/X file.' }
 };
 function updateStudioSummary() {
   if (!exportStudio) return;
@@ -2112,6 +2147,8 @@ function updateStudioSummary() {
   $('#jpgQualityField').hidden = !['jpg','webp'].includes(format);
   $('#transparentField').hidden = format !== 'png';
   $('#pdfDpiField').hidden = format !== 'pdf';
+  const businessCardPdfField = $('#businessCardPdfField');
+  if (businessCardPdfField) businessCardPdfField.hidden = format !== 'pdf' || activeCreatePreset?.id !== 'business-card';
   $('#studioCanvasSize').textContent = `${W} × ${H} px`;
   $('#studioOutputSize').textContent = format === 'pdf' ? `${(W / dpi * 25.4).toFixed(1)} × ${(H / dpi * 25.4).toFixed(1)} mm` : format === 'svg' ? 'Scalable vector document' : `${outW} × ${outH} px`;
   $('#studioPrintSize').textContent = format === 'pdf' ? `${(W / dpi).toFixed(2)} × ${(H / dpi).toFixed(2)} in · ${dpi} DPI` : format === 'svg' ? 'Resolution-independent' : format === 'png' && $('#studioTransparent').checked ? 'Transparent page background' : 'Pixel-based output';
@@ -2121,7 +2158,13 @@ function updateStudioSummary() {
   const icon = document.createElement('i'); icon.setAttribute('data-lucide', presentation.icon); $('#studioSummaryIcon').append(icon);
   $('#studioSummaryIcon').setAttribute('aria-label', `${presentation.title} icon`);
   $('#studioSummaryTitle').textContent = `${presentation.title} summary`;
-  $('#studioSummaryNote').textContent = presentation.note;
+  $('#studioSummaryNote').textContent = format === 'pdf' && activeCreatePreset?.id === 'business-card' && $('#studioBusinessCardBothSides')?.checked
+    ? 'Two-page PDF: Front on page 1 and Back on page 2. Each side is exported independently at the selected DPI. Raster artwork; not PDF/X.'
+    : presentation.note;
+  if (format === 'pdf' && activeCreatePreset?.id === 'business-card' && $('#studioBusinessCardBothSides')?.checked) {
+    $('#studioOutputSize').textContent += ' · 2 pages';
+    $('#studioPrintSize').textContent += ' per side';
+  }
   icons();
 }
 function openExportStudio() {
@@ -2130,6 +2173,8 @@ function openExportStudio() {
   $('#studioWidth').value = canvas.getWidth();
   $('#studioQuality').value = 92; $('#studioTransparent').checked = activeCreatePreset?.designProfile === 'identity';
   $('#studioDpi').value = '300';
+  const businessCardPdf = $('#studioBusinessCardBothSides');
+  if (businessCardPdf) businessCardPdf.checked = true;
   updateStudioSummary(); exportStudio.hidden = false; exportStudio.setAttribute('aria-hidden','false');
   document.body.classList.add('export-studio-open'); $('#closeExportStudio').focus(); icons();
 }
@@ -2142,11 +2187,14 @@ $('#closeExportStudio').onclick = closeExportStudio;
 $('#cancelExportStudio').onclick = closeExportStudio;
 exportStudio.addEventListener('click', e => { if (e.target === exportStudio) closeExportStudio(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !exportStudio.hidden) closeExportStudio(); });
-['studioFormat','studioWidth','studioQuality','studioTransparent','studioDpi'].forEach(id => $('#'+id).addEventListener('input', updateStudioSummary));
+['studioFormat','studioWidth','studioQuality','studioTransparent','studioDpi','studioBusinessCardBothSides'].forEach(id => { const node = $('#'+id); if (node) node.addEventListener('input', updateStudioSummary); });
 $('#studioDpi').addEventListener('change', updateStudioSummary);
 $('#runStudioExport').onclick = async () => {
   const format = $('#studioFormat').value;
-  const opts = format === 'pdf' ? { dpi: Number($('#studioDpi').value) } : {
+  const opts = format === 'pdf' ? {
+    dpi: Number($('#studioDpi').value),
+    businessCardBothSides: activeCreatePreset?.id === 'business-card' && !!$('#studioBusinessCardBothSides')?.checked,
+  } : {
     width: studioDimensions().outW, quality: Number($('#studioQuality').value), transparent: format === 'png' && $('#studioTransparent').checked,
   };
   closeExportStudio(); await exportAs(format, opts);
@@ -2219,9 +2267,54 @@ function refreshWorkspaceContextLabel() {
   const contextNode = $('#workspaceContext');
   if (contextNode) contextNode.setAttribute('aria-label', `${workspaceName}, ${presetName}, ${dimensions}`);
 }
+function applyBusinessCardSideVisibility() {
+  const isBusinessCard = activeCreatePreset?.id === 'business-card';
+  canvas.getObjects().forEach(obj => {
+    if (isBusinessCard) {
+      if (!obj.fvBusinessCardSide) obj.fvBusinessCardSide = 'front';
+      if (obj.fvLayerVisible == null) obj.fvLayerVisible = obj.visible !== false;
+      obj.visible = obj.fvBusinessCardSide === activeBusinessCardSide && obj.fvLayerVisible !== false;
+    } else if (obj.fvLayerVisible != null) {
+      obj.visible = obj.fvLayerVisible !== false;
+    }
+  });
+  renderBusinessCardSideControls();
+}
+function renderBusinessCardSideControls() {
+  const host = $('#businessCardSides');
+  if (!host) return;
+  const enabled = activeCreatePreset?.id === 'business-card';
+  host.hidden = !enabled;
+  if (!enabled) return;
+  $$('[data-business-card-side]', host).forEach(button => {
+    const active = button.dataset.businessCardSide === activeBusinessCardSide;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+    button.tabIndex = 0;
+  });
+  const note = $('#businessCardSideNote');
+  if (note) note.textContent = activeBusinessCardSide === 'front'
+    ? 'Design the front of your card. Switch to Back to create the reverse side independently.'
+    : 'Design the reverse side. Front-side objects stay separate and will not appear here.';
+}
+function switchBusinessCardSide(side) {
+  if (activeCreatePreset?.id !== 'business-card' || !['front', 'back'].includes(side) || side === activeBusinessCardSide) return;
+  endPreview();
+  canvas.discardActiveObject();
+  activeBusinessCardSide = side;
+  applyBusinessCardSideVisibility();
+  canvas.requestRenderAll();
+  renderLayers(); renderProps();
+  commit();
+}
+$$('[data-business-card-side]').forEach(button => {
+  button.addEventListener('click', () => switchBusinessCardSide(button.dataset.businessCardSide));
+});
 function applyWorkspaceContext(workspaceId, presetId) {
   activeWorkspaceContext = resolveWorkspaceContext(workspaceId, presetId);
   activeCreatePreset = activeWorkspaceContext.preset;
+  document.body.classList.toggle('business-card-active', activeCreatePreset?.id === 'business-card');
+  applyBusinessCardSideVisibility();
   const timelineEnabled = !!activeWorkspaceContext.workspace && activeWorkspaceContext.workspace.editorType === 'timeline-canvas' && (!activeCreatePreset || activeCreatePreset.timeline !== false);
   document.body.classList.toggle('timeline-enabled', timelineEnabled);
   document.body.classList.toggle('preset-static', !timelineEnabled);
@@ -2265,7 +2358,9 @@ $('#projectInput').onchange = async e => { const f = e.target.files[0]; if (f) {
 $('#btnNew').onclick = () => {
   if (canvas.getObjects().length && !confirm('Start a new design? Unsaved changes will be lost.')) return;
   endPreview(); clearAll();
+  activeBusinessCardSide = 'front';
   resizeCanvas(activeCreatePreset?.width || 1080, activeCreatePreset?.height || 1080);
+  applyBusinessCardSideVisibility();
   $('#projectName').value = activeCreatePreset ? `Untitled ${activeCreatePreset.title.toLowerCase()}` : 'Untitled design';
   workspaceProjectId = null;
   const cleanUrl = new URL(location.href); cleanUrl.searchParams.delete('project_id');
