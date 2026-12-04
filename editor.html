@@ -9,8 +9,9 @@
   <!-- Typography is self-hosted in assets/fonts; no external font CDN is required. -->
   <link rel="preload" href="assets/fonts/Inter-Regular.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="vendor/toastify.css" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; connect-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'" />
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; connect-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.png" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="responsive.css" />
 </head>
@@ -21,7 +22,7 @@
   <header id="topbar">
     <div class="brand">
       <a href="index.html" class="logo" title="Back to FlowvaEditor workspace" aria-label="Back to workspace"><img
-          src="assets/favicon.png" alt="" width="30" height="30"></a>
+          src="assets/.png" alt="" width="30" height="30"></a>
     </div>
 
     <button class="icon-btn" id="btnNew" title="New design"><i data-lucide="file-plus"></i></button>
@@ -45,15 +46,16 @@
     <span class="divider"></span>
     <button class="icon-btn" id="btnOpenProject" title="Open a Flowva project (.flowva)"><i
         data-lucide="folder-open"></i></button>
-    <button class="ghost" id="btnSave" aria-label="Save static design to this browser"
-      title="Save static design · Ctrl+S"><i data-lucide="save"></i> Save</button>
+    <button class="ghost" id="btnSave" aria-label="Save design to this browser" title="Save design · Ctrl+S"><i
+        data-lucide="save"></i> Save</button>
     <button class="icon-btn" id="btnDownloadProject" aria-label="Download editable .flowva project"
       title="Download portable .flowva with media"><i data-lucide="file-down"></i></button>
     <button class="ghost" id="btnCloudSave" title="Save this project to your Flowva workspace">Save to
       workspace</button>
 
     <button class="primary" id="exportBtn"><i data-lucide="download"></i> Export</button>
-    <button class="ghost" data-export="video" id="quickVideoExport" hidden><i data-lucide="film"></i> Export video</button>
+    <button class="ghost" data-export="video" id="quickVideoExport" hidden><i data-lucide="film"></i> Export
+      video</button>
   </header>
 
   <!-- ===================== MAIN ===================== -->
@@ -78,15 +80,124 @@
 
       <section class="panel" data-panel="elements">
         <h3>Elements</h3>
+        <div class="design-toolkit" id="designToolkit" aria-label="Shared design toolkit">
+          <div id="flyerBlocks">
+            <h4>Flyer building blocks</h4>
+            <div class="flyer-component-grid">
+              <button type="button" class="flyer-component" data-flyer-component="headline"><i
+                  data-lucide="type"></i><span><strong>Headline</strong></span></button>
+              <button type="button" class="flyer-component" data-flyer-component="event"><i
+                  data-lucide="calendar-days"></i><span><strong>Event details</strong></span></button>
+              <button type="button" class="flyer-component" data-flyer-component="product"><i
+                  data-lucide="package"></i><span><strong>Product spotlight</strong></span></button>
+              <button type="button" class="flyer-component" data-flyer-component="sale"><i
+                  data-lucide="tags"></i><span><strong>Sale / discount</strong></span></button>
+              <button type="button" class="flyer-component" data-flyer-component="menu"><i
+                  data-lucide="utensils"></i><span><strong>Food / menu special</strong></span></button>
+              <button type="button" class="flyer-component" data-flyer-component="property"><i
+                  data-lucide="house"></i><span><strong>Property listing</strong></span></button>
+              <button type="button" class="flyer-component" data-flyer-component="service"><i
+                  data-lucide="briefcase-business"></i><span><strong>Service promotion</strong></span></button>
+              <button type="button" class="flyer-component" data-flyer-component="contact"><i
+                  data-lucide="contact"></i><span><strong>Contact footer</strong></span></button>
+            </div>
+          </div>
+          <h4 class="flyer-subhead">Curves &amp; shapes</h4>
+          <div id="flyerDecorGrid" class="flyer-decor-grid" aria-label="Flyer decorative vector elements"></div>
+          <h4 class="flyer-subhead">Photo frames</h4>
+          <div id="flyerPhotoGrid" class="flyer-decor-grid" aria-label="Shared photo frames">
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-rounded"><i
+                data-lucide="square"></i><span>Rounded</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-circle"><i
+                data-lucide="circle"></i><span>Circle</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-pill"><i
+                data-lucide="pill"></i><span>Pill</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-arch"><svg class="shape-icon-svg"
+                viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 21V11a8 8 0 0 1 16 0v10" />
+              </svg><span>Arch</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-starburst"><i
+                data-lucide="sun"></i><span>Starburst</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-blob"><svg class="shape-icon-svg"
+                viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M11 2.8c3.5-.6 5.3 1.2 6.2 3.8 3.4.4 5.2 2.6 4.3 5.7.7 3.1-1.1 5.5-4.2 6.1-1.4 2.6-4.3 3.6-6.9 2.1-3.2.6-5.6-1.3-5.5-4.4-2-2.4-1.3-5.4 1.5-7C6.6 5.4 8.1 3.1 11 2.8Z" />
+              </svg><span>Organic blob</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-polaroid"><i
+                data-lucide="image"></i><span>Polaroid</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-film"><i
+                data-lucide="film"></i><span>Film strip</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-double"><i
+                data-lucide="panels-top-left"></i><span>Double line</span></button>
+          </div>
+          <div class="flyer-texture-controls"
+            style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 12px">
+            <label class="f" style="flex:1;min-width:120px"><span>Texture colour</span><input id="flyerTextureColor"
+                type="color" value="#6C5CE7" aria-label="Texture colour"></label>
+            <label class="f" style="flex:2;min-width:150px"><span>Strength <output
+                  id="flyerTextureOpacityValue">70%</output></span><input id="flyerTextureOpacity" type="range" min="10"
+                max="100" value="70" aria-label="Texture strength"></label>
+          </div>
+          <div id="flyerTextureGrid" class="flyer-decor-grid" aria-label="Flyer texture effects">
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="watercolor"><i
+                data-lucide="paintbrush"></i><span>Watercolour wash</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="paper-grain"><i
+                data-lucide="file-text"></i><span>Paper grain</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="halftone"><i
+                data-lucide="circle-dot"></i><span>Halftone dots</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="dot-gradient"><i
+                data-lucide="grid-3x3"></i><span>Dotted fade</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="ink-splatter"><i
+                data-lucide="droplets"></i><span>Ink splatter</span></button>
+          </div>
+          <h4 class="flyer-subhead">Typography</h4>
+          <div class="flyer-decor-grid" aria-label="Flyer typography effects">
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="curved-text"><i
+                data-lucide="type"></i><span>Curved text</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="outlined-text"><i
+                data-lucide="type-outline"></i><span>Hollow display text</span></button>
+          </div>
+          <h4 class="flyer-subhead">Borders &amp; accents</h4>
+          <div class="flyer-decor-grid" aria-label="Flyer borders and accents">
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="inset-frame"><i
+                data-lucide="frame"></i><span>Inset line frame</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="glass-card"><i
+                data-lucide="square-stack"></i><span>Frosted glass card</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="slashes"><i
+                data-lucide="sliders-horizontal"></i><span>Angled slashes</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="micro-sparkles"><i
+                data-lucide="sparkles"></i><span>Micro sparkles</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="micro-dots"><i
+                data-lucide="ellipsis"></i><span>Dot clusters</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="corner-brackets"><i
+                data-lucide="scan"></i><span>Corner brackets</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="accent-divider"><i
+                data-lucide="minus"></i><span>Accent divider</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="burst-rays"><i
+                data-lucide="sun"></i><span>Sunburst rays</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="plus-grid"><i
+                data-lucide="plus"></i><span>Plus-sign grid</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="squiggle"><i
+                data-lucide="waves"></i><span>Squiggle lines</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="botanical"><i
+                data-lucide="sprout"></i><span>Botanical line art</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="mini-stars"><i
+                data-lucide="star"></i><span>Mini starbursts</span></button>
+          </div>
+        </div>
         <h4>Shapes &amp; vector elements</h4>
-        <p class="hint shape-library-hint">Add an editable shape, then customize its fill, outline, corners and effects in Properties.</p>
+        <p class="hint shape-library-hint">Add an editable shape, then customize its fill, outline, corners and effects
+          in Properties.</p>
         <div id="shapeGrid" class="grid3"></div>
         <h4>Gradient backgrounds</h4>
         <div id="gradGrid" class="grid3"></div>
         <div class="gradient-studio" id="gradientStudio">
           <div class="gradient-studio-head"><strong>Custom gradient</strong><span>Build your own fill</span></div>
           <label class="f full"><span>Gradient type</span>
-            <select id="customGradientType"><option value="linear">Linear</option><option value="radial">Radial</option></select>
+            <select id="customGradientType">
+              <option value="linear">Linear</option>
+              <option value="radial">Radial</option>
+            </select>
           </label>
           <label class="f full" id="gradientAngleWrap"><span>Angle <output id="gradientAngleValue">135°</output></span>
             <input id="customGradientAngle" type="range" min="0" max="360" step="1" value="135" />
@@ -96,7 +207,8 @@
             <button type="button" class="ghost" id="addGradientStop">+ Add stop</button>
             <button type="button" class="ghost" id="resetGradientStops">Reset</button>
           </div>
-          <button type="button" class="ghost wide" id="randomGradient"><i data-lucide="shuffle"></i> Generate a random gradient</button>
+          <button type="button" class="ghost wide" id="randomGradient"><i data-lucide="shuffle"></i> Generate a random
+            gradient</button>
           <div class="gradient-preview" id="customGradientPreview" aria-label="Custom gradient preview"></div>
           <div class="gradient-apply-actions">
             <button type="button" class="ghost wide" id="applyGradientToSelection">Apply to selection</button>
@@ -104,19 +216,33 @@
           </div>
           <p class="hint">Choose 2–5 colour stops. The gradient is editable and saved with your design.</p>
         </div>
-        <h4>Icons</h4>
-        <div id="iconGrid" class="grid4"></div>
+        <h4>Icon library</h4>
+        <div class="flyer-icon-controls">
+          <select id="designIconStyle" aria-label="Icon style">
+            <option value="line">Outline</option>
+            <option value="duotone">Duotone</option>
+            <option value="badge">Badge</option>
+          </select>
+          <input id="designIconColor" type="color" value="#6C5CE7" aria-label="Icon accent colour">
+          <input id="designIconSearch" type="search" placeholder="Find an icon…" aria-label="Search icons">
+        </div>
+        <div id="iconGrid" class="flyer-decor-grid" aria-label="Shared design icon library"></div>
         <h4>Stickers</h4>
         <div id="emojiGrid" class="grid4"></div>
       </section>
 
       <section class="panel" data-panel="text">
         <h3>Add text</h3>
-        <p class="hint">Add text, then choose a ready-made appearance below or fine-tune its shadow in Properties.</p>
+        <p class="hint">Add text, then style it in Properties.</p>
         <button class="text-add h1" data-text="heading">Add a heading</button>
         <button class="text-add h2" data-text="sub">Add a subheading</button>
         <button class="text-add h3" data-text="body">Add body text</button>
         <div id="textEffectPanel" class="text-effect-panel"></div>
+        <div class="font-upload-row"><input id="customFontInput" type="file"
+            accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden><button type="button"
+            class="ghost wide" id="uploadFontButton"><i data-lucide="upload"></i> Upload your font</button><small>TTF,
+            OTF, WOFF or WOFF2 · max 12 MB</small></div>
+        <div id="customFontLibrary" class="custom-font-library" hidden></div>
       </section>
 
       <section class="panel" data-panel="uploads">
@@ -125,14 +251,11 @@
         <div id="dropZone"><i data-lucide="mouse-pointer-click"></i>
           <p>or drag &amp; drop files here</p>
         </div>
-        <p class="hint">
-          <b>Works with:</b> PNG, JPG, WEBP, SVG (Illustrator), PSD (Photoshop, layers stay editable),
-          Lottie JSON (After Effects via Bodymovin), MP4/WEBM video (Sora, Runway…), MP3/WAV audio.
-        </p>
+        <p class="hint">Images, SVG, PSD, Lottie, video and audio files are supported.</p>
         <h4>Recent uploads</h4>
         <div id="uploadList" class="grid2"></div>
         <h4>Asset Library</h4>
-        <p class="hint">Add an asset directly to the design you are currently editing.</p>
+        <p class="hint">Your saved assets, ready to add.</p>
         <div id="editorAssetLibrary" class="editor-asset-library">
           <p class="hint">Loading your browser assets…</p>
         </div>
@@ -159,21 +282,36 @@
           <span>3.5 × 2 in · 1050 × 600 px · 300 DPI</span>
         </div>
         <div class="business-card-side-tabs" role="group" aria-label="Choose which side to design">
-          <button type="button" class="business-card-side-tab is-active" id="businessCardFront" aria-pressed="true" data-business-card-side="front"><i data-lucide="credit-card"></i><span>Front</span></button>
-          <button type="button" class="business-card-side-tab" id="businessCardBack" aria-pressed="false" data-business-card-side="back"><i data-lucide="contact"></i><span>Back</span></button>
+          <button type="button" class="business-card-side-tab is-active" id="businessCardFront" aria-pressed="true"
+            data-business-card-side="front"><i data-lucide="credit-card"></i><span>Front</span></button>
+          <button type="button" class="business-card-side-tab" id="businessCardBack" aria-pressed="false"
+            data-business-card-side="back"><i data-lucide="contact"></i><span>Back</span></button>
         </div>
-        <p class="business-card-side-note" id="businessCardSideNote">Design the front of your card. Switch to Back to create the reverse side independently.</p>
+        <p class="business-card-side-note" id="businessCardSideNote">Design the front of your card. Switch to Back to
+          create the reverse side independently.</p>
       </div>
       <div id="precisionToolbar" class="precision-toolbar" role="toolbar" aria-label="Canvas precision tools">
-        <button type="button" class="precision-drag-handle" id="precisionDragHandle" aria-label="Collapse precision tools; hold and drag to move" title="Click to collapse; hold and drag to move"><i data-lucide="grip"></i></button>
-        <button type="button" class="precision-toggle" id="toggleGrid" aria-pressed="false" title="Show or hide the canvas grid"><i data-lucide="grid-3x3"></i><span>Grid</span></button>
-        <button type="button" class="precision-toggle" id="toggleSnap" aria-pressed="false" title="Snap objects to nearby edges and centres"><i data-lucide="magnet"></i><span>Snap</span></button>
-        <button type="button" class="precision-toggle" id="toggleRulers" aria-pressed="false" title="Show rulers and add guides"><i data-lucide="ruler"></i><span>Rulers</span></button>
-        <button type="button" class="precision-toggle" id="toggleSafeArea" aria-pressed="false" title="Show print-safe area"><i data-lucide="scan"></i><span>Safe area</span></button>
-        <button type="button" class="precision-toggle" id="toggleBleed" aria-pressed="false" title="Show a 3 mm print trim margin"><i data-lucide="frame"></i><span>3 mm margin</span></button>
+        <button type="button" class="precision-drag-handle" id="precisionDragHandle"
+          aria-label="Collapse precision tools; hold and drag to move"
+          title="Click to collapse; hold and drag to move"><i data-lucide="grip"></i></button>
+        <button type="button" class="precision-toggle" id="toggleGrid" aria-pressed="false"
+          title="Show or hide the canvas grid"><i data-lucide="grid-3x3"></i><span>Grid</span></button>
+        <button type="button" class="precision-toggle" id="toggleSnap" aria-pressed="false"
+          title="Snap objects to nearby edges and centres"><i data-lucide="magnet"></i><span>Snap</span></button>
+        <button type="button" class="precision-toggle" id="toggleRulers" aria-pressed="false"
+          title="Show rulers and add guides"><i data-lucide="ruler"></i><span>Rulers</span></button>
+        <button type="button" class="precision-toggle" id="toggleSafeArea" aria-pressed="false"
+          title="Show print-safe area"><i data-lucide="scan"></i><span>Safe area</span></button>
+        <button type="button" class="precision-toggle" id="toggleBleed" aria-pressed="false"
+          title="Show a 3 mm print trim margin"><i data-lucide="frame"></i><span>3 mm margin</span></button>
         <span class="precision-note">Smart guides appear while moving objects</span>
       </div>
-      <div id="canvasRulers" class="canvas-rulers" hidden><div class="ruler-corner"></div><div class="ruler-horizontal" id="rulerHorizontal" title="Drag down onto the canvas to add a horizontal guide"></div><div class="ruler-vertical" id="rulerVertical" title="Drag right onto the canvas to add a vertical guide"></div></div>
+      <div id="canvasRulers" class="canvas-rulers" hidden>
+        <div class="ruler-corner"></div>
+        <div class="ruler-horizontal" id="rulerHorizontal" title="Drag down onto the canvas to add a horizontal guide">
+        </div>
+        <div class="ruler-vertical" id="rulerVertical" title="Drag right onto the canvas to add a vertical guide"></div>
+      </div>
       <div id="stageScroll">
         <div id="stage"><canvas id="c"></canvas></div>
       </div>
@@ -215,30 +353,84 @@
   <div id="exportStudio" class="export-studio-backdrop" hidden aria-hidden="true">
     <section class="export-studio" role="dialog" aria-modal="true" aria-labelledby="exportStudioTitle">
       <header class="export-studio-head">
-        <div><span class="export-kicker">FLOWVA EXPORT</span><h2 id="exportStudioTitle">Export your design</h2><p>Choose a format, review its settings and export.</p></div>
-        <button type="button" class="icon-btn" id="closeExportStudio" aria-label="Close export studio"><i data-lucide="x"></i></button>
+        <div><span class="export-kicker">FLOWVA EXPORT</span>
+          <h2 id="exportStudioTitle">Export your design</h2>
+          <p>Choose a format, review its settings and export.</p>
+        </div>
+        <button type="button" class="icon-btn" id="closeExportStudio" aria-label="Close export studio"><i
+            data-lucide="x"></i></button>
       </header>
       <div class="export-studio-body">
         <div class="export-studio-fields">
-          <label class="export-field"><span>File format</span><select id="studioFormat"><option value="png">PNG · Lossless / transparency</option><option value="jpg">JPEG · Photos / sharing</option><option value="webp">WebP · Web optimized</option><option value="svg">SVG · Scalable vector</option><option value="pdf">PDF · Print / document</option></select></label>
+          <label class="export-field"><span>File format</span><select id="studioFormat">
+              <option value="png">PNG · Lossless / transparency</option>
+              <option value="jpg">JPEG · Photos / sharing</option>
+              <option value="webp">WebP · Web optimized</option>
+              <option value="svg">SVG · Scalable vector</option>
+              <option value="pdf">PDF · Print / document</option>
+            </select></label>
           <div class="export-dimensions" id="rasterDimensions">
-            <label class="export-field"><span>Output width (px)</span><input id="studioWidth" type="number" min="1" max="8192" step="1"></label>
-            <label class="export-field"><span>Output height (px)</span><input id="studioHeight" type="number" readonly></label>
-            <p class="export-help">Height follows the canvas aspect ratio. Maximum output: 8192 px per side and 40 megapixels.</p>
+            <label class="export-field"><span>Output width (px)</span><input id="studioWidth" type="number" min="1"
+                max="8192" step="1"></label>
+            <label class="export-field"><span>Output height (px)</span><input id="studioHeight" type="number"
+                readonly></label>
+            <p class="export-help">Height follows the canvas aspect ratio. Maximum output: 8192 px per side and 40
+              megapixels.</p>
           </div>
-          <label class="export-field" id="jpgQualityField"><span>JPEG quality <output id="studioQualityValue">92%</output></span><input id="studioQuality" type="range" min="60" max="100" value="92"></label>
-          <label class="export-check" id="transparentField"><input id="studioTransparent" type="checkbox"><span><strong>Transparent background</strong><small>PNG only. Removes the page background colour. A full-page rectangle, image or gradient object remains part of the artwork.</small></span></label>
-          <label class="export-field" id="pdfDpiField"><span>PDF print resolution</span><select id="studioDpi"><option value="72">72 DPI · Draft</option><option value="150">150 DPI · Standard</option><option value="300" selected>300 DPI · High quality</option><option value="600">600 DPI · Very high quality</option></select></label>
-          <label class="export-check" id="businessCardPdfField" hidden><input id="studioBusinessCardBothSides" type="checkbox" checked><span><strong>Export both sides</strong><small>Creates a two-page PDF: Front first, Back second. Turn off to export only the side currently selected.</small></span></label>
+          <label class="export-field" id="jpgQualityField"><span>JPEG quality <output
+                id="studioQualityValue">92%</output></span><input id="studioQuality" type="range" min="60" max="100"
+              value="92"></label>
+          <label class="export-check" id="transparentField"><input id="studioTransparent"
+              type="checkbox"><span><strong>Transparent background</strong><small>PNG only. Removes the page background
+                colour. A full-page rectangle, image or gradient object remains part of the
+                artwork.</small></span></label>
+          <label class="export-field" id="pdfDpiField"><span>PDF print resolution</span><select id="studioDpi">
+              <option value="72">72 DPI · Draft</option>
+              <option value="150">150 DPI · Standard</option>
+              <option value="300" selected>300 DPI · High quality</option>
+              <option value="600">600 DPI · Very high quality</option>
+            </select></label>
+          <label class="export-check" id="businessCardPdfField" hidden><input id="studioBusinessCardBothSides"
+              type="checkbox" checked><span><strong>Export both sides</strong><small>Creates a two-page PDF: Front
+                first, Back second. Turn off to export only the side currently selected.</small></span></label>
+          <div class="flyer-print-fields" id="flyerPrintFields" hidden>
+            <label class="export-check"><input id="studioFlyerBleed" type="checkbox" checked><span><strong>Add 3 mm
+                  bleed</strong><small>Extends edge pixels beyond the trim edge. Extend background photos and colours to
+                  the page edge before export for best results.</small></span></label>
+            <label class="export-check"><input id="studioFlyerCropMarks" type="checkbox" checked><span><strong>Add crop
+                  marks</strong><small>Adds trim-position marks outside the bleed area.</small></span></label>
+          </div>
+          <div class="flyer-preflight" id="flyerPreflight" hidden aria-live="polite"></div>
         </div>
         <aside class="export-summary">
-          <div class="export-summary-icon" id="studioSummaryIcon" aria-hidden="true"><i data-lucide="file-image"></i></div>
+          <div class="export-summary-icon" id="studioSummaryIcon" aria-hidden="true"><i data-lucide="file-image"></i>
+          </div>
           <h3 id="studioSummaryTitle">PNG image summary</h3>
-          <dl><div><dt>Canvas</dt><dd id="studioCanvasSize">—</dd></div><div><dt>Output</dt><dd id="studioOutputSize">—</dd></div><div><dt>Print size</dt><dd id="studioPrintSize">—</dd></div><div><dt>Background</dt><dd id="studioBackground">Canvas</dd></div></dl>
-          <p class="export-summary-note" id="studioSummaryNote">Selection handles, rulers, grids, snap lines and print guides are not included in the exported artwork.</p>
+          <dl>
+            <div>
+              <dt>Canvas</dt>
+              <dd id="studioCanvasSize">—</dd>
+            </div>
+            <div>
+              <dt>Output</dt>
+              <dd id="studioOutputSize">—</dd>
+            </div>
+            <div>
+              <dt>Print size</dt>
+              <dd id="studioPrintSize">—</dd>
+            </div>
+            <div>
+              <dt>Background</dt>
+              <dd id="studioBackground">Canvas</dd>
+            </div>
+          </dl>
+          <p class="export-summary-note" id="studioSummaryNote">Selection handles, rulers, grids, snap lines and print
+            guides are not included in the exported artwork.</p>
         </aside>
       </div>
-      <footer class="export-studio-foot"><button type="button" class="ghost" id="cancelExportStudio">Cancel</button><button type="button" class="primary" id="runStudioExport"><i data-lucide="download"></i> Export file</button></footer>
+      <footer class="export-studio-foot"><button type="button" class="ghost"
+          id="cancelExportStudio">Cancel</button><button type="button" class="primary" id="runStudioExport"><i
+            data-lucide="download"></i> Export file</button></footer>
     </section>
   </div>
 

@@ -87,7 +87,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
   .icon-btn{ width:40px; height:40px; }
   #moreBtn{ display:grid; }
   button.primary{ padding:9px 12px; }
-  #exportBtn svg:last-child{ display:none; }
+  #exportBtn svg{ display:block !important; width:18px; height:18px; visibility:visible; opacity:1; }
 
   /* the ⋯ menu (mobile.js moves the hidden controls in here) */
   #moreMenu{
@@ -256,7 +256,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
     height:36px; padding:0; gap:0; font-size:0;
   }
   #topbar #exportBtn svg:first-child { width:17px; height:17px; }
-  #topbar #exportBtn svg:last-child { display:none; }
+  #topbar #exportBtn svg { display:block !important; width:18px; height:18px; visibility:visible; opacity:1; }
 
   #moreMenu {
     right:max(8px,env(safe-area-inset-right)); width:min(330px,calc(100vw - 16px));

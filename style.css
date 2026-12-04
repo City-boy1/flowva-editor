@@ -358,7 +358,7 @@ body:not(.timeline-enabled) #exportMenu [data-export=\"video\"]{display:none!imp
 .text-effect-panel h4{margin:0 0 5px;font-size:12px}
 .text-effect-panel .text-effect-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .text-effect-panel .text-effect-option{min-height:78px}
-.text-effect-option:disabled,.text-effect-clear:disabled{opacity:.42;cursor:not-allowed;transform:none;box-shadow:none}
+.text-effect-option:disabled,.text-effect-clear:disabled{opacity:1;cursor:not-allowed;transform:none;box-shadow:none}.text-effect-option:disabled{background:#252238;border-color:#57516f;color:#fff}.text-effect-option:disabled .text-effect-sample{opacity:1}.text-effect-option.selected{border:2px solid #9b8cff;background:#342b55;box-shadow:0 0 0 3px rgba(108,92,231,.24),0 5px 16px rgba(108,92,231,.18)}
 .text-effect-option:disabled:hover{border-color:var(--line)}
 
 /* Precision workspace controls: quiet, compact and outside the artwork. */
@@ -440,3 +440,65 @@ body:not([data-design-profile="print"]) #toggleBleed[hidden]{display:none!import
 .business-card-sides:focus-within .business-card-side-note{opacity:1}
 @media(max-width:760px){.business-card-sides{top:7px;right:7px;gap:7px;padding:5px 6px}.business-card-side-heading strong{font-size:9px}.business-card-side-heading span{font-size:7px}.business-card-side-tab{min-height:29px;padding:5px 7px;font-size:9px}.business-card-side-note{max-width:190px}}
 @media(max-width:440px){.business-card-sides{gap:5px}.business-card-side-heading span{display:none}.business-card-side-tab{gap:3px;padding:5px 6px}.business-card-side-tab svg{width:12px;height:12px}}
+
+/* Flyer specialist toolkit — compact, consistent controls inside the Elements panel */
+.design-toolkit{display:flex;flex-direction:column;gap:8px;padding:4px 0 14px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+.design-toolkit>h4{margin:12px 0 1px;font-size:11px;font-weight:800;letter-spacing:.015em;color:#39334f}
+.design-toolkit>.hint{margin:0 0 3px;color:var(--muted);font-size:10px;line-height:1.5}
+.flyer-subhead{margin:10px 0 1px!important;color:#5c5672;font-size:9.5px;font-weight:800;letter-spacing:.045em;text-transform:uppercase}
+.flyer-tool-note{padding:8px 9px;border:1px solid #e9e6f4;border-radius:8px;background:#f8f7fc;color:#716b83!important;font-size:9px!important;line-height:1.5}
+.flyer-component-grid{display:grid;grid-template-columns:1fr;gap:6px}
+.flyer-component{display:flex;align-items:center;gap:9px;width:100%;min-height:48px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;text-align:left;transition:border-color .15s,background .15s,transform .15s}
+.flyer-component>i,.flyer-component>svg{width:19px;height:19px;flex:0 0 19px;color:var(--p)}
+.flyer-component>span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.flyer-component strong{font-size:10px;font-weight:750;color:#39354b}
+.flyer-component small{font-size:9px;line-height:1.35;color:var(--muted)}
+.flyer-component:hover,.flyer-decor-tile:hover{border-color:#bcb3f5;background:#faf9ff;transform:translateY(-1px)}
+.flyer-decor-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
+.flyer-decor-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:64px;padding:8px 4px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#514b65;text-align:center;transition:border-color .15s,background .15s,transform .15s;overflow-wrap:anywhere}
+.flyer-decor-tile>i,.flyer-decor-tile>svg{display:block;width:19px;height:19px;color:var(--p);stroke-width:1.8}
+.flyer-decor-tile>span{display:block;max-width:100%;font-size:8.5px;line-height:1.25;font-weight:650}
+.flyer-decor-tile:focus-visible,.flyer-component:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+.flyer-texture-controls{align-items:end!important;gap:8px!important}
+.flyer-texture-controls .f{min-width:0}
+.flyer-texture-controls input[type=color]{width:100%;height:34px;padding:3px;border:1px solid var(--line);border-radius:7px;background:#fff}
+.flyer-texture-controls input[type=range]{width:100%;accent-color:var(--p)}
+
+/* Shared design tools are available in every canvas preset; only starter blocks are Flyer-specific. */
+body:not(.flyer-active) #flyerBlocks{display:none!important}
+#flyerBlocks>h4{margin:12px 0 4px;font-size:11px;font-weight:800;color:#39334f}
+.flyer-component-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.flyer-component{min-height:42px;padding:7px 8px}
+.flyer-component>span{gap:0}
+.flyer-component strong{font-size:10px;line-height:1.25}
+.flyer-icon-controls{display:grid;grid-template-columns:minmax(0,1fr) 42px;gap:7px;margin:5px 0 8px}
+.flyer-icon-controls select,.flyer-icon-controls input[type=search]{min-width:0;width:100%;height:34px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--dark);font:inherit;font-size:11px}
+.flyer-icon-controls input[type=search]{grid-column:1/-1}
+.flyer-icon-controls input[type=color]{width:42px;height:34px;padding:3px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.design-icon-preview{display:flex;align-items:center;justify-content:center;width:30px;height:30px}
+.design-icon-preview svg{display:block;width:27px;height:27px;overflow:visible}
+#iconGrid .flyer-decor-tile{min-height:64px}
+.duotone-controls .fields{grid-template-columns:1fr 1fr;gap:8px}
+.duotone-controls input[type=color]{width:100%;height:34px;padding:3px;border:1px solid var(--line);border-radius:7px;background:#fff}
+@media(max-width:420px){.flyer-decor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.flyer-decor-tile{min-height:58px}.design-toolkit>h4{font-size:10.5px}}
+
+/* Distinct, miniature previews for the actual vector shape paths. */
+.flyer-shape-tile{min-height:76px;gap:5px;padding:6px 4px}
+.flyer-shape-preview{display:flex;align-items:center;justify-content:center;width:100%;height:42px;overflow:hidden}
+.flyer-shape-preview svg{display:block;width:100%;height:100%;overflow:visible}
+.shape-icon-svg{width:24px;height:24px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.font-upload-row{display:grid;gap:5px;margin-top:12px}
+.font-upload-row small{font-size:10px;color:var(--muted);text-align:center}
+
+
+/* Uploaded fonts remain available while this project is open. */
+.custom-font-library{margin-top:9px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fafaff}
+.custom-font-library[hidden]{display:none!important}
+.custom-font-library>strong{display:block;font-size:11px;margin-bottom:7px;color:var(--dark)}
+.custom-font-list{display:flex;flex-wrap:wrap;gap:7px}.custom-font-item{display:inline-flex;align-items:center;max-width:100%;border:1px solid #dedaf8;border-radius:8px;background:#fff;overflow:hidden}.custom-font-chip{max-width:100%;padding:6px 8px;border:0;border-radius:0;background:transparent;color:#37304e;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.custom-font-chip:hover{border-color:var(--p);color:var(--p);background:var(--p-soft)}
+.custom-font-library small{display:block;margin-top:7px;color:var(--muted);font-size:10px;line-height:1.4}
+
+/* Final Flyer polish: clear save feedback and removable uploaded-font chips. */
+.custom-font-remove{width:25px;align-self:stretch;border:0;border-left:1px solid #eeeaf8;background:#fff;color:#8a829e;font-size:17px;line-height:1;cursor:pointer}
+.custom-font-remove:hover{background:#fff0f1;color:#d63031}

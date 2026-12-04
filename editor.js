@@ -26,14 +26,14 @@ const CONFIG = {
   MARKETPLACE_ORIGIN: (window.FLOWVA_CONFIG && window.FLOWVA_CONFIG.MARKETPLACE_ORIGIN) || '',
   BACKEND_ENABLED: !!(window.FLOWVA_CONFIG && window.FLOWVA_CONFIG.BACKEND_ENABLED),
 
-  AUTOSAVE_MS: 10000,      // auto-save every 10 seconds
+  AUTOSAVE_MS: 5000,       // auto-save every 5 seconds
   MAX_HISTORY: 40,         // undo steps
   ANIM_SECONDS: 0.6,       // length of the in/out animation
   FONTS: ['Inter','Lato','Open Sans','Cabin','Comfortaa','Comic Neue','EB Garamond','Didot','Lobster','Lobster Two','Amiri','DejaVu Sans','DejaVu Serif','DejaVu Sans Mono','Liberation Sans','Liberation Serif','Liberation Mono','Roboto Slab','GFS Neohellenic','Andika','Charis SIL','Gentium','GFS Artemisia','URW Bookman','URW Gothic','Nimbus Sans Narrow','Chancery'],
   SIZES: [
     ['Instagram Post · 1080×1080', 1080, 1080],
     ['Instagram Story · 1080×1920', 1080, 1920],
-    ['Flyer A4 · 1240×1754', 1240, 1754],
+    ['Flyer A4 · 2480×3508', 2480, 3508],
     ['Poster Portrait · 1080×1350', 1080, 1350],
     ['YouTube Thumbnail · 1280×720', 1280, 720],
     ['Full HD Video · 1920×1080', 1920, 1080],
@@ -46,7 +46,7 @@ const COLORS = { purple: '#6C5CE7', dark: '#2D3436', light: '#F8F9FA' };
 const BLANK_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 // Custom properties we add to every object (saved in JSON, used by timeline/layers)
 const PROPS = ['fvId','fvName','fvType','fvStart','fvEnd','fvAnim','fvLocked','fvFontData','fvShadowPreset',
-               'fvBusinessCardSide','fvLayerVisible','fvOriginalImageWidth','fvOriginalImageHeight','fvCropScaleX','fvCropScaleY','fvCropAppliedScaleX','fvCropAppliedScaleY','fvImageMask','fvImageAdjustments','fvTextEffectPreset','fvTextEffectOriginalFill','fvTextEffectOriginalStroke','fvTextEffectOriginalStrokeWidth','fvTextEffectOriginalShadow',
+               'fvBusinessCardSide','fvLayerVisible','fvOriginalImageWidth','fvOriginalImageHeight','fvCropScaleX','fvCropScaleY','fvCropAppliedScaleX','fvCropAppliedScaleY','fvImageMask','fvImageAdjustments','fvTextEffectPreset','fvTextEffectOriginalFill','fvTextEffectOriginalStroke','fvTextEffectOriginalStrokeWidth','fvTextEffectOriginalShadow','fvIsCanvasBackground','fvFramePlaceholder','fvFrameMask','fvFrameWidth','fvFrameHeight','fvPhotoFrameGroup','fvPhotoFrameKind','fvDuotone','fvFlyerBlock',
                'lockMovementX','lockMovementY','lockRotation','lockScalingX','lockScalingY','hasControls'];
 
 const $  = (s, r = document) => r.querySelector(s);
@@ -85,6 +85,8 @@ const S = {
   uploads: [],
 };
 let activeBusinessCardSide = 'front';
+let editorReadyForEdits = false;
+let hasUserChanges = false;
 const media = {};        // fvId -> { type:'video'|'lottie', el, anim }
 const audioTracks = [];  // { id, name, el, start, dur, node }
 const tl = { t: 0, duration: 10, playing: false, preview: false, base: new Map(), pps: 80, last: 0, raf: 0, onEnd: null };
@@ -97,6 +99,8 @@ fabric.Object.prototype.set({
 const canvas = new fabric.Canvas('c', {
   width: 1080, height: 1080, backgroundColor: '#ffffff',
   preserveObjectStacking: true, stopContextMenu: true, fireRightClick: true,
+  // Shift/Ctrl-click adds to a multi-selection; Alt-click selects an object beneath the top one.
+  selectionKey: ['shiftKey', 'ctrlKey'], altSelectionKey: 'altKey',
 });
 const stage = $('#stage'), scroller = $('#stageScroll');
 
@@ -188,6 +192,7 @@ function setLock(o, lock) {
 }
 const customFontFaces = new Map();
 const customFontData = new Map();
+const removedCustomFonts = new Set();
 const localFontFaces = new Map();
 // Explicit local paths avoid relying on a browser's CSS font-face matching heuristics.
 // Lobster is served from the bundled Lobster Two regular file: the previous
@@ -267,16 +272,42 @@ async function restoreEmbeddedFonts(objects = canvas.getObjects()) {
   await Promise.all([...pending].map(([family, data]) => registerEmbeddedFont(family, data).catch(() => {})));
 }
 
+function collectTextObjects(object, output = []) {
+  if (!object) return output;
+  if (/text/.test(object.type)) output.push(object);
+  if (Array.isArray(object._objects)) object._objects.forEach(child => collectTextObjects(child, output));
+  return output;
+}
 function applyFontToSelection(family, data = '') {
   const active = canvas.getActiveObject();
   if (!active) { toast('Select a text object first'); return false; }
-  const targets = active.type === 'activeSelection' ? active.getObjects() : [active];
-  const textTargets = targets.filter(obj => /text/.test(obj.type));
+  const roots = active.type === 'activeSelection' ? active.getObjects() : [active];
+  const textTargets = [...new Set(roots.flatMap(root => collectTextObjects(root)))];
   if (!textTargets.length) { toast('Select a text object to apply a font'); return false; }
   textTargets.forEach(obj => { obj.set('fontFamily', family); obj.fvFontData = data || obj.fvFontData || ''; obj.dirty = true; obj.initDimensions?.(); });
   canvas.requestRenderAll(); commit(); renderProps();
   return true;
 }
+function renderCustomFontLibrary() {
+  const host = $('#customFontLibrary'); if (!host) return;
+  const names = [...customFontData.keys()].filter(name => !removedCustomFonts.has(name));
+  host.hidden = !names.length;
+  host.innerHTML = names.length ? `<strong>Your uploaded fonts</strong><div class="custom-font-list">${names.map(name => `<span class="custom-font-item"><button type="button" class="custom-font-chip" data-custom-font="${esc(name)}" style="font-family:'${esc(name)}',sans-serif">${esc(name)}</button><button type="button" class="custom-font-remove" data-remove-custom-font="${esc(name)}" aria-label="Remove ${esc(name)} from uploaded fonts" title="Remove font">×</button></span>`).join('')}</div>` : '';
+}
+$('#customFontLibrary')?.addEventListener('click', e => {
+  const remove = e.target.closest('[data-remove-custom-font]');
+  if (remove) {
+    const family = remove.dataset.removeCustomFont;
+    removedCustomFonts.add(family);
+    customFontData.delete(family);
+    const isUsed = canvas.getObjects().some(root => collectTextObjects(root).some(obj => obj.fontFamily === family && obj.fvFontData));
+    if (!isUsed && customFontFaces.has(family)) { document.fonts.delete(customFontFaces.get(family)); customFontFaces.delete(family); }
+    commit(); renderCustomFontLibrary(); renderProps();
+    toast(isUsed ? `${family} removed from the font list. Existing text keeps its embedded font.` : `${family} removed from uploaded fonts.`, 'ok');
+    return;
+  }
+  const button=e.target.closest('[data-custom-font]'); if(button) applyFontChoice(button.dataset.customFont);
+});
 const loadImg = (url) => new Promise(res => fabric.Image.fromURL(url, img => res(img), { crossOrigin: 'anonymous' }));
 const canvasToBlobURL = (c) => new Promise(r => c.toBlob(b => r(URL.createObjectURL(b))));
 function toHex(v) {
@@ -344,11 +375,17 @@ function snapshot() {
     workspaceId: activeWorkspaceContext?.workspaceId || 'graphic-design',
     presetId: activeWorkspaceContext?.presetId || null,
     ...(activeCreatePreset?.id === 'business-card' ? { businessCardActiveSide: activeBusinessCardSide } : {}),
+    removedCustomFonts: [...removedCustomFonts],
   };
   return json;
 }
+// Auto-save is intentionally silent; there is no visible status label in the editor chrome.
+function setSaveStatus() {}
 function commit() {
   if (S.restoring) return;
+  S.dirty = true;
+  if (editorReadyForEdits && !S.restoring) hasUserChanges = true;
+  setSaveStatus('Unsaved changes', 'pending');
   clearTimeout(hist.timer);
   hist.timer = setTimeout(() => {
     const s = JSON.stringify(snapshot());
@@ -383,10 +420,12 @@ function dataUrlToBlob(dataUrl) {
   return new Blob([bytes], { type: mime });
 }
 function restore(json, done) {
+  removedCustomFonts.clear();
+  (json?.flowva?.removedCustomFonts || []).forEach(name => removedCustomFonts.add(name));
   if (json?.flowva?.businessCardActiveSide === 'front' || json?.flowva?.businessCardActiveSide === 'back') activeBusinessCardSide = json.flowva.businessCardActiveSide;
   S.restoring = true;
   canvas.discardActiveObject();
-  canvas.loadFromJSON(json, () => {
+  canvas.loadFromJSON(json, async () => {
     // Fabric may finish enlivening the placeholder image after the reviver runs.
     // Rebind only now, when the newly loaded objects are actually on the canvas.
     // Doing this immediately after loadFromJSON() targets the OLD canvas objects,
@@ -403,7 +442,13 @@ function restore(json, done) {
         obj.setCoords();
       }
     });
-    restoreEmbeddedFonts().then(() => canvas.requestRenderAll());
+    try {
+      await restoreEmbeddedFonts();
+      canvas.getObjects().forEach(root => collectTextObjects(root).forEach(textObject => {
+        if (textObject.fvFontData && textObject.fontFamily) { textObject.initDimensions?.(); textObject.dirty = true; textObject.setCoords(); }
+      }));
+    } catch (error) { console.warn('Could not restore one or more embedded fonts:', error); }
+    renderCustomFontLibrary();
     if (json.size && (json.size.w !== canvas.getWidth() || json.size.h !== canvas.getHeight())) resizeCanvas(json.size.w, json.size.h);
     if (json.duration) { tl.duration = json.duration; $('#durInput').value = json.duration; }
     S.restoring = false;
@@ -421,9 +466,10 @@ function restore(json, done) {
 }
 function undo() { if (hist.idx > 0) { hist.idx--; restore(JSON.parse(hist.stack[hist.idx])); } }
 function redo() { if (hist.idx < hist.stack.length - 1) { hist.idx++; restore(JSON.parse(hist.stack[hist.idx])); } }
-function resetHistory() { hist.stack = []; hist.idx = -1; commit(); }
+function resetHistory() { hist.stack = []; hist.idx = -1; commit(); hasUserChanges = false; }
 
-/* snapshot that survives a page reload: turn blob: URLs into data: URLs */
+/* Snapshot that survives a page reload: embed canvas images AND the Uploads
+   panel assets. Temporary blob: URLs are valid only for the current page. */
 async function portableSnapshot(includeMedia = false) {
   const json = snapshot();
   const toData = blob => new Promise((resolve, reject) => {
@@ -431,30 +477,89 @@ async function portableSnapshot(includeMedia = false) {
     fr.onerror = () => reject(fr.error || new Error('Could not preserve an image in this project.'));
     fr.readAsDataURL(blob);
   });
-  // Fabric serializes image URLs. A blob: URL is temporary and cannot survive a reload,
-  // so replace it with embedded data before any local save or project export.
-  const liveObjects = canvas.getObjects();
-  for (let i = 0; i < json.objects.length; i++) {
-    const saved = json.objects[i], live = liveObjects[i];
-    if (!saved || saved.type !== 'image') continue;
-    let source = typeof saved.src === 'string' ? saved.src : '';
-    if (!source || source.startsWith('data:')) continue;
-    const liveSource = live && (live.getSrc?.() || live._element?.currentSrc || live._element?.src || live._originalElement?.src);
-    source = liveSource || source;
-    try {
-      const response = await fetch(source);
-      if (!response.ok) throw new Error('Image source could not be read.');
-      saved.src = await toData(await response.blob());
-    } catch (error) {
-      // Last-resort rasterization from the live image element; never silently save a broken URL.
+  const dataUrlCache = new Map();
+  const rasterizeImageSource = source => new Promise((resolve, reject) => {
+    // Blob URLs are intentionally excluded from connect-src by this app's CSP,
+    // so fetch(blob:) is blocked. Loading them as an image is permitted by
+    // img-src and lets us embed the bytes without weakening the security policy.
+    const image = new Image();
+    image.onload = () => {
       try {
-        const el = live?._element || live?._originalElement;
+        const c = document.createElement('canvas');
+        c.width = image.naturalWidth || image.width;
+        c.height = image.naturalHeight || image.height;
+        if (!c.width || !c.height) throw new Error('Image has no dimensions.');
+        c.getContext('2d').drawImage(image, 0, 0);
+        const data = c.toDataURL('image/png');
+        if (!data || data === 'data:,') throw new Error('Image could not be encoded.');
+        resolve(data);
+      } catch (error) { reject(error); }
+    };
+    image.onerror = () => reject(new Error('The image could not be loaded.'));
+    image.src = source;
+  });
+  const sourceToDataUrl = async (source, liveObject, label = 'image') => {
+    if (typeof source === 'string' && source.startsWith('data:')) return source;
+    if (source && dataUrlCache.has(source)) return dataUrlCache.get(source);
+    try {
+      if (!source) throw new Error('The source URL is missing.');
+      let data;
+      if (typeof source === 'string' && source.startsWith('blob:')) {
+        data = await rasterizeImageSource(source);
+      } else {
+        const response = await fetch(source);
+        if (!response.ok) throw new Error(`Browser returned HTTP ${response.status}.`);
+        data = await toData(await response.blob());
+      }
+      dataUrlCache.set(source, data);
+      return data;
+    } catch (error) {
+      // Fall back to the live Fabric image element for CORS-safe local images.
+      try {
+        const el = liveObject?._element || liveObject?._originalElement;
         if (!el) throw error;
-        const c = document.createElement('canvas'); c.width = el.naturalWidth || el.width; c.height = el.naturalHeight || el.height;
-        c.getContext('2d').drawImage(el, 0, 0); saved.src = c.toDataURL('image/png');
-      } catch { throw new Error('An image in this design could not be embedded for saving. Re-add the image and try again.'); }
+        const c = document.createElement('canvas');
+        c.width = el.naturalWidth || el.videoWidth || el.width;
+        c.height = el.naturalHeight || el.videoHeight || el.height;
+        if (!c.width || !c.height) throw error;
+        c.getContext('2d').drawImage(el, 0, 0);
+        const data = c.toDataURL('image/png');
+        if (!data || data === 'data:,') throw error;
+        if (source) dataUrlCache.set(source, data);
+        return data;
+      } catch {
+        throw new Error(`An ${label} in this design could not be embedded for saving. Re-add it and try again.`);
+      }
     }
+  };
+  // Walk Fabric groups recursively. A flat index-only mapping misses images
+  // nested inside grouped building blocks and other compound objects.
+  const embedCanvasImages = async (savedObjects, liveObjects) => {
+    for (let i = 0; i < (savedObjects || []).length; i++) {
+      const saved = savedObjects[i], live = liveObjects?.[i];
+      if (!saved || !live) continue;
+      if (saved.type === 'image') {
+        const source = live.getSrc?.() || live._element?.currentSrc || live._element?.src || live._originalElement?.src || saved.src;
+        saved.src = await sourceToDataUrl(source, live, 'image');
+      }
+      if (Array.isArray(saved.objects) && typeof live.getObjects === 'function') {
+        await embedCanvasImages(saved.objects, live.getObjects());
+      }
+    }
+  };
+  await embedCanvasImages(json.objects, canvas.getObjects());
+
+  // The Uploads panel is project content too. Preserve its source files so the
+  // user can reuse them after reopening, not merely the copies placed on canvas.
+  json.uploads = [];
+  for (const upload of (S.uploads || [])) {
+    if (!upload?.url) continue;
+    json.uploads.push({
+      name: upload.name || 'Uploaded image',
+      data: await sourceToDataUrl(upload.url, null, 'uploaded image'),
+    });
   }
+
   json.name = $('#projectName').value;
   if (includeMedia) {
     const toDataUri = async (source, sourceBlob, label) => {
@@ -475,6 +580,7 @@ async function portableSnapshot(includeMedia = false) {
   }
   return json;
 }
+
 function projectMediaSaveBlocker() {
   const activeMediaObjects = canvas.getObjects().filter(o => o.fvType === 'video' || o.fvType === 'lottie');
   const videoCount = activeMediaObjects.filter(o => o.fvType === 'video' && media[o.fvId]).length;
@@ -489,47 +595,81 @@ function projectMediaSaveBlocker() {
 }
 let warnedAutosave = false;
 let autosaving = false;
+// Manual Save and Auto-save intentionally share this exact persistence path.
+// The only optional difference is whether a visual thumbnail is refreshed.
+async function persistBrowserProject(payload, refreshThumbnail = false) {
+  if (!window.FlowvaProjectEngine?.saveProject || !window.FlowvaProjectEngine?.createProject) {
+    throw new Error('Local project storage is unavailable in this browser.');
+  }
+  if (!workspaceProjectId) {
+    const record = await FlowvaProjectEngine.createProject(payload.name || 'Untitled design');
+    workspaceProjectId = record.id;
+    const nextUrl = new URL(location.href);
+    nextUrl.searchParams.set('project_id', workspaceProjectId);
+    history.replaceState({}, '', nextUrl.pathname + nextUrl.search + nextUrl.hash);
+  }
+  await FlowvaProjectEngine.saveProject(workspaceProjectId, payload, refreshThumbnail ? makeThumbnail() : undefined);
+  return workspaceProjectId;
+}
 async function autosave() {
   if (!S.dirty || autosaving) return;
   const mediaWarning = projectMediaSaveBlocker();
   if (mediaWarning) {
-    if (!warnedAutosave) { warnedAutosave = true; toast('Media project: download .flowva to keep editing. Browser auto-save skips media.', 'error'); }
+    setSaveStatus('Download .flowva to save media', 'warning');
+    if (!warnedAutosave) { warnedAutosave = true; toast('This design includes video or audio. Download .flowva to preserve those tracks.', 'error'); }
     return;
   }
   autosaving = true;
   const revision = hist.idx;
   const projectName = $('#projectName').value;
+  setSaveStatus('Saving…', 'saving');
   try {
-    const snapshot = await portableSnapshot();
-    if (window.FlowvaProjectEngine?.saveRecovery) await FlowvaProjectEngine.saveRecovery(snapshot);
-    else localStorage.setItem('flowva_autosave_v1', JSON.stringify(snapshot));
-    if (workspaceProjectId && window.FlowvaProjectEngine?.saveProject) await FlowvaProjectEngine.saveProject(workspaceProjectId, snapshot);
-    if (hist.idx === revision && $('#projectName').value === projectName) S.dirty = false;
+    const snapshotData = await portableSnapshot();
+    let saved = false;
+    let recoveryError = null;
+    if (window.FlowvaProjectEngine?.saveRecovery) {
+      try { await FlowvaProjectEngine.saveRecovery(snapshotData); saved = true; }
+      catch (error) { recoveryError = error; console.warn('IndexedDB recovery save failed; trying browser storage:', error); }
+    }
+    try { localStorage.setItem('flowva_autosave_v1', JSON.stringify(snapshotData)); saved = true; }
+    catch (error) { console.warn('Local browser recovery save failed:', error); }
+    // Save to the same Projects record and with the same serializer as manual Save.
+    try { await persistBrowserProject(snapshotData, true); saved = true; }
+    catch (error) { console.warn('Project record auto-save failed:', error); throw error; }
+    if (!saved) throw recoveryError || new Error('Browser storage is unavailable or full.');
+    if (hist.idx === revision && $('#projectName').value === projectName) {
+      S.dirty = false;
+      hasUserChanges = false;
+      setSaveStatus('Saved in this browser', 'saved');
+    } else setSaveStatus('New changes pending', 'pending');
+    warnedAutosave = false;
   } catch (error) {
+    setSaveStatus('Auto-save failed', 'error');
     if (!warnedAutosave) { warnedAutosave = true; toast('Auto-save failed. Check browser storage or download a .flowva backup.', 'error'); }
     console.warn('FlowvaEditor autosave failed:', error);
   } finally { autosaving = false; }
 }
 setInterval(autosave, CONFIG.AUTOSAVE_MS);
-window.addEventListener('beforeunload', e => { if (S.dirty) { autosave(); e.preventDefault(); e.returnValue = ''; } });
+// Save opportunistically when the tab is backgrounded. The periodic save is the
+// primary path; unload events cannot reliably await IndexedDB work.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && S.dirty) autosave(); });
+// If the user leaves before the background save completes (or storage failed),
+// let the browser show its native leave-page confirmation.
+window.addEventListener('beforeunload', event => {
+  if (!S.dirty || !hasUserChanges) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
 
 async function saveWorkingProject() {
   const mediaWarning = projectMediaSaveBlocker();
   if (mediaWarning) { toast(mediaWarning, 'error'); return; }
   try {
     const payload = await portableSnapshot();
-    if (workspaceProjectId && window.FlowvaProjectEngine?.saveProject) {
-      await FlowvaProjectEngine.saveProject(workspaceProjectId, payload, makeThumbnail());
-    } else if (window.FlowvaProjectEngine?.createProject && window.FlowvaProjectEngine?.saveProject) {
-      const record = await FlowvaProjectEngine.createProject(payload.name || 'Untitled design');
-      workspaceProjectId = record.id;
-      await FlowvaProjectEngine.saveProject(workspaceProjectId, payload, makeThumbnail());
-      history.replaceState({}, '', `${location.pathname}?project_id=${encodeURIComponent(workspaceProjectId)}`);
-    } else {
-      throw new Error('Local project storage is unavailable in this browser.');
-    }
-    if (window.FlowvaProjectEngine?.saveRecovery) await FlowvaProjectEngine.saveRecovery(payload);
+    await persistBrowserProject(payload, true);
+    if (window.FlowvaProjectEngine?.saveRecovery) { try { await FlowvaProjectEngine.saveRecovery(payload); } catch (recoveryError) { console.warn('Recovery copy could not be updated:', recoveryError); } }
     S.dirty = false;
+    setSaveStatus('Saved in this browser', 'saved');
     toast('Saved to Projects on this device.', 'ok');
   } catch (error) { toast(error.message || 'Could not save this project.', 'error'); }
 }
@@ -542,12 +682,21 @@ async function saveProjectFile() {
     // The downloaded .flowva file is the portable source of truth for media-heavy
     // work. Do not duplicate potentially huge media into IndexedDB Projects.
     S.dirty = false;
+    setSaveStatus('Project downloaded', 'saved');
     toast('.flowva downloaded. Keep the file to reopen and continue editing.', 'ok');
   } catch (error) { toast(error.message || 'Could not create project file.', 'error'); }
 }
 function makeThumbnail() {
-  try { canvas.discardActiveObject(); canvas.requestRenderAll();
-    return canvas.toDataURL({ format: 'jpeg', quality: 0.72, multiplier: Math.min(1, 480 / Math.max(canvas.getWidth(), canvas.getHeight())) }); } catch { return ''; }
+  const active = canvas.getActiveObject();
+  try {
+    canvas.discardActiveObject();
+    canvas.requestRenderAll();
+    return canvas.toDataURL({ format: 'jpeg', quality: 0.72, multiplier: Math.min(1, 480 / Math.max(canvas.getWidth(), canvas.getHeight())) });
+  } catch { return ''; }
+  finally {
+    if (active) canvas.setActiveObject(active);
+    canvas.requestRenderAll();
+  }
 }
 let workspaceProjectId = new URLSearchParams(location.search).get('project_id');
 async function saveToWorkspace() {
@@ -563,6 +712,7 @@ async function saveToWorkspace() {
     workspaceProjectId = result.data.id;
     if (window.FlowvaProjectEngine?.saveRecovery) await FlowvaProjectEngine.saveRecovery(payload);
     S.dirty = false;
+    setSaveStatus('Saved to workspace', 'saved');
     toast('Saved to your Flowva workspace', 'ok');
   } catch (e) { toast(e.message || 'Workspace save failed', 'error'); }
 }
@@ -573,6 +723,23 @@ async function openProject(json) {
   endPreview();
   try {
     await hydrateProjectMedia(json);
+    // Rebuild the Uploads panel from the embedded project assets. Older projects
+    // without an uploads manifest simply open with an empty Uploads panel.
+    (S.uploads || []).forEach(item => { if (item?.url?.startsWith('blob:')) { try { URL.revokeObjectURL(item.url); } catch {} } });
+    S.uploads = [];
+    for (const item of (json.uploads || [])) {
+      if (!item?.data || !item.data.startsWith('data:')) continue;
+      const comma = item.data.indexOf(',');
+      if (comma < 0) continue;
+      const mime = (item.data.slice(5, comma).split(';')[0] || 'image/png').trim();
+      const binary = atob(item.data.slice(comma + 1));
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+      imageObjectUrls.add(url);
+      S.uploads.push({ name: item.name || 'Uploaded image', url });
+    }
+    renderUploads();
     if (json?.flowva?.businessCardActiveSide === 'front' || json?.flowva?.businessCardActiveSide === 'back') activeBusinessCardSide = json.flowva.businessCardActiveSide;
     else activeBusinessCardSide = 'front';
     applyProjectWorkspaceContext(json);
@@ -727,11 +894,22 @@ $('#shapeGrid').onclick = e => { const b = e.target.closest('[data-shape]'); if 
 const GRADS = [['#6C5CE7', '#a29bfe'], ['#fd79a8', '#fdcb6e'], ['#00cec9', '#6C5CE7'], ['#2D3436', '#6C5CE7'], ['#ff7675', '#fab1a0'], ['#0984e3', '#74b9ff']];
 const gradient = (w, h, c1, c2) => new fabric.Gradient({ type: 'linear', coords: { x1: 0, y1: 0, x2: w, y2: h }, colorStops: [{ offset: 0, color: c1 }, { offset: 1, color: c2 }] });
 $('#gradGrid').innerHTML = GRADS.map((g, i) => `<button class="tile" data-grad="${i}" style="background:linear-gradient(135deg,${g[0]},${g[1]})"></button>`).join('');
+function setFlyerCanvasGradient(fill, name = 'Gradient background') {
+  // Keep one dedicated gradient layer at the very back. New artwork is always
+  // added above it, and repeated gradient clicks replace rather than stack.
+  canvas.getObjects().filter(o => o.fvIsCanvasBackground).forEach(o => canvas.remove(o));
+  const bg = new fabric.Rect({
+    left: 0, top: 0, width: canvas.getWidth(), height: canvas.getHeight(), fill,
+    selectable: true, evented: true, objectCaching: false,
+    fvName: name, fvIsCanvasBackground: true,
+  });
+  canvas.add(bg); canvas.sendToBack(bg); canvas.setActiveObject(bg);
+  canvas.requestRenderAll(); commit(); renderLayers(); renderProps();
+}
 $('#gradGrid').onclick = e => {
   const b = e.target.closest('[data-grad]'); if (!b) return; endPreview();
   const [c1, c2] = GRADS[b.dataset.grad], W = canvas.getWidth(), H = canvas.getHeight();
-  const r = new fabric.Rect({ left: 0, top: 0, width: W, height: H, fill: gradient(W, H, c1, c2), fvName: 'Gradient background' });
-  canvas.add(r); canvas.sendToBack(r); canvas.setActiveObject(r); canvas.requestRenderAll();
+  setFlyerCanvasGradient(gradient(W, H, c1, c2));
 };
 
 /* --- custom gradient studio: editable 2–5 stop linear/radial fills --- */
@@ -787,13 +965,7 @@ function applyCustomGradient(toCanvas) {
   if (!toCanvas && !target) { toast('Select an object to apply the gradient', 'error'); return; }
   if (toCanvas) {
     const W = canvas.getWidth(), H = canvas.getHeight();
-    const bg = new fabric.Rect({
-      left: 0, top: 0, width: W, height: H,
-      fill: createCustomFabricGradient(W, H),
-      selectable: true, evented: true, objectCaching: false,
-      fvName: 'Custom gradient background'
-    });
-    canvas.add(bg); canvas.sendToBack(bg); canvas.setActiveObject(bg);
+    setFlyerCanvasGradient(createCustomFabricGradient(W, H), 'Custom gradient background');
   } else {
     const targets = target.type === 'activeSelection' ? target.getObjects() : [target];
     targets.forEach(obj => {
@@ -859,23 +1031,555 @@ $('#applyGradientToSelection').onclick = () => applyCustomGradient(false);
 $('#applyGradientToCanvas').onclick = () => applyCustomGradient(true);
 renderGradientStops();
 
-/* --- icons (fetched as SVG from the Lucide icon set, so they stay editable vectors) --- */
-const ICONS = ['star','heart','phone','mail','map-pin','shopping-bag','gift','tag','percent','calendar','clock','camera','music','megaphone','zap','check-circle'];
-$('#iconGrid').innerHTML = ICONS.map(n => `<button class="tile" data-icon="${n}" title="${n}"><i data-lucide="${n}"></i></button>`).join('');
-$('#iconGrid').onclick = async e => {
-  const b = e.target.closest('[data-icon]'); if (!b) return;
-  try {   // built from the self-hosted Lucide bundle, so icons stay editable vectors and work offline
-    const pascal = b.dataset.icon.replace(/(^|-)(\w)/g, (_, __, c) => c.toUpperCase());
-    const node = lucide.icons[pascal]; if (!node) throw new Error('icon');
-    const el = lucide.createElement(node); el.setAttribute('width', 24); el.setAttribute('height', 24); el.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    await addSVGString(el.outerHTML.replace(/currentColor/g, COLORS.dark), b.dataset.icon, 0.25);
-  } catch { toast('Could not add that icon', 'error'); }
-};
-
+/* --- One shared vector icon library: style is selected once, icons are not duplicated. --- */
+const ICONS=['phone','email','location','instagram','linkedin','facebook','whatsapp','tiktok','youtube','pinterest','telegram','discord','spotify','xSocial','globe','calendar','clock','ticket','music','camera','image','video','shopping','truck','coffee','cake','pizza','gift','tag','car','plane','bus','hotel','home','building','map','user','users','briefcase','wallet','card','award','trophy','shield','leaf','flower','headphones','microphone','play','download','link','sparkles','zap','palette','book','graduationCap','stethoscope','dumbbell','paw','baby','sun','moon','cloud','check','arrow','search','settings','wrench','star','qr'];
+function renderDesignIconGrid(filter=''){
+  const host=$('#iconGrid');if(!host||!window.FLOWVA_ICON_ART_READY)return;
+  const mode=$('#designIconStyle')?.value||'line',accent=$('#designIconColor')?.value||'#6C5CE7';
+  host.innerHTML=ICONS.filter(name=>name.includes(filter.trim().toLowerCase())).map(name=>`<button class="flyer-decor-tile" type="button" data-icon="${name}" title="Add ${name}"><span class="design-icon-preview">${flyerIconSvg(name,mode,accent)}</span><span>${name.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase())}</span></button>`).join('')||'<p class="hint">No matching icons.</p>';
+}
+$('#iconGrid')?.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-icon]');if(!b)return;
+  try{await addFlyerVectorIcon(b.dataset.icon,$('#designIconStyle')?.value||'line');}
+  catch(err){console.error(err);toast('Could not add that icon.','error');}
+});
+$('#designIconSearch')?.addEventListener('input',e=>renderDesignIconGrid(e.target.value));
+$('#designIconStyle')?.addEventListener('change',()=>renderDesignIconGrid($('#designIconSearch')?.value||''));
+$('#designIconColor')?.addEventListener('input',()=>renderDesignIconGrid($('#designIconSearch')?.value||''));
 /* --- emoji stickers --- */
 $('#emojiGrid').innerHTML = ['🔥','✨','🎉','💥','❤️','👍','⭐','🛍️','🎁','📣','🏆','💯'].map(x => `<button class="tile sticker" data-emoji="${x}">${x}</button>`).join('');
 $('#emojiGrid').onclick = e => { const b = e.target.closest('[data-emoji]'); if (!b) return; endPreview();
   const t = new fabric.Textbox(b.dataset.emoji, { fontSize: 200, width: 300, textAlign: 'center', fvName: 'Sticker' }); placeCentered(t, 0.5); };
+
+/* --- Flyer-specific starter blocks. Shared design tools below work in every preset. --- */
+function addFlyerComponent(kind) {
+  if (activeCreatePreset?.id !== 'flyer') return toast('These starter blocks are available in the Flyer preset.');
+  const W=canvas.getWidth(), H=canvas.getHeight(), s=Math.min(W/1080,H/1350);
+  const x=W*.08, width=W*.84, made=[];
+  const px=n=>Math.max(1,n*s);
+  const rect=(left,top,w,h,fill,rx=18,stroke=null)=>new fabric.Rect({left,top,width:w,height:h,rx:px(rx),ry:px(rx),fill,stroke,strokeWidth:stroke?px(2):0,objectCaching:false});
+  const text=(value,left,top,w,size,fill='#202033',weight='normal',align='left',extra={})=>new fabric.Textbox(value,{left,top,width:w,fontFamily:'Inter',fontSize:px(size),fill,fontWeight:weight,textAlign:align,lineHeight:1.08,splitByGrapheme:false,objectCaching:false,...extra});
+  const add=(...objects)=>made.push(...objects);
+  const purple='#6C5CE7', ink='#211D35', muted='#596579', white='#FFFFFF';
+  const cardY=H*.22, cardH=H*.27;
+  switch(kind){
+    case 'headline':
+      add(rect(x,H*.13,width,H*.23,ink,24),
+        rect(x+px(28),H*.155,px(10),H*.18,'#FF5C8A',5),
+        text('YOUR BIG MOMENT',x+px(58),H*.16,width-px(90),24,'#D9D2FF','bold'),
+        text('Make it\nunforgettable',x+px(58),H*.195,width-px(90),68,white,'bold'),
+        text('A clear, confident line that tells people what matters.',x+px(58),H*.30,width-px(90),24,'#F2F0FA'));
+      break;
+    case 'event':
+      add(rect(x,cardY,width,cardH,'#FFFFFF',22,'#E2E0EA'),rect(x,cardY,px(14),cardH,purple,7),
+        text('SAVE THE DATE',x+px(34),cardY+px(24),width-px(68),22,purple,'bold'),
+        text('EVENT NAME',x+px(34),cardY+px(62),width-px(68),54,ink,'bold'),
+        text('SAT 20 JUNE   ·   10 AM – 4 PM',x+px(34),cardY+px(132),width-px(68),25,ink,'bold'),
+        text('VENUE NAME · CITY / LOCATION',x+px(34),cardY+px(178),width-px(68),22,muted),
+        rect(x+px(34),cardY+cardH-px(62),width-px(68),px(42),purple,12),
+        text('REGISTER / GET TICKETS',x+px(34),cardY+cardH-px(54),width-px(68),21,white,'bold','center'));
+      break;
+    case 'product':
+      add(rect(x,cardY,width,cardH,'#F6F4FF',22,'#E4DFFF'),
+        rect(x+px(24),cardY+px(24),width*.34,cardH-px(48),'#E5DFFF',16),
+        text('ADD PRODUCT\nPHOTO',x+px(34),cardY+cardH*.39,width*.30,22,'#655A94','bold','center'),
+        text('FEATURED',x+width*.42,cardY+px(28),width*.52,21,purple,'bold'),
+        text('Product name',x+width*.42,cardY+px(68),width*.52,42,ink,'bold'),
+        text('A short benefit-led description that makes the value clear.',x+width*.42,cardY+px(122),width*.52,22,muted),
+        text('GHS 250',x+width*.42,cardY+cardH-px(72),width*.52,38,purple,'bold'),
+        text('SHOP NOW  →',x+width*.42,cardY+cardH-px(34),width*.52,18,ink,'bold'));
+      break;
+    case 'sale':
+      add(rect(x,H*.24,width,H*.28,'#241A3A',24),
+        text('LIMITED-TIME OFFER',x+px(30),H*.265,width-px(60),22,'#FFD6E6','bold'),
+        text('UP TO',x+px(30),H*.315,width-px(60),30,white,'bold'),
+        text('50% OFF',x+px(30),H*.35,width-px(60),88,'#FF6B9D','bold'),
+        text('Selected items · While stocks last',x+px(30),H*.455,width-px(60),22,white),
+        rect(x+width-px(180),H*.27,px(142),px(54),'#FFCF5C',16),
+        text('SHOP NOW',x+width-px(178),H*.282,px(138),19,'#362443','bold','center'));
+      break;
+    case 'menu':
+      add(rect(x,cardY,width,cardH,'#FFF9EF',22,'#EEDFC7'),
+        text('TODAY’S SPECIAL',x+px(28),cardY+px(22),width-px(56),21,'#A15D26','bold'),
+        text('Signature dish',x+px(28),cardY+px(62),width*.66,46,'#3B2A20','bold'),
+        text('Freshly prepared · Made with care',x+px(28),cardY+px(120),width*.68,22,'#705D4E'),
+        rect(x+px(28),cardY+cardH-px(65),width-px(56),px(2),'#E8C99D',1),
+        text('GHS 85',x+px(28),cardY+cardH-px(55),width*.48,36,'#A15D26','bold'),
+        text('ORDER NOW',x+width*.57,cardY+cardH-px(49),width*.35,19,'#3B2A20','bold','right'));
+      break;
+    case 'property':
+      add(rect(x,cardY,width,cardH,'#102F3A',22),
+        text('PROPERTY FOR SALE',x+px(28),cardY+px(24),width-px(56),21,'#A8E1D8','bold'),
+        text('Modern 3-bedroom\nhome',x+px(28),cardY+px(60),width*.68,47,white,'bold'),
+        text('LOCATION · NEIGHBOURHOOD',x+px(28),cardY+px(166),width-px(56),19,'#D7E6E7','bold'),
+        text('GHS 1,250,000',x+px(28),cardY+cardH-px(66),width*.62,34,'#FFD27A','bold'),
+        rect(x+width-px(178),cardY+cardH-px(58),px(148),px(38),'#D6F1EB',10),
+        text('VIEW HOME',x+width-px(175),cardY+cardH-px(51),px(142),17,'#123B43','bold','center'));
+      break;
+    case 'service':
+      add(rect(x,cardY,width,cardH,'#F0F3FF',22),
+        rect(x+px(24),cardY+px(24),px(62),px(6),purple,3),
+        text('PROFESSIONAL SERVICE',x+px(24),cardY+px(42),width-px(48),21,purple,'bold'),
+        text('Service headline',x+px(24),cardY+px(82),width-px(48),48,ink,'bold'),
+        text('Explain the result customers can expect in one concise sentence.',x+px(24),cardY+px(142),width-px(48),22,muted),
+        rect(x+px(24),cardY+cardH-px(62),width-px(48),px(40),ink,12),
+        text('BOOK A CONSULTATION',x+px(24),cardY+cardH-px(54),width-px(48),20,white,'bold','center'));
+      break;
+    case 'contact':
+      add(rect(x,H*.82,width,H*.105,ink,18),
+        text('CONTACT / BOOKING',x+px(24),H*.835,width-px(48),19,'#D9D2FF','bold'),
+        text('+233 00 000 0000   ·   hello@yourbrand.com',x+px(24),H*.865,width-px(48),23,white,'bold'),
+        text('@yourbrand   ·   yourwebsite.com',x+px(24),H*.895,width-px(48),18,'#E5E2F0'));
+      break;
+    default:return;
+  }
+  endPreview();
+  made.forEach((obj,i)=>{obj.fvName=`Flyer ${kind} ${i+1}`;});
+  // A starter block is a persistent Group, not a temporary ActiveSelection.
+  // This keeps its pieces moving together after the user clicks elsewhere.
+  const block = made.length > 1
+    ? new fabric.Group(made, { subTargetCheck:true, interactive:true, objectCaching:false })
+    : made[0];
+  if (!block) return;
+  block.fvName = `Flyer ${kind} block`; block.fvFlyerBlock = true;
+  canvas.add(block); canvas.setActiveObject(block);
+  canvas.requestRenderAll();commit();renderProps();renderLayers();
+  toast('Starter block added. Edit its text and position on the canvas.','ok');
+}
+$('#designToolkit')?.addEventListener('click', e => {
+  const button = e.target.closest('[data-flyer-component]');
+  if (button) addFlyerComponent(button.dataset.flyerComponent);
+});
+
+/* Flyer decorative vector library. These are real Fabric paths, not flattened images,
+   so the user can recolour, resize, rotate, layer and edit them like other shapes. */
+const FLYER_DECOR = {
+  'Fine curve': ['activity', 'M 20 220 C 180 20 360 20 520 180 S 820 330 980 80', 'stroke'],
+  'S curve': ['waves', 'M 20 70 C 240 70 250 280 500 280 S 760 70 980 70', 'stroke'],
+  'Double wave': ['waves', 'M 20 110 C 220 0 320 220 520 110 S 800 0 980 110 M 20 190 C 220 80 320 300 520 190 S 800 80 980 190', 'stroke'],
+  'Flowing wave': ['waves', 'M 0 170 C 220 20 330 20 520 150 S 800 280 1000 90 L 1000 300 L 0 300 Z', 'fill'],
+  'Layered waves': ['layers', 'M 0 150 C 220 20 340 30 520 145 S 820 260 1000 100 L 1000 300 L 0 300 Z', 'fill'],
+  'Diagonal swoosh': ['move-up-right', 'M 0 220 C 220 190 420 120 1000 0 L 1000 115 C 560 210 300 280 0 300 Z', 'fill'],
+  'Curved ribbon': ['ribbon', 'M 0 55 C 260 0 650 0 1000 70 L 1000 170 C 650 100 260 100 0 155 Z', 'fill'],
+  'Arch outline': ['door-open', 'M 80 300 L 80 170 C 80 -20 920 -20 920 170 L 920 300', 'stroke'],
+  'Soft arch': ['door-open', 'M 0 300 L 0 170 C 0 -10 1000 -10 1000 170 L 1000 300 Z', 'fill'],
+  'Corner flourish': ['corner-up-left', 'M 30 300 C 30 120 120 30 300 30 M 30 190 C 30 100 100 30 190 30', 'stroke'],
+  'Orbit loops': ['orbit', 'M 80 150 C 80 40 920 40 920 150 C 920 260 80 260 80 150 Z M 200 150 C 200 85 800 85 800 150 C 800 215 200 215 200 150 Z', 'stroke'],
+  'Organic blob': ['blob', 'M 500 15 C 690 0 850 70 920 190 C 1010 350 800 320 650 285 C 480 390 300 310 170 270 C 20 220 70 80 220 55 C 330 5 400 25 500 15 Z', 'fill'],
+  'Burst outline': ['sparkles', 'M 500 0 L 555 110 L 680 40 L 650 175 L 800 180 L 690 270 L 790 370 L 640 350 L 600 500 L 500 390 L 400 500 L 360 350 L 210 370 L 310 270 L 200 180 L 350 175 L 320 40 L 445 110 Z', 'stroke'],
+  'Scallop edge': ['cloud', 'M 0 160 Q 100 20 200 160 T 400 160 T 600 160 T 800 160 T 1000 160 L 1000 300 L 0 300 Z', 'fill'],
+  'Wavy underline': ['minus', 'M 20 130 Q 140 20 260 130 T 500 130 T 740 130 T 980 130', 'stroke'],
+  'Side accent': ['panel-left', 'M 0 0 C 180 80 180 220 0 300 L 0 0 Z', 'fill'],
+  'Zigzag ribbon': ['activity', 'M 0 80 L 220 80 L 300 220 L 500 40 L 700 250 L 820 110 L 1000 110 L 1000 190 L 850 190 L 700 330 L 500 140 L 320 320 L 180 160 L 0 160 Z', 'fill'],
+  'Loop curve': ['refresh-cw', 'M 120 300 C 40 180 130 30 300 60 C 430 85 450 240 600 240 C 760 240 780 40 930 60', 'stroke'],
+  'Wave band': ['waves', 'M 0 130 C 160 20 330 20 500 130 S 840 240 1000 130 L 1000 230 C 840 340 660 340 500 230 S 160 120 0 230 Z', 'fill'],
+  'Circle orbit': ['orbit', 'M 500 20 C 770 20 950 100 950 250 C 950 400 770 480 500 480 C 230 480 50 400 50 250 C 50 100 230 20 500 20 Z M 500 105 C 690 105 820 160 820 250 C 820 340 690 395 500 395 C 310 395 180 340 180 250 C 180 160 310 105 500 105 Z', 'stroke'],
+};
+const flyerDecorGrid = $('#flyerDecorGrid');
+if (flyerDecorGrid) {
+  flyerDecorGrid.innerHTML = Object.entries(FLYER_DECOR).map(([name, [icon, pathData, kind]]) => {
+    const preview = `<svg viewBox="0 0 1000 500" aria-hidden="true" focusable="false"><path d="${esc(pathData)}" fill="${kind==='stroke'?'none':'#6C5CE7'}" stroke="${kind==='stroke'?'#6C5CE7':'#4B3BAA'}" stroke-width="${kind==='stroke'?'18':'5'}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    return `<button type="button" class="flyer-decor-tile flyer-shape-tile" data-flyer-decor="${esc(name)}" title="Add ${esc(name)}"><span class="flyer-shape-preview">${preview}</span><span>${esc(name)}</span></button>`;
+  }).join('');
+  icons();
+  flyerDecorGrid.addEventListener('click', e => {
+    const button = e.target.closest('[data-flyer-decor]'); if (!button) return;
+    const [name, pathData, kind] = [button.dataset.flyerDecor, ...FLYER_DECOR[button.dataset.flyerDecor].slice(1)];
+    const scale = Math.min(canvas.getWidth() / 1500, canvas.getHeight() / 2400, 1.25);
+    const isStroke = kind === 'stroke';
+    const obj = new fabric.Path(pathData, {
+      left: canvas.getWidth() * .12, top: canvas.getHeight() * .18,
+      scaleX: scale, scaleY: scale,
+      fill: isStroke ? 'rgba(0,0,0,0)' : '#6C5CE7',
+      stroke: isStroke ? '#6C5CE7' : null,
+      strokeWidth: isStroke ? 22 : 0,
+      strokeLineCap: 'round', strokeLineJoin: 'round',
+      objectCaching: false, transparentCorners: false,
+    });
+    obj.fvName = `Design ${name}`;
+    endPreview(); placeCentered(obj, .5); canvas.setActiveObject(obj);
+    canvas.requestRenderAll(); commit(); renderProps();
+    toast(`${name} added as an editable vector. Change its colour and position in Properties.`, 'ok');
+  });
+}
+
+/* Flyer extended design studio: frame overlays, procedural textures, text treatments and accents. */
+const FLYER_PALETTE = ['#6C5CE7', '#FF5C8A', '#00AFA0', '#F59E0B', '#202033'];
+function flyerAddObjects(objects, name) {
+  endPreview();
+  objects.forEach((obj, i) => { obj.fvName = `Design ${name}${objects.length > 1 ? ` ${i + 1}` : ''}`; canvas.add(obj); });
+  if (objects.length > 1) canvas.setActiveObject(new fabric.ActiveSelection(objects, { canvas }));
+  else if (objects[0]) canvas.setActiveObject(objects[0]);
+  canvas.requestRenderAll(); commit(); renderProps(); renderLayers();
+}
+function flyerSvgData(svg) { return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`; }
+async function flyerAddSvg(svg, name, widthRatio = .78, heightRatio = .3, opacity = 1) {
+  // loadImg already resolves to a Fabric.Image. Do not wrap that Fabric.Image
+  // in a second fabric.Image (which causes the SVG texture to render blank).
+  const obj = await loadImg(flyerSvgData(svg));
+  if (!obj || !obj.width) throw new Error('Texture artwork could not be loaded.');
+  const scale = Math.min(canvas.getWidth() * widthRatio / obj.width, canvas.getHeight() * heightRatio / obj.height);
+  obj.set({ objectCaching:false, selectable:true, evented:true, opacity });
+  obj.scale(scale);
+  obj.set({ left:(canvas.getWidth()-obj.getScaledWidth())/2, top:(canvas.getHeight()-obj.getScaledHeight())/2 });
+  obj.setCoords(); obj.fvName = `Design ${name}`;
+  flyerAddObjects([obj], name);
+  return obj;
+}
+
+function flyerRect(left, top, width, height, options = {}) {
+  return new fabric.Rect({ left, top, width, height, fill: 'rgba(0,0,0,0)', stroke: '#6C5CE7', strokeWidth: Math.max(3, canvas.getWidth() / 620), ...options, objectCaching: false });
+}
+function flyerFrameMask(kind,width,height){
+  const base={left:0,top:0,originX:'center',originY:'center',objectCaching:false,fill:'#000',stroke:null};
+  if(kind==='frame-rounded')return new fabric.Rect({...base,width,height,rx:Math.min(width,height)*.12,ry:Math.min(width,height)*.12});
+  if(kind==='frame-pill')return new fabric.Rect({...base,width,height,rx:Math.min(width,height)/2,ry:Math.min(width,height)/2});
+  if(kind==='frame-circle')return new fabric.Circle({...base,radius:Math.min(width,height)/2});
+  if(kind==='frame-arch'){
+    const w=width,h=height;
+    return new fabric.Path(`M ${-w/2} ${h/2} L ${-w/2} ${-h*.16} C ${-w/2} ${-h*.42} ${-w*.28} ${-h/2} 0 ${-h/2} C ${w*.28} ${-h/2} ${w/2} ${-h*.42} ${w/2} ${-h*.16} L ${w/2} ${h/2} Z`,base);
+  }
+  if(kind==='frame-starburst'){
+    const points=Array.from({length:40},(_,i)=>{const a=-Math.PI/2+i*Math.PI/20,r=i%2?.43:.5;return{x:Math.cos(a)*width*r,y:Math.sin(a)*height*r};});
+    return new fabric.Polygon(points,base);
+  }
+  if(kind==='frame-blob'){
+    const w=width,h=height;
+    return new fabric.Path(`M ${-w*.03} ${-h*.18} C ${-w*.02} ${-h*.43} ${w*.20} ${-h*.50} ${w*.34} ${-h*.34} C ${w*.48} ${-h*.44} ${w*.52} ${-h*.12} ${w*.36} ${h*.04} C ${w*.50} ${h*.22} ${w*.30} ${h*.48} ${w*.08} ${h*.42} C ${-w*.15} ${h*.50} ${-w*.46} ${h*.28} ${-w*.40} ${h*.04} C ${-w*.50} ${-h*.14} ${-w*.28} ${-h*.40} ${-w*.03} ${-h*.18} Z`,base);
+  }
+  return null;
+}
+function flyerFrameBorder(kind,center,width,height,scaleX=1,scaleY=1,angle=0,stroke='#FFFFFF',strokeWidth=5){
+  const border=flyerFrameMask(kind,width,height);if(!border)return null;
+  border.set({left:center.x,top:center.y,originX:'center',originY:'center',scaleX,scaleY,angle,fill:'rgba(0,0,0,0)',stroke,strokeWidth,strokeUniform:true,objectCaching:false,shadow:new fabric.Shadow({color:'rgba(18,22,35,.32)',blur:Math.max(5,canvas.getWidth()*.004),offsetX:0,offsetY:Math.max(2,canvas.getWidth()*.002)})});
+  return border;
+}
+function flyerGroupPhoto(img,decorations,kind,name,preferredIndex=null){
+  const groupObjects=[...(decorations||[]),img];
+  const oldIndex=canvas.getObjects().indexOf(img);
+  if(oldIndex>=0)canvas.remove(img);
+  const group=new fabric.Group(groupObjects,{subTargetCheck:true,interactive:true,objectCaching:false});
+  group.fvPhotoFrameGroup=true;group.fvPhotoFrameKind=kind||'custom';group.fvName=name||`Photo · ${kind||'frame'}`;
+  const insertIndex=preferredIndex==null?oldIndex:preferredIndex;
+  if(insertIndex>=0)canvas.insertAt(group,Math.min(insertIndex,canvas.getObjects().length),false);else canvas.add(group);
+  group.setCoords();canvas.setActiveObject(group);canvas.requestRenderAll();commit();renderProps();renderLayers();
+  return group;
+}
+function flyerCreateFramePlaceholder(kind){
+  const W=canvas.getWidth(),H=canvas.getHeight(),width=W*.46,height=Math.min(H*.25,width*1.12);
+  const shape=flyerFrameMask(kind,width,height);if(!shape)return toast('This photo frame is not available.','error');
+  shape.set({fill:'rgba(108,92,231,.10)',stroke:'#6C5CE7',strokeWidth:Math.max(3,W/620),strokeDashArray:[Math.max(8,W/110),Math.max(5,W/180)],strokeUniform:true});
+  const label=new fabric.Textbox('ADD PHOTO',{left:0,top:0,originX:'center',originY:'center',width:width*.72,textAlign:'center',fontFamily:'Inter',fontSize:Math.max(18,W*.022),fontWeight:'bold',fill:'#493C8F',lineHeight:1.1,objectCaching:false});
+  const group=new fabric.Group([shape,label],{left:W/2,top:H/2,originX:'center',originY:'center',objectCaching:false,subTargetCheck:true});
+  group.fvFramePlaceholder=true;group.fvFrameMask=kind;group.fvFrameWidth=width;group.fvFrameHeight=height;group.fvName=`${kind.replace('frame-','')} photo frame`;
+  endPreview();canvas.add(group);canvas.setActiveObject(group);canvas.requestRenderAll();commit();renderProps();renderLayers();
+  toast('Frame added. Upload or drop a photo onto it.','ok');
+}
+function flyerFillFramePlaceholder(img,placeholder){
+  const kind=placeholder.fvFrameMask,targetW=Number(placeholder.fvFrameWidth)||placeholder.width,targetH=Number(placeholder.fvFrameHeight)||placeholder.height;
+  const center=placeholder.getCenterPoint(),originalW=img.width,originalH=img.height;
+  if(!originalW||!originalH||!targetW||!targetH)return false;
+  const ratio=targetW/targetH,sourceRatio=originalW/originalH;
+  const cropW=sourceRatio>ratio?originalH*ratio:originalW,cropH=sourceRatio>ratio?originalH:originalW/ratio;
+  const cropX=(originalW-cropW)/2,cropY=(originalH-cropH)/2,px=Number(placeholder.scaleX)||1,py=Number(placeholder.scaleY)||1,angle=Number(placeholder.angle)||0;
+  img.fvOriginalImageWidth=originalW;img.fvOriginalImageHeight=originalH;
+  img.set({cropX,cropY,width:cropW,height:cropH,left:center.x,top:center.y,originX:'center',originY:'center',scaleX:px*targetW/cropW,scaleY:py*targetH/cropH,angle,objectCaching:false});
+  const clip=flyerFrameMask(kind,cropW,cropH);if(clip){clip.set({left:0,top:0,originX:'center',originY:'center'});img.set('clipPath',clip);img.fvImageMask=kind.replace('frame-','');img.dirty=true;clip.dirty=true;}
+  const border=flyerFrameBorder(kind,center,targetW,targetH,px,py,angle,'#FFFFFF',Math.max(3,canvas.getWidth()/500));
+  const insertIndex=canvas.getObjects().indexOf(placeholder);canvas.remove(placeholder);
+  flyerGroupPhoto(img,border?[border]:[],kind,`Photo · ${kind.replace('frame-','')} frame`,insertIndex);
+  toast('Photo fitted to the frame. Move the photo and frame together.','ok');return true;
+}
+function flyerUnwrapPhotoGroup(group){
+  if(!group||!group.fvPhotoFrameGroup||typeof group._restoreObjectsState!=='function')return null;
+  const children=group.getObjects().slice(),image=children.find(o=>o.type==='image');
+  group._restoreObjectsState();canvas.remove(group);
+  if(image){canvas.add(image);image.setCoords();}
+  return image||null;
+}
+function flyerFrame(kind){
+  let active=canvas.getActiveObject();
+  let img=active?.type==='image'&&!active.fvType?active:null;
+  if(active?.type==='group'&&active.fvPhotoFrameGroup)img=flyerUnwrapPhotoGroup(active);
+  const masks=['frame-rounded','frame-circle','frame-arch','frame-pill','frame-starburst','frame-blob'];
+  if(!img){if(masks.includes(kind))return flyerCreateFramePlaceholder(kind);return toast('Select a photo first.','error');}
+  endPreview();
+  const width=img.width,height=img.height,sx=Number(img.scaleX)||1,sy=Number(img.scaleY)||1,angle=Number(img.angle)||0,center=img.getCenterPoint();
+  if(masks.includes(kind)){
+    const clip=flyerFrameMask(kind,width,height);if(!clip)return toast('This photo frame could not be created.','error');
+    clip.set({left:0,top:0,originX:'center',originY:'center'});img.set('clipPath',clip);img.fvImageMask=kind.replace('frame-','');img.dirty=true;clip.dirty=true;
+    const border=flyerFrameBorder(kind,center,width,height,sx,sy,angle,'#FFFFFF',Math.max(3,canvas.getWidth()/500));
+    flyerGroupPhoto(img,border?[border]:[],kind,`Photo · ${kind.replace('frame-','')} frame`);
+    toast(`${kind.replace('frame-','')} frame applied. Photo and border move together.`,'ok');return;
+  }
+  const W=canvas.getWidth(),pad=Math.max(12,W/75),displayW=width*sx,displayH=height*sy;
+  const decorations=[];
+  if(kind==='frame-polaroid'){
+    const extra=pad*2.2;
+    const backing=new fabric.Rect({left:center.x,top:center.y+extra/2,width:displayW+pad*2,height:displayH+pad+extra,originX:'center',originY:'center',angle,fill:'#FFFEFA',stroke:'#E5E0D8',strokeWidth:Math.max(2,W/900),shadow:new fabric.Shadow({color:'rgba(20,20,30,.22)',blur:Math.max(8,W*.01),offsetX:0,offsetY:Math.max(3,W*.004)})});
+    const caption=new fabric.Text('YOUR CAPTION',{left:center.x,top:center.y+displayH/2+pad+extra/2,originX:'center',originY:'center',angle,fontFamily:'Inter',fontSize:Math.max(14,W*.018),fontWeight:'bold',fill:'#55515A'});
+    decorations.push(backing,caption);
+  }else if(kind==='frame-film'){
+    const backing=new fabric.Rect({left:center.x,top:center.y,width:displayW+pad*1.4,height:displayH+pad*1.6,originX:'center',originY:'center',angle,fill:'#202033',stroke:'#202033'});decorations.push(backing);
+    const holeW=Math.max(6,pad*.48),holeH=Math.max(5,pad*.28);
+    for(let i=0;i<8;i++){
+      const hx=center.x-displayW/2-pad*.5+i*(displayW+pad)/8;
+      decorations.push(new fabric.Rect({left:hx,top:center.y-displayH/2-pad*.62,width:holeW,height:holeH,fill:'#F4F0E8',stroke:null,angle,originX:'center',originY:'center'}));
+      decorations.push(new fabric.Rect({left:hx,top:center.y+displayH/2+pad*.62,width:holeW,height:holeH,fill:'#F4F0E8',stroke:null,angle,originX:'center',originY:'center'}));
+    }
+  }else if(kind==='frame-double'){
+    decorations.push(new fabric.Rect({left:center.x,top:center.y,width:displayW+pad,height:displayH+pad,originX:'center',originY:'center',angle,fill:'rgba(0,0,0,0)',stroke:'#FFFFFF',strokeWidth:Math.max(3,W/500),strokeUniform:true,shadow:new fabric.Shadow({color:'rgba(20,20,30,.28)',blur:6,offsetX:0,offsetY:2})}));
+    decorations.push(new fabric.Rect({left:center.x,top:center.y,width:Math.max(1,displayW-pad*.25),height:Math.max(1,displayH-pad*.25),originX:'center',originY:'center',angle,fill:'rgba(0,0,0,0)',stroke:'#6C5CE7',strokeWidth:Math.max(2,W/800),strokeUniform:true}));
+  }
+  flyerGroupPhoto(img,decorations,kind,`Photo · ${kind.replace('frame-','')} frame`);
+  toast('Photo frame applied. The photo and frame now move together.','ok');
+}
+
+function flyerTextureSvg(kind, chosenColor = '#6C5CE7') {
+  const color = chosenColor;
+  const accent = '#FF8A5B';
+  const defs = `<defs>
+    <linearGradient id="paint" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${color}"/><stop offset=".58" stop-color="${color}" stop-opacity=".78"/><stop offset="1" stop-color="${accent}" stop-opacity=".68"/></linearGradient>
+    <linearGradient id="brushFade"><stop stop-color="${color}" stop-opacity="0"/><stop offset=".12" stop-color="${color}"/><stop offset=".82" stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient>
+    <filter id="softEdge" x="-12%" y="-20%" width="124%" height="140%"><feGaussianBlur stdDeviation="7"/></filter>
+    <filter id="paperShadow" x="-15%" y="-20%" width="130%" height="145%"><feGaussianBlur stdDeviation="8"/></filter>
+    <pattern id="halftoneDots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="2.2" fill="${color}"/></pattern>
+  </defs>`;
+  if (kind === 'watercolor') {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620">${defs}
+      <g filter="url(#softEdge)" opacity=".44"><path d="M80 330 C20 210 145 90 280 125 C365 15 515 100 560 145 C710 45 820 155 850 190 C1010 105 1160 225 1090 360 C1160 490 990 555 860 490 C740 620 610 500 540 470 C395 570 275 465 240 445 C130 485 30 420 80 330Z" fill="${color}"/></g>
+      <path d="M95 320 C45 230 160 125 285 155 C360 75 475 110 545 175 C650 105 760 140 825 220 C940 155 1080 220 1060 340 C1100 435 970 490 865 445 C760 535 650 450 560 425 C445 505 335 425 270 405 C175 445 80 395 95 320Z" fill="url(#paint)" opacity=".25"/>
+      <path d="M150 335 C220 230 285 260 365 210 C440 170 500 235 560 250 C640 180 720 205 790 275 C875 220 960 280 1000 340" fill="none" stroke="${color}" stroke-width="70" stroke-linecap="round" opacity=".13"/>
+      <g fill="${color}" opacity=".2"><circle cx="160" cy="180" r="13"/><circle cx="205" cy="135" r="6"/><circle cx="1015" cy="205" r="10"/><circle cx="1080" cy="430" r="7"/><circle cx="310" cy="500" r="8"/><circle cx="920" cy="510" r="12"/></g>
+    </svg>`;
+  }
+  if (kind === 'dry-brush') {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360">${defs}
+      <path d="M34 210 C90 165 150 155 235 158 L1090 60 C1135 57 1170 82 1162 105 C1155 125 1110 131 1060 143 L185 285 C105 300 55 280 34 250 C24 238 24 223 34 210Z" fill="url(#paint)" opacity=".9"/>
+      <path d="M82 232 C210 205 330 175 470 160 S780 110 1080 91" fill="none" stroke="${color}" stroke-width="34" stroke-linecap="round" opacity=".34"/>
+      <g fill="none" stroke="${color}" stroke-linecap="round"><path d="M65 190 L390 145 M145 244 L510 185 M300 255 L660 193 M480 225 L820 160 M690 178 L1035 112" stroke-width="7" opacity=".65"/><path d="M110 170 L330 140 M390 210 L620 170 M710 150 L930 120 M210 270 L420 232 M830 185 L1090 130" stroke-width="3" opacity=".48"/><path d="M75 215 L260 188 M550 190 L760 150 M900 130 L1115 95" stroke-width="2" opacity=".7"/></g>
+      <g fill="${color}" opacity=".42"><path d="M75 170l120-20-92 32z"/><path d="M875 95l170-22-118 36z"/><path d="M260 275l140-25-90 38z"/></g>
+    </svg>`;
+  }
+  if (kind === 'paper-grain') {
+    // Transparent deterministic fibres and flecks: reliably visible over any existing background.
+    let marks = '';
+    let seed = 731;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 420; i++) {
+      const x = (rnd() * 900).toFixed(1), y = (rnd() * 1200).toFixed(1);
+      const r = (.4 + rnd() * 1.2).toFixed(2), opacity = (.14 + rnd() * .24).toFixed(2);
+      marks += `<circle cx="${x}" cy="${y}" r="${r}" fill="#655747" opacity="${opacity}"/>`;
+    }
+    for (let i = 0; i < 150; i++) {
+      const x = (rnd() * 900).toFixed(1), y = (rnd() * 1200).toFixed(1), dx = (2 + rnd() * 12).toFixed(1), dy = (rnd() * 2 - 1).toFixed(1);
+      marks += `<path d="M${x} ${y}l${dx} ${dy}" stroke="#806F5D" stroke-width=".65" opacity=".16"/>`;
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200"><g>${marks}</g></svg>`;
+  }
+  if (kind === 'torn-paper') {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440">${defs}
+      <path d="M0 68 L55 55 92 76 135 49 178 68 224 43 268 71 315 50 356 79 402 53 448 75 492 45 535 68 580 42 625 72 670 51 716 76 762 45 808 72 852 49 897 77 944 48 990 72 1034 51 1080 78 1122 53 1164 74 1200 62 L1200 390 L1158 374 1120 396 1076 370 1032 397 988 372 944 402 900 375 854 398 810 370 764 401 720 374 676 398 630 372 586 402 542 373 496 397 450 370 404 400 360 374 314 396 270 371 224 398 180 372 134 398 90 374 45 397 0 382Z" fill="#352A25" opacity=".14" filter="url(#paperShadow)" transform="translate(0 12)"/>
+      <path d="M0 48 L42 60 82 42 126 68 170 44 214 66 258 40 302 70 346 48 390 73 434 42 478 67 522 44 566 70 610 42 654 69 698 46 742 72 786 43 830 69 874 45 918 72 962 42 1006 69 1050 47 1094 73 1138 48 1180 67 1200 54 L1200 382 L1160 365 1118 390 1076 362 1034 389 990 364 948 393 904 366 860 392 816 365 772 393 728 366 684 392 640 365 596 393 552 366 508 392 464 365 420 393 376 366 332 392 288 365 244 393 200 366 156 392 112 365 68 392 24 365 0 378Z" fill="#FFFEFA" stroke="#E8E0D4" stroke-width="3"/>
+      <path d="M0 48 L42 60 82 42 126 68 170 44 214 66 258 40 302 70 346 48 390 73 434 42 478 67 522 44 566 70 610 42 654 69 698 46 742 72 786 43 830 69 874 45 918 72 962 42 1006 69 1050 47 1094 73 1138 48 1180 67" fill="none" stroke="#D4C9B8" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 9" opacity=".85"/>
+      <g stroke="#C7B9A5" stroke-width="1.4" opacity=".7"><path d="M120 60l-12 16m278-29l-13 17m356-22l-10 17m318-22l-15 18M210 378l-10-16m420 27l-12-18m720 4l-15-17"/></g>
+    </svg>`;
+  }
+  if (kind === 'halftone' || kind === 'dot-gradient') {
+    const circles = [];
+    const cols = 48, rows = 34;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const nx = c / (cols - 1), ny = r / (rows - 1);
+      const distance = Math.sqrt((nx-.5)**2 + (ny-.5)**2);
+      const alpha = kind === 'halftone' ? .9 : Math.max(.04, 1 - distance * 2.05);
+      const radius = kind === 'halftone' ? 2.5 : 1.2 + alpha * 2.2;
+      circles.push(`<circle cx="${c*19+8}" cy="${r*19+8}" r="${radius.toFixed(2)}" fill="${color}" opacity="${alpha.toFixed(2)}"/>`);
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="920" height="660" viewBox="0 0 920 660">${circles.join('')}</svg>`;
+  }
+  if (kind === 'ink-splatter') {
+    let drops = '';
+    let seed = 913;
+    const rnd = () => { seed = (seed * 48271) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i=0;i<42;i++) { const x=450+(rnd()-.5)*520, y=330+(rnd()-.5)*300, r=2+rnd()*15; drops += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${color}" opacity="${(.18+rnd()*.5).toFixed(2)}"/>`; }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="700" viewBox="0 0 900 700"><g>${drops}<path d="M140 330Q210 250 290 310T450 280T610 310T770 260" fill="none" stroke="${color}" stroke-width="18" stroke-linecap="round" opacity=".32"/></g></svg>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="700" viewBox="0 0 900 700"><g fill="${color}"><circle cx="140" cy="180" r="38"/><circle cx="210" cy="95" r="14"/><circle cx="260" cy="250" r="20"/><circle cx="360" cy="140" r="9"/><circle cx="440" cy="300" r="28"/><circle cx="530" cy="100" r="13"/><circle cx="680" cy="220" r="42"/><circle cx="770" cy="115" r="15"/><circle cx="800" cy="380" r="24"/><circle cx="310" cy="480" r="33"/><circle cx="560" cy="520" r="16"/></g></svg>`;
+}
+
+async function flyerAddPaperGrain(){
+  const W=canvas.getWidth(),H=canvas.getHeight(),tile=document.createElement('canvas');tile.width=512;tile.height=512;
+  const ctx=tile.getContext('2d');ctx.clearRect(0,0,512,512);
+  let seed=918273;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646;};
+  for(let i=0;i<22000;i++){
+    const x=rnd()*512,y=rnd()*512,r=.4+rnd()*1.25,a=.18+rnd()*.30;
+    ctx.fillStyle=rnd()>.53?`rgba(255,255,255,${a})`:`rgba(55,43,32,${a})`;
+    ctx.fillRect(x,y,r,r);
+  }
+  for(let i=0;i<420;i++){
+    const x=rnd()*512,y=rnd()*512,len=2+rnd()*13,dy=(rnd()-.5)*1.4;
+    ctx.strokeStyle=rnd()>.5?'rgba(255,255,255,.32)':'rgba(70,58,45,.30)';ctx.lineWidth=.35+rnd()*.55;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+len,y+dy);ctx.stroke();
+  }
+  const pattern=new fabric.Pattern({source:tile,repeat:'repeat'});
+  const obj=new fabric.Rect({left:0,top:0,width:W,height:H,fill:pattern,opacity:(Number($('#flyerTextureOpacity')?.value||70)/100),objectCaching:false,selectable:true,evented:true});
+  obj.fvName='Visible paper grain';flyerAddObjects([obj],'Paper grain');return obj;
+}
+
+async function flyerRunTool(kind) {
+  const W=canvas.getWidth(), H=canvas.getHeight(), cx=W/2, cy=H/2, sw=Math.max(4,W/500);
+  if(kind.startsWith('frame-drop-')) return flyerCreateFramePlaceholder(kind.replace('frame-drop-','frame-'));
+  if(kind.startsWith('frame-')) return flyerFrame(kind);
+  if(kind==='paper-grain') return flyerAddPaperGrain();
+  if(['watercolor','halftone','dot-gradient','ink-splatter'].includes(kind)){
+    const color=$('#flyerTextureColor')?.value||'#6C5CE7',strength=(Number($('#flyerTextureOpacity')?.value||70))/100;
+    const svg=flyerTextureSvg(kind,color),ratios={watercolor:[.9,.34],halftone:[.72,.48],'dot-gradient':[.72,.48],'ink-splatter':[.72,.48]}[kind];
+    return flyerAddSvg(svg,kind,ratios[0],ratios[1],strength);
+  }
+  if(kind==='curved-text') {
+    const value=prompt('Enter the text for your curve:','YOUR MESSAGE'); if(!value) return;
+    const chars=[...value], fontSize=Math.max(28,W*.042), radius=W*.27, centerX=cx, centerY=H*.31;
+    const span=Math.min(Math.PI*.92,Math.max(.25,chars.length*fontSize*.48/radius));
+    const start=-Math.PI/2-span/2, step=chars.length>1?span/(chars.length-1):0;
+    const objects=chars.map((ch,i)=>{const a=start+i*step;return new fabric.Text(ch,{left:centerX+radius*Math.cos(a),top:centerY+radius*Math.sin(a),originX:'center',originY:'center',angle:(a+Math.PI/2)*180/Math.PI,fontFamily:'Inter',fontSize,fontWeight:'bold',fill:'#202033',objectCaching:false});});
+    const curvedGroup = new fabric.Group(objects, { subTargetCheck:true, interactive:true, objectCaching:false });
+    curvedGroup.fvName = 'Curved text'; flyerAddObjects([curvedGroup],'Curved text'); return;
+  }
+  if(kind==='outlined-text') {
+    const value=prompt('Enter your outlined display text:','YOUR TITLE'); if(!value) return;
+    const obj=new fabric.Textbox(value,{left:W*.12,top:H*.36,width:W*.76,fontFamily:'Inter',fontSize:W*.105,fontWeight:900,fill:'rgba(255,255,255,0)',stroke:'#6C5CE7',strokeWidth:Math.max(2,W*.002),strokeUniform:true,textAlign:'center',lineHeight:1.0,paintFirst:'stroke',objectCaching:false,editable:true});
+    flyerAddObjects([obj],'Hollow display text'); return;
+  }
+  if(kind==='inset-frame') {
+    const objects=[flyerRect(W*.055,H*.035,W*.89,H*.93,{stroke:'#202033',strokeWidth:sw}),flyerRect(W*.07,H*.05,W*.86,H*.90,{stroke:'#6C5CE7',strokeWidth:Math.max(2,sw*.55)}),flyerRect(W*.085,H*.065,W*.83,H*.87,{stroke:'#6C5CE7',strokeWidth:Math.max(1,sw*.25)})];
+    return flyerAddObjects(objects,'Inset accent frame');
+  }
+  if(kind==='glass-card') {
+    const obj=new fabric.Rect({left:W*.12,top:H*.32,width:W*.76,height:H*.25,rx:W*.025,ry:W*.025,fill:'rgba(255,255,255,.68)',stroke:'rgba(255,255,255,.95)',strokeWidth:Math.max(3,W*.003),shadow:new fabric.Shadow({color:'rgba(40,35,80,.2)',blur:W*.025,offsetX:0,offsetY:W*.008}),objectCaching:false});
+    obj.fvName='Frosted glass-style card'; return flyerAddObjects([obj],'Frosted glass-style card');
+  }
+  if(kind==='slashes') {
+    const objs=[0,1,2].map(i=>new fabric.Path(`M 0 ${H*.33} L ${W*.12} 0 L ${W*.19} 0 L ${W*.07} ${H*.33} Z`,{left:W*(.12+i*.12),top:H*.35,fill:FLYER_PALETTE[i],stroke:null,opacity:.92}));
+    return flyerAddObjects(objs,'Geometric angled slashes');
+  }
+  if(['micro-sparkles','micro-dots','corner-brackets','accent-divider','burst-rays','plus-grid','squiggle','botanical','mini-stars'].includes(kind)) {
+    let objs=[];
+    if(kind==='micro-sparkles') { const marks=[['✦',.2,.25,1],['✧',.78,.22,.65],['✦',.72,.72,.8],['✧',.25,.76,.55],['·',.52,.18,1]]; objs=marks.map(([t,x,y,k],i)=>new fabric.Text(t,{left:W*x,top:H*y,fontSize:W*.045*k,fill:FLYER_PALETTE[i%FLYER_PALETTE.length],fontFamily:'Arial'})); }
+    if(kind==='micro-dots') { for(let r=0;r<5;r++)for(let c=0;c<7;c++)objs.push(new fabric.Circle({left:W*.34+c*sw*2.2,top:H*.35+r*sw*2.2,radius:sw*(.35+((r+c)%3)*.16),fill:'#6C5CE7',opacity:.85})); }
+    if(kind==='corner-brackets') { const x=W*.13,y=H*.25,w=W*.74,h=H*.48,l=W*.065; const segs=[[[x,y+l],[x,y]],[[x,y],[x+l,y]],[[x+w-l,y],[x+w,y]],[[x+w,y],[x+w,y+l]],[[x,y+h-l],[x,y+h]],[[x,y+h],[x+l,y+h]],[[x+w-l,y+h],[x+w,y+h]],[[x+w,y+h],[x+w,y+h-l]]]; objs=segs.map(([a,b])=>new fabric.Line([a[0],a[1],b[0],b[1]],{stroke:'#6C5CE7',strokeWidth:sw*2.5,strokeLineCap:'square',strokeUniform:true})); }
+    if(kind==='accent-divider') { objs=[new fabric.Rect({left:W*.16,top:H*.48,width:W*.68,height:sw*1.4,fill:'#202033'}),new fabric.Rect({left:W*.16,top:H*.48-sw*2,width:W*.18,height:sw*5,fill:'#FF5C8A'}),new fabric.Circle({left:W*.82,top:H*.48-sw*2,radius:sw*2.5,fill:'#6C5CE7'})]; }
+    if(kind==='burst-rays') { for(let i=0;i<16;i++){const a=i*Math.PI/8, x1=cx+Math.cos(a)*W*.11,y1=cy+Math.sin(a)*W*.11,x2=cx+Math.cos(a)*W*.24,y2=cy+Math.sin(a)*W*.24;objs.push(new fabric.Line([x1,y1,x2,y2],{stroke:FLYER_PALETTE[i%FLYER_PALETTE.length],strokeWidth:sw*(i%3+1),strokeLineCap:'round',strokeUniform:true}));} }
+    if(kind==='plus-grid') { const startX=W*.37,startY=H*.35,step=sw*5.2,arm=sw*1.2; for(let r=0;r<5;r++)for(let c=0;c<5;c++){const x=startX+c*step,y=startY+r*step;objs.push(new fabric.Line([x-arm,y,x+arm,y],{stroke:'#6C5CE7',strokeWidth:sw*.8,strokeLineCap:'round',strokeUniform:true}));objs.push(new fabric.Line([x,y-arm,x,y+arm],{stroke:'#6C5CE7',strokeWidth:sw*.8,strokeLineCap:'round',strokeUniform:true}));} }
+    if(kind==='squiggle') { const paths=[`M ${W*.12} ${H*.38} C ${W*.22} ${H*.22} ${W*.28} ${H*.54} ${W*.38} ${H*.38} S ${W*.55} ${H*.22} ${W*.65} ${H*.38} S ${W*.82} ${H*.54} ${W*.9} ${H*.34}`,`M ${W*.16} ${H*.62} Q ${W*.25} ${H*.48} ${W*.34} ${H*.62} T ${W*.52} ${H*.62} T ${W*.7} ${H*.62} T ${W*.88} ${H*.62}`]; objs=paths.map((path,i)=>new fabric.Path(path,{fill:'rgba(0,0,0,0)',stroke:FLYER_PALETTE[i],strokeWidth:sw*(i?1.2:1.8),strokeLineCap:'round',strokeLineJoin:'round',strokeUniform:true,objectCaching:false})); }
+    if(kind==='botanical') { const stem=new fabric.Path(`M ${W*.5} ${H*.78} C ${W*.46} ${H*.58} ${W*.55} ${H*.4} ${W*.48} ${H*.2}`,{fill:'rgba(0,0,0,0)',stroke:'#27866B',strokeWidth:sw*1.5,strokeLineCap:'round',strokeUniform:true}); objs.push(stem); const leaves=[[.45,.62,-35],[.53,.52,35],[.44,.43,-35],[.52,.33,35],[.47,.25,-25]]; leaves.forEach(([x,y,a],i)=>{const leaf=new fabric.Ellipse({left:W*x,top:H*y,rx:W*.025,ry:H*.012,angle:a,fill:'rgba(39,134,107,0)',stroke:i%2?'#6C5CE7':'#27866B',strokeWidth:sw*1.15,strokeUniform:true});objs.push(leaf);}); }
+    if(kind==='mini-stars') { const points=(cx0,cy0,outer,inner)=>Array.from({length:8},(_,i)=>{const a=-Math.PI/2+i*Math.PI/4,r=i%2?inner:outer;return{x:cx0+Math.cos(a)*r,y:cy0+Math.sin(a)*r};}); [[.24,.3,.04],[.72,.26,.028],[.68,.7,.05],[.32,.74,.025]].forEach(([x,y,r],i)=>objs.push(new fabric.Polygon(points(W*x,H*y,W*r,H*r*.42),{fill:FLYER_PALETTE[i%FLYER_PALETTE.length],stroke:null,objectCaching:false}))); }
+    return flyerAddObjects(objs,kind.replaceAll('-',' '));
+  }
+}
+document.querySelector('#designToolkit')?.addEventListener('click', async e => {
+  const button=e.target.closest('[data-flyer-tool]'); if(!button) return;
+  try { await flyerRunTool(button.dataset.flyerTool); } catch(err) { console.error('Flyer tool error:',err); toast('That design element could not be added. Please try again.', 'error'); }
+});
+const flyerTextureOpacity = $('#flyerTextureOpacity');
+flyerTextureOpacity?.addEventListener('input', () => {
+  const out = $('#flyerTextureOpacityValue'); if (out) out.textContent = `${flyerTextureOpacity.value}%`;
+  const active=canvas.getActiveObject();if(active?.fvName?.toLowerCase().includes('paper grain')){active.set('opacity',Number(flyerTextureOpacity.value)/100);canvas.requestRenderAll();commit();}
+});
+
+/* Shared crisp SVG icon artwork. Outline, duotone and badge are styles of one icon, not separate libraries. */
+const FLYER_ICON_PATHS={
+ phone:'<path d="M7 3.5 4.8 5.7c-.8.8-.8 2.1-.2 3.1 3.2 5.2 7.4 9.4 12.6 12.6 1 .6 2.3.6 3.1-.2l2.2-2.2-4.1-4.1-2.5 1.6a15.4 15.4 0 0 1-5.1-5.1l1.6-2.5-4.1-4.1Z"/>',
+ email:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+ location:'<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+ instagram:'<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.6 6.5h.01"/>',
+ linkedin:'<path d="M5 9v10M5 5.5v.01M10 19v-6a4 4 0 0 1 8 0v6M10 10v9"/>',
+ facebook:'<path d="M14.5 21v-8h2.8l.4-3h-3.2V8.1c0-.9.3-1.5 1.6-1.5h1.7V3.9c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3V10H8.3v3h2.8v8Z"/>',
+ whatsapp:'<path d="M20.2 11.8a8.2 8.2 0 0 1-12.1 7.1L4 20l1.2-4A8.2 8.2 0 1 1 20.2 11.8Z"/><path d="M9 8.1c.2-.5.5-.5.8-.5h.5l.9 2.1-.8 1c.7 1.4 1.7 2.3 3.1 3l.9-.9 2.1 1c.2.1.3.3.2.6-.2.8-1 1.5-1.8 1.6-2.2.2-6.7-2.6-7.4-6.1-.2-.8.5-1.5 1.5-1.8Z"/>',
+ tiktok:'<path d="M14 3v11.2a3.5 3.5 0 1 1-3-3.4V7.7a6.5 6.5 0 1 0 6 6.5V8.4c1.2 1 2.7 1.6 4 1.7V7c-3-.2-5-1.8-5.4-4Z"/>',
+ youtube:'<rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="m10 9 5 3-5 3Z"/>',
+ globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
+ calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M7 14h3M7 17h7"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+ ticket:'<path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4Z"/><path d="M13 6v2M13 11v2M13 16v2"/>',
+ music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+ camera:'<path d="M4 7h4l2-2h4l2 2h4v12H4Z"/><circle cx="12" cy="13" r="3.5"/>',
+ shopping:'<path d="M4 8h16l-1 13H5Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+ truck:'<path d="M3 6h11v11H3Z"/><path d="M14 10h4l3 3v4h-7Z"/><circle cx="7" cy="19" r="1.7"/><circle cx="18" cy="19" r="1.7"/>',
+ coffee:'<path d="M5 8h12v8a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4Z"/><path d="M17 10h2a2 2 0 1 1 0 4h-2M8 3v2M12 3v2"/>',
+ graduation:'<path d="m2 9 10-5 10 5-10 5Z"/><path d="M6 11v5c4 3 8 3 12 0v-5M22 9v6"/>',
+ heart:'<path d="M20.8 8.8c0 5-8.8 11-8.8 11s-8.8-6-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z"/>',
+ star:'<path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.4l6.3-.9Z"/>',
+
+ home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>',
+ building:'<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M9 7h2m2 0h2M9 11h2m2 0h2M9 15h2m2 0h2M10 21v-3h4v3"/>',
+ map:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/><path d="M9 3v15m6-12v15"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+ users:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+ briefcase:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18m-11 0v2h4v-2"/>',
+ wallet:'<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 8h18m-5 5h5v4h-5a2 2 0 0 1 0-4Z"/>',
+ card:'<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>',
+ gift:'<rect x="3" y="9" width="18" height="12" rx="1"/><path d="M2 6h20v4H2zM12 6v15m0-15C8 6 6 4 7 2c3-1 5 2 5 4Zm0 0c4 0 6-2 5-4-3-1-5 2-5 4Z"/>',
+ tag:'<path d="M20 13 13 20 3 10V3h7Z"/><circle cx="7.5" cy="7.5" r="1"/>',
+ cake:'<path d="M4 12h16v8H4zM2 20h20M4 12c0-3 4-3 4-6 0 3 4 3 4 6 0-3 4-3 4-6 0 3 4 3 4 6M12 3v2"/>',
+ pizza:'<path d="M3 5c6-4 12-4 18 0L12 22Z"/><circle cx="10" cy="9" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="11" cy="16" r="1.2"/>',
+ car:'<path d="m5 11 2-5h10l2 5 2 2v5h-2v2h-3v-2H8v2H5v-2H3v-5Z"/><path d="M5 11h14M6 15h2m8 0h2"/>',
+ plane:'<path d="m3 11 18-8-6 18-3-7-9-3Z"/><path d="m12 14 4-4"/>',
+ bus:'<rect x="4" y="3" width="16" height="17" rx="3"/><path d="M4 11h16M8 20v2m8-2v2M8 7h2m4 0h2"/><circle cx="8" cy="16" r="1"/><circle cx="16" cy="16" r="1"/>',
+ hotel:'<path d="M3 21V5h18v16M3 12h18M7 8h3v2H7zm7 0h3v2h-3zM8 21v-5h8v5"/>',
+ award:'<circle cx="12" cy="8" r="6"/><path d="m8 13-2 9 6-3 6 3-2-9"/>',
+ trophy:'<path d="M8 21h8m-4-4v4M7 4h10v6a5 5 0 0 1-10 0Zm0 2H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4"/>',
+ shield:'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/>',
+ leaf:'<path d="M20 4C10 4 4 8 4 15c0 3 2 5 5 5 7 0 11-6 11-16Z"/><path d="M3 21c4-5 8-8 14-12"/>',
+ flower:'<path d="M12 12c-5-1-7-5-4-8 3-2 5 1 4 8Zm0 0c1-5 5-7 8-4 2 3-1 5-8 4Zm0 0c5 1 7 5 4 8-3 2-5-1-4-8Zm0 0c-1 5-5 7-8 4-2-3 1-5 8-4Z"/><circle cx="12" cy="12" r="2"/>',
+ image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+ video:'<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3Z"/>',
+ headphones:'<path d="M3 13v-2a9 9 0 0 1 18 0v2M3 13h4v7H5a2 2 0 0 1-2-2Zm18 0h-4v7h2a2 2 0 0 0 2-2Z"/>',
+ microphone:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"/>',
+ play:'<circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z"/>',
+ download:'<path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/>',
+ link:'<path d="M10 13a5 5 0 0 0 7.1 0l3-3A5 5 0 0 0 13 2.9l-1.7 1.7M14 11a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21.1l1.7-1.7"/>',
+ sparkles:'<path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7Z M19 15l1 2.5 2.5 1-2.5 1L19 22l-1-2.5-2.5-1 2.5-1Z"/>',
+ zap:'<path d="m13 2-3 9h7L9 22l2-9H5Z"/>',
+ palette:'<path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 1.8-4.3c-.7-.8-.2-2.2.9-2.2H19a2 2 0 0 0 2-2A9 9 0 0 0 12 3Z"/><circle cx="7.5" cy="10" r="1"/><circle cx="10" cy="6.5" r="1"/><circle cx="15" cy="7" r="1"/>',
+ book:'<path d="M3 4h7a3 3 0 0 1 3 3v14a3 3 0 0 0-3-3H3Zm18 0h-7a3 3 0 0 0-3 3v14a3 3 0 0 1 3-3h7Z"/>',
+ graduationCap:'<path d="m2 9 10-5 10 5-10 5Z"/><path d="M6 11v5c4 3 8 3 12 0v-5m4-2v6"/>',
+ stethoscope:'<path d="M6 3v6a4 4 0 0 0 8 0V3M4 3h4m4 0h4m-6 10v2a5 5 0 0 0 10 0v-1"/><circle cx="18" cy="12" r="2"/>',
+ dumbbell:'<path d="M3 9v6m4-9v12m10-12v12m4-9v6M7 12h10"/>',
+ paw:'<ellipse cx="12" cy="16" rx="6" ry="5"/><circle cx="5" cy="8" r="2"/><circle cx="10" cy="5" r="2"/><circle cx="15" cy="5" r="2"/><circle cx="20" cy="8" r="2"/>',
+ baby:'<circle cx="12" cy="12" r="9"/><path d="M8 10h.01M16 10h.01M9 16c2 2 4 2 6 0M8 3l-2-2m10 2 2-2"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+ moon:'<path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/>',
+ cloud:'<path d="M5 18a4 4 0 1 1 1-7.9A6 6 0 0 1 18 9a4.5 4.5 0 1 1 1 9Z"/>',
+ check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
+ arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',
+ search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.6-1.4-2.4 1.4-1.1a8 8 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.6 1.4 2.4-1.4 1.1a8 8 0 0 1 0 1.8Z"/>',
+ wrench:'<path d="M14 6a5 5 0 0 0-6 6L3 17l4 4 5-5a5 5 0 0 0 6-6l-3 3-4-4Z"/>',
+ pinterest:'<path d="M12 3a9 9 0 0 0-3.3 17.4c-.1-1.5 0-3 .4-4.4l1.1-4.7s-.3-.6-.3-1.5c0-1.4.8-2.4 1.8-2.4.9 0 1.3.7 1.3 1.5 0 .9-.6 2.3-.9 3.6-.3 1.1.5 2 1.6 2 1.9 0 3.3-2.4 3.3-5.2 0-2.2-1.5-3.8-4.1-3.8-3 0-4.8 2.2-4.8 4.6 0 .8.2 1.5.7 2 .2.2.2.3.1.6l-.2.8c-.1.3-.3.4-.6.3-1.3-.5-1.9-1.9-1.9-3.5 0-2.6 2.2-5.8 6.7-5.8 3.6 0 6 2.6 6 5.4 0 3.7-2.1 6.5-5.2 6.5-1 0-2-.6-2.3-1.2l-.7 2.7c-.2 1-.8 2-1.2 2.7A9 9 0 1 0 12 3Z"/>',
+ telegram:'<path d="m3 11 18-7-4 17-5-5-3 3v-5Z"/><path d="m9 14 8-7"/>',
+ discord:'<path d="M7 7c3-2 7-2 10 0l2 10c-2 2-4 3-7 3s-5-1-7-3Z"/><path d="M9 13h.01M15 13h.01M8 8l-2-2m10 2 2-2"/>',
+ spotify:'<circle cx="12" cy="12" r="9"/><path d="M6.5 10c4-1 8-.5 11 1m-10 2c3.3-.8 6.4-.4 9 1m-8 2c2.4-.5 4.5-.2 6 1"/>',
+ xSocial:'<path d="M4 4 20 20M20 4 4 20"/><path d="M4 4h4l12 16h-4Z"/>',
+ qr:'<rect x="3" y="3" width="6" height="6"/><rect x="15" y="3" width="6" height="6"/><rect x="3" y="15" width="6" height="6"/><path d="M15 15h2v2h-2zM19 15h2v6h-6v-2M11 3v3M11 11h3v3h-3z"/>'
+};
+function flyerIconSvg(name,mode='line',accent='#6C5CE7'){
+ const path=FLYER_ICON_PATHS[name]||FLYER_ICON_PATHS.star;
+ const bg=mode==='line'?'':mode==='duotone'?`<circle cx="12" cy="12" r="10.5" fill="${accent}" opacity=".25"/>`:`<rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="${accent}"/>`;
+ const stroke=mode==='badge'?'#FFFFFF':'#202033';
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 24 24">${bg}<g fill="none" stroke="${stroke}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke">${path}</g></svg>`;
+}
+function addFlyerVectorIcon(name,mode='line'){
+ const accent=$('#designIconColor')?.value||'#6C5CE7',svg=flyerIconSvg(name,mode,accent);
+ return new Promise((resolve,reject)=>fabric.loadSVGFromString(svg,(objects,options)=>{
+  if(!objects?.length)return reject(new Error('Icon SVG could not be parsed'));
+  objects.forEach(o=>o.set({strokeUniform:true,objectCaching:false}));
+  const group=fabric.util.groupSVGElements(objects,options),scale=Math.min(canvas.getWidth()*.105/group.width,canvas.getHeight()*.075/group.height);
+  group.set({scaleX:scale,scaleY:scale,originX:'center',originY:'center',left:canvas.getWidth()/2,top:canvas.getHeight()/2,objectCaching:false});
+  group.fvName=`${mode==='badge'?'Badge':mode==='duotone'?'Duotone':'Outline'} icon · ${name}`;
+  endPreview();canvas.add(group);group.setCoords();canvas.setActiveObject(group);canvas.requestRenderAll();commit();renderProps();renderLayers();resolve(group);
+ }));
+}
+window.FLOWVA_ICON_ART_READY=true;renderDesignIconGrid($('#designIconSearch')?.value||'');
 
 /* --- text --- */
 const TEXT_PRESETS = {
@@ -948,19 +1652,21 @@ function clearTextEffectPreset() {
 $$('.text-add').forEach(b => b.onclick = () => addText(b.dataset.text, 'Inter'));
 function fontPickerOptions(filter = '', selected = '') {
   const q = String(filter || '').trim().toLowerCase();
-  const names = CONFIG.FONTS.filter(name => name.toLowerCase().includes(q));
-  return names.length ? names.map(name => `<button type="button" class="font-picker-option ${name === selected ? 'selected' : ''}" data-font-choice="${esc(name)}"><span>${esc(name)}</span><small>${name === selected ? 'Selected' : 'Local font'}</small></button>`).join('') : '<div class="font-picker-empty">No matching fonts found.</div>';
+  const names = [...new Set([...CONFIG.FONTS, ...[...customFontData.keys()].filter(name => !removedCustomFonts.has(name) || name === selected), ...(selected ? [selected] : [])])].filter(name => name.toLowerCase().includes(q));
+  return names.length ? names.map(name => `<button type="button" class="font-picker-option ${name === selected ? 'selected' : ''}" data-font-choice="${esc(name)}"><span>${esc(name)}</span><small>${name === selected ? 'Selected' : (customFontData.has(name) ? 'Uploaded font' : 'Built-in font')}</small></button>`).join('') : '<div class="font-picker-empty">No matching fonts found.</div>';
 }
 function fontPickerMarkup(selected) {
-  const family = CONFIG.FONTS.includes(selected) ? selected : 'Inter';
+  const family = selected || 'Inter';
   return `<div class="font-picker" data-font-picker><button type="button" class="font-picker-trigger" aria-expanded="false"><span class="font-picker-current" style="font-family:'${esc(family)}',sans-serif">${esc(family)}</span><i data-lucide="chevron-down"></i></button><div class="font-picker-menu" hidden><input class="font-picker-search" type="search" placeholder="Search local fonts…" autocomplete="off" aria-label="Search fonts"><div class="font-picker-options">${fontPickerOptions('', family)}</div></div></div>`;
 }
 function applyFontChoice(family) {
   loadFont(family).then(ok => {
     if (!ok) { toast(`${family} could not be loaded from the local font folder.`, 'error'); return; }
     const active = canvas.getActiveObject(); if (!active) return;
-    const targets = active.type === 'activeSelection' ? active.getObjects() : [active];
-    targets.filter(target => /text/.test(target.type)).forEach(target => { target.set('fontFamily', family); target.fvFontData = ''; target.initDimensions?.(); target.dirty = true; });
+    const roots = active.type === 'activeSelection' ? active.getObjects() : [active];
+    const targets = [...new Set(roots.flatMap(root => collectTextObjects(root)))];
+    if (!targets.length) return toast('Select a text object first.','error');
+    targets.forEach(target => { target.set('fontFamily', family); target.fvFontData = customFontData.get(family) || target.fvFontData || ''; target.initDimensions?.(); target.dirty = true; });
     canvas.requestRenderAll(); commit(); renderProps();
   });
 }
@@ -968,11 +1674,52 @@ function applyFontChoice(family) {
 /* --- uploads --- */
 $('#btnUpload').onclick = () => $('#fileInput').click();
 $('#btnAddAudio').onclick = () => $('#fileInput').click();
+function fontArrayBufferToBase64(buffer){
+ const bytes=new Uint8Array(buffer);let binary='';const chunk=0x8000;
+ for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+chunk,bytes.length)));
+ return btoa(binary);
+}
+async function uploadCustomFont(file){
+ if(!file)return;
+ const ext=(file.name.split('.').pop()||'').toLowerCase();
+ if(!['ttf','otf','woff','woff2'].includes(ext))return toast('Choose a .TTF, .OTF, .WOFF or .WOFF2 font file.','error');
+ if(file.size>12*1024*1024)return toast('Font files must be 12 MB or smaller.','error');
+ let family=file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
+ if(!family)family='Uploaded Font';
+ const original=family;let suffix=2;while(customFontData.has(family))family=`${original} ${suffix++}`;
+ try{
+   const buffer=await file.arrayBuffer();
+   const face=new FontFace(family,buffer);
+   await face.load();document.fonts.add(face);
+   const data=fontArrayBufferToBase64(buffer);
+   customFontFaces.set(family,face);customFontData.set(family,data);removedCustomFonts.delete(family);
+   const active=canvas.getActiveObject();
+   const roots=active?(active.type==='activeSelection'?active.getObjects():[active]):[];
+   const hasText=roots.some(root=>collectTextObjects(root).length>0);
+   const applied=hasText?applyFontToSelection(family,data):false;
+   renderCustomFontLibrary();renderProps();
+   if(applied)toast(`${family} applied. To reuse it, select another text object and choose it in Properties or Your uploaded fonts.`,'ok');
+   else toast(`${family} uploaded. Select a text object, then choose it in Properties or Your uploaded fonts.`,'ok');
+ }catch(error){console.error('Custom font upload failed:',error);toast('This font could not be loaded. Try another font file.','error');}
+}
+$('#uploadFontButton')?.addEventListener('click',()=>$('#customFontInput')?.click());
+$('#customFontInput')?.addEventListener('change',async e=>{await uploadCustomFont(e.target.files?.[0]);e.target.value='';});
+
 $('#fileInput').onchange = async e => { for (const f of e.target.files) await handleFile(f); e.target.value = ''; };
 const dz = $('#dropZone');
 ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('over'); }));
-document.addEventListener('drop', async e => { for (const f of e.dataTransfer.files) await handleFile(f); });
+document.addEventListener('drop', async e => {
+  if (canvas.wrapperEl?.contains(e.target)) {
+    try {
+      const pointer=canvas.getPointer(e);
+      const placeholders=canvas.getObjects().filter(o=>o.fvFramePlaceholder).reverse();
+      const hit=placeholders.find(o=>o.containsPoint(new fabric.Point(pointer.x,pointer.y)));
+      if(hit) canvas.setActiveObject(hit);
+    } catch (error) { console.warn('Could not identify a photo drop zone under the pointer.',error); }
+  }
+  for (const f of e.dataTransfer.files) await handleFile(f);
+});
 function renderUploads() {
   $('#uploadList').innerHTML = S.uploads.map((u, i) => `<button class="tile" data-up="${i}" title="${esc(u.name)}"><img src="${u.url}" alt=""></button>`).join('') || '<p class="hint">Nothing yet.</p>';
 }
@@ -1063,7 +1810,9 @@ function addImage(src, name) {
     if (!img || !img.width) return toast('Image failed to load', 'error');
     img.fvName = (name || 'Image').replace(/\.[^.]+$/, '');
     img.fvOriginalImageWidth = img.width; img.fvOriginalImageHeight = img.height; img.fvImageMask = 'none';
-    placeCentered(img, 0.8);
+    const placeholder=canvas.getActiveObject();
+    if(placeholder?.fvFramePlaceholder) flyerFillFramePlaceholder(img,placeholder);
+    else placeCentered(img, 0.8);
   });
 }
 function addSVGString(str, name, ratio = 0.5) {
@@ -1276,6 +2025,8 @@ function applyImageMask(o, mask) {
     // changing clipPath directly without dirtying the image leaves the previous mask cached.
     const base = { left: 0, top: 0, originX: 'center', originY: 'center', objectCaching: true };
     if (mask === 'circle') clipPath = new fabric.Circle({ ...base, radius: Math.min(w, h) / 2 });
+    else if (mask === 'pill') clipPath = new fabric.Rect({ ...base, width:w, height:h, rx:Math.min(w,h)/2, ry:Math.min(w,h)/2 });
+    else if (mask === 'arch' || mask === 'blob' || mask === 'starburst') clipPath = flyerFrameMask(`frame-${mask}`,w,h);
     else if (mask === 'ellipse') clipPath = new fabric.Ellipse({ ...base, rx: w / 2, ry: h / 2 });
     else if (mask === 'rounded') clipPath = new fabric.Rect({ ...base, width: w, height: h, rx: Math.min(w, h) * 0.12, ry: Math.min(w, h) * 0.12 });
     else if (mask === 'triangle') clipPath = new fabric.Triangle({ ...base, width: w, height: h });
@@ -1415,6 +2166,9 @@ function doAction(act) {
     case 'flipX': o.set('flipX', !o.flipX); break; case 'flipY': o.set('flipY', !o.flipY); break;
     case 'lock': setLock(o, !o.fvLocked); renderProps(); break;
     case 'group': if (o.type === 'activeSelection') { const g = o.toGroup(); g.fvId = uid(); g.fvName = 'Group'; canvas.setActiveObject(g); } break;
+    case 'edit-block':
+      if (o.type === 'group' && o.fvFlyerBlock) { const selection = o.toActiveSelection(); canvas.setActiveObject(selection); toast('Block opened for editing. Select individual pieces or edit its text. Group them again when finished.','ok'); }
+      break;
     case 'ungroup': if (o.type === 'group') { o.toActiveSelection(); } break;
     case 'bold': o.set('fontWeight', o.fontWeight === 'bold' ? 'normal' : 'bold'); break;
     case 'italic': o.set('fontStyle', o.fontStyle === 'italic' ? 'normal' : 'italic'); break;
@@ -1441,6 +2195,59 @@ const rngF = (label, prop, val, min, max, step = 1, attr = 'data-prop') => `<lab
 const sec = (title, body) => `<div class="sec"><h5>${title}</h5>${body}</div>`;
 const ANIMS = [['none', 'None'], ['fade', 'Fade in'], ['slideLeft', 'Slide from left'], ['slideUp', 'Slide up'], ['pop', 'Pop'], ['zoom', 'Zoom in']];
 
+function getActivePhotoObject(){
+ const active=canvas.getActiveObject();
+ if(active?.type==='image'&&!active.fvType)return active;
+ if(active?.type==='group'&&active.fvPhotoFrameGroup)return active.getObjects().find(o=>o.type==='image'&&!o.fvType)||null;
+ return null;
+}
+function buildDuotoneMatrix(shadow,highlight,normalizeOffset=true){
+ const rgb=hex=>{const h=String(hex||'#14213D').replace('#','');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));};
+ const dark=rgb(shadow),light=rgb(highlight),lum=[.299,.587,.114],matrix=[];
+ for(let channel=0;channel<3;channel++){
+   const delta=(light[channel]-dark[channel])/255;
+   // Fabric 5 ColorMatrix offsets are normalized 0..1 (the filter multiplies them by 255).
+   matrix.push(lum[0]*delta,lum[1]*delta,lum[2]*delta,0,normalizeOffset?dark[channel]/255:dark[channel]);
+ }
+ matrix.push(0,0,0,1,0);
+ return matrix;
+}
+function sameColorMatrix(a,b){return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>Math.abs(Number(v)-Number(b[i]))<1e-7);}
+function applyDuotoneToImage(obj,shadow,highlight,shouldCommit=true){
+ if(!obj||obj.type!=='image'||obj.fvType){toast('Select a photo first.','error');return false;}
+ const ColorMatrix=fabric?.Image?.filters?.ColorMatrix;
+ if(typeof ColorMatrix!=='function'){toast('Duotone is unavailable in this editor build.','error');return false;}
+ const next={shadow:shadow||'#14213D',highlight:highlight||'#FCA311'};
+ const matrix=buildDuotoneMatrix(next.shadow,next.highlight);
+ const previousFilters=(obj.filters||[]).slice(),previousDuotone=obj.fvDuotone;
+ try{
+   // Remove only the previous duotone matrix. Keep sepia and other image adjustments intact.
+   const oldMatrices=previousDuotone?[buildDuotoneMatrix(previousDuotone.shadow,previousDuotone.highlight),buildDuotoneMatrix(previousDuotone.shadow,previousDuotone.highlight,false)]:[];
+   obj.filters=(obj.filters||[]).filter(filter=>!(filter?.type==='ColorMatrix'&&oldMatrices.some(oldMatrix=>sameColorMatrix(filter.matrix,oldMatrix))));
+   obj.filters.push(new ColorMatrix({matrix,colorsOnly:true}));
+   obj.fvDuotone=next;
+   obj.applyFilters();obj.dirty=true;obj.setCoords?.();canvas.requestRenderAll();
+   if(shouldCommit)commit();
+   return true;
+ }catch(error){
+   console.error('Duotone filter failed:',error);
+   // Never leave the image with a partially-applied filter (or a blank render).
+   obj.filters=previousFilters;obj.fvDuotone=previousDuotone;
+   try{obj.applyFilters();}catch(restoreError){console.error('Could not restore previous image filters:',restoreError);}
+   obj.dirty=true;canvas.requestRenderAll();
+   toast('Duotone could not be applied to this image. Its previous appearance has been restored.','error');
+   return false;
+ }
+}
+function resetDuotoneOnImage(obj){
+ if(!obj||obj.type!=='image'||obj.fvType)return;
+ const previous=obj.fvDuotone;
+ if(previous){const oldMatrices=[buildDuotoneMatrix(previous.shadow,previous.highlight),buildDuotoneMatrix(previous.shadow,previous.highlight,false)];obj.filters=(obj.filters||[]).filter(filter=>!(filter?.type==='ColorMatrix'&&oldMatrices.some(oldMatrix=>sameColorMatrix(filter.matrix,oldMatrix))));}
+ obj.fvDuotone=null;
+ try{obj.applyFilters();obj.dirty=true;canvas.requestRenderAll();commit();renderProps();}
+ catch(error){console.error('Duotone reset failed:',error);toast('Could not reset this image treatment.','error');}
+}
+
 function renderProps() {
   renderTextEffectPanel();
   const el = $('#propsPanel'), o = canvas.getActiveObject();
@@ -1454,7 +2261,7 @@ function renderProps() {
   let h = sec('Arrange',
     `<div class="btnrow">${ab('front', 'bring-to-front', 'Bring to front')}${ab('forward', 'arrow-up', 'Forward')}${ab('backward', 'arrow-down', 'Backward')}${ab('back', 'send-to-back', 'Send to back')}
     ${ab('duplicate', 'copy', 'Duplicate (Ctrl+D)')}${ab('lock', o.fvLocked ? 'lock' : 'unlock', 'Lock / unlock', o.fvLocked)}${ab('flipX', 'flip-horizontal', 'Flip horizontal')}${ab('flipY', 'flip-vertical', 'Flip vertical')}
-    ${multi ? ab('group', 'group', 'Group') : ''}${o.type === 'group' ? ab('ungroup', 'ungroup', 'Ungroup') : ''}${ab('delete', 'trash-2', 'Delete (Del)')}</div>`);
+    ${multi ? ab('group', 'group', 'Group') : ''}${o.type === 'group' && o.fvFlyerBlock ? ab('edit-block', 'pencil-ruler', 'Edit pieces') : ''}${o.type === 'group' ? ab('ungroup', 'ungroup', 'Ungroup') : ''}${ab('delete', 'trash-2', 'Delete (Del)')}</div>`);
   h += sec('Align to canvas',
     `<div class="btnrow">${ab('align-left', 'align-start-vertical', 'Left')}${ab('align-center', 'align-center-vertical', 'Center')}${ab('align-right', 'align-end-vertical', 'Right')}
     ${ab('align-top', 'align-start-horizontal', 'Top')}${ab('align-middle', 'align-center-horizontal', 'Middle')}${ab('align-bottom', 'align-end-horizontal', 'Bottom')}</div>`);
@@ -1468,10 +2275,18 @@ function renderProps() {
     let ap = multi ? '<p class="hint">Appearance changes apply to every selected object.</p>' : '';
     ap += rngF('Opacity %', 'opacity', Math.round((styleTarget.opacity ?? 1) * 100), 0, 100);
     if (!isImg && !isMedia) {
-      const isLine = styleTarget.type === 'line';
-      ap += `<div class="fields" style="margin-top:8px">${colF(isText ? 'Text color' : (isLine ? 'Line color' : 'Fill'), isLine ? 'stroke' : 'fill', isLine ? (styleTarget.stroke || COLORS.dark) : (typeof styleTarget.fill === 'string' ? styleTarget.fill : COLORS.purple))}${isLine ? '' : colF('Outline', 'stroke', styleTarget.stroke || '#000000')}${numF('Outline width', 'strokeWidth', styleTarget.strokeWidth || 0, 'min="0" max="80" step="0.5"')}</div>`;
-      if (['rect','circle','ellipse','triangle','polygon','path','line'].includes(styleTarget.type)) {
-        ap += `<div class="fields" style="margin-top:8px"><label class="f"><span>Outline style</span><select data-prop="strokeStyle"><option value="solid" ${!styleTarget.strokeDashArray?.length ? 'selected' : ''}>Solid</option><option value="dashed" ${styleTarget.strokeDashArray?.[0] === 14 ? 'selected' : ''}>Dashed</option><option value="dotted" ${styleTarget.strokeDashArray?.[0] === 2 ? 'selected' : ''}>Dotted</option></select></label>${styleTarget.type === 'rect' ? numF('Corner radius', 'rx', styleTarget.rx || 0, 'min="0" max="200"') : '<div></div>'}</div>`;
+      const type=styleTarget.type, isLine=type==='line';
+      const fillTypes=['rect','circle','ellipse','triangle','polygon','path','textbox','text','i-text'];
+      const strokeTypes=['rect','circle','ellipse','triangle','polygon','path','line','textbox','text','i-text'];
+      const canFill=!multi&&fillTypes.includes(type), canStroke=!multi&&strokeTypes.includes(type);
+      if(canFill||canStroke){
+        let fields='<div class="fields" style="margin-top:8px">';
+        if(canFill)fields+=colF(isText?'Text color':'Fill','fill',typeof styleTarget.fill==='string'?styleTarget.fill:COLORS.purple);
+        if(canStroke)fields+=colF(isLine?'Line color':'Outline','stroke',styleTarget.stroke||'#000000')+numF('Outline width','strokeWidth',styleTarget.strokeWidth||0,'min="0" max="80" step="0.5"');
+        fields+='</div>';ap+=fields;
+      }
+      if(!multi&&['rect','circle','ellipse','triangle','polygon','path','line'].includes(type)) {
+        ap += `<div class="fields" style="margin-top:8px">${canStroke?`<label class="f"><span>Outline style</span><select data-prop="strokeStyle"><option value="solid" ${!styleTarget.strokeDashArray?.length?'selected':''}>Solid</option><option value="dashed" ${styleTarget.strokeDashArray?.[0]===14?'selected':''}>Dashed</option><option value="dotted" ${styleTarget.strokeDashArray?.[0]===2?'selected':''}>Dotted</option></select></label>`:'<div></div>'}${type==='rect'?numF('Corner radius','rx',styleTarget.rx||0,'min="0" max="200"'):'<div></div>'}</div>`;
       }
       const shadow = styleTarget.shadow;
       const shadowValue = styleTarget.fvShadowPreset || (shadow ? 'custom' : 'none');
@@ -1494,15 +2309,21 @@ function renderProps() {
       <div class="image-tool-group"><span class="image-tool-label">Crop frame</span><div class="image-tool-grid three">
         <button type="button" class="ghost" data-image-crop="1">Square 1:1</button><button type="button" class="ghost" data-image-crop="0.8">Portrait 4:5</button><button type="button" class="ghost" data-image-crop="1.7777778">Landscape 16:9</button></div>
         <button type="button" class="ghost wide" data-image-action="reset-crop">Reset crop</button></div>
-      <div class="image-tool-group"><span class="image-tool-label">Shape mask</span><div class="image-tool-grid three">
-        ${[['circle','Circle'],['ellipse','Ellipse'],['rounded','Rounded'],['triangle','Triangle'],['hexagon','Hexagon'],['none','No mask']].map(([key,label]) => `<button type="button" class="ghost ${mask === key ? 'on' : ''}" data-image-mask="${key}">${label}</button>`).join('')}</div></div>
       <div class="image-tool-grid two"><button type="button" class="ghost" data-image-action="replace">Replace image</button><button type="button" class="ghost" data-act="removebg"><i data-lucide="scissors"></i> Remove background</button></div>
+      <div class="image-tool-group duotone-controls"><span class="image-tool-label">Duotone</span>
+        <div class="fields"><label class="f"><span>Shadows</span><input type="color" data-duotone-color="shadow" value="${o.fvDuotone?.shadow||'#14213D'}"></label><label class="f"><span>Highlights</span><input type="color" data-duotone-color="highlight" value="${o.fvDuotone?.highlight||'#FCA311'}"></label></div>
+        <div class="image-tool-grid two"><button type="button" class="ghost" data-image-action="apply-duotone">Apply / update</button><button type="button" class="ghost" data-image-action="reset-duotone">Reset</button></div>
+      </div>
       <input type="file" accept="image/*" data-image-replace-input hidden />
       <div class="fields" style="margin-top:10px">${rngF('Brightness', 'brightness', adj.brightness, -100, 100, 1, 'data-filter')}${rngF('Contrast', 'contrast', adj.contrast, -100, 100, 1, 'data-filter')}
       ${rngF('Saturation', 'saturation', adj.saturation, -100, 100, 1, 'data-filter')}${rngF('Blur', 'blur', adj.blur, 0, 100, 1, 'data-filter')}</div>
       <div class="image-tool-group"><span class="image-tool-label">Quick looks</span><div class="image-tool-grid three">
         <button type="button" class="ghost ${effectOn('grayscale') ? 'on' : ''}" data-image-effect="grayscale">B&amp;W</button><button type="button" class="ghost ${effectOn('sepia') ? 'on' : ''}" data-image-effect="sepia">Sepia</button><button type="button" class="ghost ${effectOn('invert') ? 'on' : ''}" data-image-effect="invert">Invert</button></div>
         <button type="button" class="ghost wide" data-image-action="reset-adjustments">Reset adjustments</button></div>`);
+  }
+  if(!isImg&&o.type==='group'&&o.fvPhotoFrameGroup){
+    const photo=o.getObjects().find(child=>child.type==='image');
+    if(photo)h+=sec('Photo treatment',`<div class="fields"><label class="f"><span>Shadows</span><input type="color" data-duotone-color="shadow" value="${photo.fvDuotone?.shadow||'#14213D'}"></label><label class="f"><span>Highlights</span><input type="color" data-duotone-color="highlight" value="${photo.fvDuotone?.highlight||'#FCA311'}"></label></div><div class="image-tool-grid two"><button type="button" class="ghost" data-image-action="apply-duotone">Apply / update</button><button type="button" class="ghost" data-image-action="reset-duotone">Reset</button></div>`);
   }
   if (!multi && document.body.classList.contains('timeline-enabled')) h += sec('Animation & timing (video workspace)',
     `<div class="fields"><label class="f full"><span>Entrance animation</span><select data-prop="fvAnim">${ANIMS.map(a => `<option value="${a[0]}" ${a[0] === o.fvAnim ? 'selected' : ''}>${a[1]}</option>`).join('')}</select></label>
@@ -1555,7 +2376,7 @@ function applyField(t) {
         settings[p.replace('shadow', '').replace(/^./, c => c.toLowerCase())] = v;
         target.set('shadow', new fabric.Shadow(settings)); target.fvShadowPreset = 'custom'; if (/text/.test(target.type)) target.fvTextEffectPreset = '';
       }); break;
-    case 'fontFamily': loadFont(v).then(() => { applyToTargets(target => { if (/text/.test(target.type)) { target.set('fontFamily', v); if (!customFontFaces.has(v)) target.fvFontData = ''; target.initDimensions?.(); } }); canvas.requestRenderAll(); commit(); }); return;
+    case 'fontFamily': loadFont(v).then(() => { applyToTargets(target => { if (/text/.test(target.type)) { target.set('fontFamily', v); target.fvFontData = customFontData.get(v) || '';  target.initDimensions?.(); } }); canvas.requestRenderAll(); commit(); }); return;
     case 'fvAnim': active.set(p, v); renderTimeline(); return;
     case 'fvStart': case 'fvEnd': active.set(p, clamp(v, 0, tl.duration)); renderTimeline(); return;
     default: applyToTargets(target => target.set(p, v));
@@ -1585,8 +2406,8 @@ function applyFilter(t) {
 }
 
 const pp = $('#propsPanel');
-pp.addEventListener('input', e => { if (e.target.classList.contains('font-picker-search')) { const picker = e.target.closest('[data-font-picker]'); const selected = canvas.getActiveObject()?.fontFamily || ''; picker.querySelector('.font-picker-options').innerHTML = fontPickerOptions(e.target.value, selected); } else if (e.target.dataset.filter) applyFilter(e.target); else if (e.target.dataset.prop) applyField(e.target); });
-pp.addEventListener('change', e => { if (e.target.dataset.prop || e.target.dataset.filter) { if (e.target.dataset.filter) { clearTimeout(imageFilterTimer); imageFilterTimer = 0; flushImageFilterPreview(true); } commit(); const p = e.target.dataset.prop; if (['fontFamily', 'fvAnim', 'shadowPreset', 'shadowColor', 'shadowBlur', 'shadowOffsetX', 'shadowOffsetY'].includes(p)) renderProps(); } });
+pp.addEventListener('input', e => { if (e.target.dataset.duotoneColor) { const photo=getActivePhotoObject(); if(photo){ const shadow=pp.querySelector('[data-duotone-color=shadow]')?.value||'#14213D'; const highlight=pp.querySelector('[data-duotone-color=highlight]')?.value||'#FCA311'; applyDuotoneToImage(photo,shadow,highlight,false); } } else if (e.target.classList.contains('font-picker-search')) { const picker = e.target.closest('[data-font-picker]'); const selected = canvas.getActiveObject()?.fontFamily || ''; picker.querySelector('.font-picker-options').innerHTML = fontPickerOptions(e.target.value, selected); } else if (e.target.dataset.filter) applyFilter(e.target); else if (e.target.dataset.prop) applyField(e.target); });
+pp.addEventListener('change', e => { if(e.target.dataset.duotoneColor){const photo=getActivePhotoObject();if(photo){const shadow=pp.querySelector('[data-duotone-color=shadow]')?.value||'#14213D';const highlight=pp.querySelector('[data-duotone-color=highlight]')?.value||'#FCA311';applyDuotoneToImage(photo,shadow,highlight,true);}return;} if (e.target.dataset.prop || e.target.dataset.filter) { if (e.target.dataset.filter) { clearTimeout(imageFilterTimer); imageFilterTimer = 0; flushImageFilterPreview(true); } commit(); const p = e.target.dataset.prop; if (['fontFamily', 'fvAnim', 'shadowPreset', 'shadowColor', 'shadowBlur', 'shadowOffsetX', 'shadowOffsetY'].includes(p)) renderProps(); } });
 const textPanel = $('#textEffectPanel');
 if (textPanel) textPanel.addEventListener('click', e => {
   const presetButton = e.target.closest('[data-text-effect]');
@@ -1604,7 +2425,11 @@ pp.addEventListener('click', e => {
   if (e.target.closest('[data-text-effect-clear]')) return clearTextEffectPreset();
   const imageButton = e.target.closest('[data-image-action], [data-image-crop], [data-image-mask], [data-image-effect]');
   if (imageButton) {
-    const target = canvas.getActiveObject(); if (!target || target.type !== 'image' || target.fvType) return toast('Select a regular image first');
+    const target = canvas.getActiveObject(), photo=getActivePhotoObject();
+    if(imageButton.dataset.imageAction==='apply-duotone'){const ok=applyDuotoneToImage(photo,pp.querySelector('[data-duotone-color=shadow]')?.value,pp.querySelector('[data-duotone-color=highlight]')?.value);if(ok)toast('Duotone applied. Change either colour to update it.','ok');return;}
+    if(imageButton.dataset.imageAction==='reset-duotone')return resetDuotoneOnImage(photo);
+    if (!target || (target.type !== 'image' && !(target.type==='group'&&target.fvPhotoFrameGroup)) || target.fvType) return toast('Select a photo first');
+    if(target.type==='group'&&target.fvPhotoFrameGroup&&imageButton.dataset.imageAction!=='apply-duotone'&&imageButton.dataset.imageAction!=='reset-duotone')return toast('Ungroup the framed photo to crop or replace it.');
     if (imageButton.dataset.imageCrop) return applyImageCrop(target, Number(imageButton.dataset.imageCrop));
     if (imageButton.dataset.imageMask) return applyImageMask(target, imageButton.dataset.imageMask);
     if (imageButton.dataset.imageEffect) return toggleImageEffect(target, imageButton.dataset.imageEffect);
@@ -2062,6 +2887,62 @@ function canvasExportDataUrl(format, quality = 0.92, multiplier = 1, transparent
   }
 }
 
+/* Flyer print helpers. The artwork stays at trim size; the PDF adds an edge-extended bleed
+   and crop marks outside it. This is RGB raster PDF output, not PDF/X or CMYK prepress. */
+async function makeFlyerBleedArtworkDataUrl(dpi, bleedMm) {
+  const sourceUrl = canvasExportDataUrl('png', 1, 1, false);
+  const image = new Image();
+  await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = sourceUrl; });
+  const bleedPx = Math.max(1, Math.ceil(dpi / 25.4 * bleedMm));
+  const out = document.createElement('canvas');
+  out.width = image.width + bleedPx * 2; out.height = image.height + bleedPx * 2;
+  const ctx = out.getContext('2d', { alpha: false });
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(image, bleedPx, bleedPx);
+  // Extend edge pixels into the bleed area. This prevents a white hairline but is not
+  // content-aware; users must keep important content inside the safe area.
+  ctx.drawImage(image, 0, 0, 1, image.height, 0, bleedPx, bleedPx, image.height);
+  ctx.drawImage(image, image.width - 1, 0, 1, image.height, bleedPx + image.width, bleedPx, bleedPx, image.height);
+  ctx.drawImage(image, 0, 0, image.width, 1, bleedPx, 0, image.width, bleedPx);
+  ctx.drawImage(image, 0, image.height - 1, image.width, 1, bleedPx, bleedPx + image.height, image.width, bleedPx);
+  ctx.drawImage(image, 0, 0, 1, 1, 0, 0, bleedPx, bleedPx);
+  ctx.drawImage(image, image.width - 1, 0, 1, 1, bleedPx + image.width, 0, bleedPx, bleedPx);
+  ctx.drawImage(image, 0, image.height - 1, 1, 1, 0, bleedPx + image.height, bleedPx, bleedPx);
+  ctx.drawImage(image, image.width - 1, image.height - 1, 1, 1, bleedPx + image.width, bleedPx + image.height, bleedPx, bleedPx);
+  return out.toDataURL('image/png');
+}
+function addPdfCropMarks(pdf, trimX, trimY, trimW, trimH, markSpaceMm, bleedMm, pageW, pageH) {
+  const inset = 0.8, outer = markSpaceMm - inset;
+  const x1 = trimX, x2 = trimX + trimW, y1 = trimY, y2 = trimY + trimH;
+  const left = trimX - bleedMm, right = pageW - (trimX + trimW) - bleedMm;
+  const top = trimY - bleedMm, bottom = pageH - (trimY + trimH) - bleedMm;
+  pdf.setDrawColor(20, 20, 20); pdf.setLineWidth(0.15);
+  // Marks sit in the printer margin outside the bleed, aligned with the trim edges.
+  pdf.line(inset, y1, Math.max(inset, left - inset), y1);
+  pdf.line(x2 + inset, y1, pageW - inset, y1);
+  pdf.line(inset, y2, Math.max(inset, left - inset), y2);
+  pdf.line(x2 + inset, y2, pageW - inset, y2);
+  pdf.line(x1, inset, x1, Math.max(inset, top - inset));
+  pdf.line(x2, inset, x2, Math.max(inset, top - inset));
+  pdf.line(x1, y2 + inset, x1, pageH - inset);
+  pdf.line(x2, y2 + inset, x2, pageH - inset);
+}
+function flyerPreflightWarnings(dpi) {
+  const warnings = [], W = canvas.getWidth(), H = canvas.getHeight();
+  const outside = canvas.getObjects().filter(o => {
+    if (o.visible === false || o.fvLayerVisible === false) return false;
+    const b = o.getBoundingRect(true, true);
+    return b.left < -1 || b.top < -1 || b.left + b.width > W + 1 || b.top + b.height > H + 1;
+  });
+  if (outside.length) warnings.push(`${outside.length} visible object(s) extend beyond the page edge.`);
+  if (dpi < 300) warnings.push(`PDF is set to ${dpi} DPI; 300 DPI is recommended for typical print output.`);
+  const lowRes = canvas.getObjects().filter(o => o.type === 'image' && o._element && o.width && o.height &&
+    (o._element.naturalWidth < o.width * (o.scaleX || 1) || o._element.naturalHeight < o.height * (o.scaleY || 1)));
+  if (lowRes.length) warnings.push(`${lowRes.length} image(s) may be enlarged beyond their source resolution.`);
+  if (!warnings.length) warnings.push('No obvious page-edge or image-resolution warnings found. This is a basic check, not a full print preflight.');
+  return warnings;
+}
+
 async function exportAs(fmtName, options = {}) {
   try {
     endPreview(); canvas.requestRenderAll(); await sleep(40);
@@ -2085,7 +2966,12 @@ async function exportAs(fmtName, options = {}) {
       const { jsPDF } = window.jspdf, W = canvas.getWidth(), H = canvas.getHeight();
       const dpi = clamp(Number(options.dpi || 300), 72, 600);
       const mmW = W / dpi * 25.4, mmH = H / dpi * 25.4;
-      const pdf = new jsPDF({ orientation: W > H ? 'l' : 'p', unit: 'mm', format: [mmW, mmH], compress: true });
+      const isFlyer = activeCreatePreset?.id === 'flyer';
+      const bleedMm = isFlyer && options.flyerBleed ? 3 : 0;
+      const cropMarks = isFlyer && options.flyerCropMarks === true;
+      const markSpace = cropMarks ? 5 : 0;
+      const pageW = mmW + 2 * (bleedMm + markSpace), pageH = mmH + 2 * (bleedMm + markSpace);
+      const pdf = new jsPDF({ orientation: W > H ? 'l' : 'p', unit: 'mm', format: [pageW, pageH], compress: true });
       const isTwoSidedCard = activeCreatePreset?.id === 'business-card' && options.businessCardBothSides === true;
       const originalSide = activeBusinessCardSide;
       const sides = isTwoSidedCard ? ['front', 'back'] : [originalSide];
@@ -2096,16 +2982,25 @@ async function exportAs(fmtName, options = {}) {
             applyBusinessCardSideVisibility();
             canvas.renderAll();
           }
-          const pageArtwork = canvasExportDataUrl('png', 1, 1, false);
-          if (index > 0) pdf.addPage([mmW, mmH], W > H ? 'l' : 'p');
-          pdf.addImage(pageArtwork, 'PNG', 0, 0, mmW, mmH);
+          const pageArtwork = isFlyer && bleedMm
+            ? await makeFlyerBleedArtworkDataUrl(dpi, bleedMm)
+            : canvasExportDataUrl('png', 1, 1, false);
+          if (index > 0) pdf.addPage([pageW, pageH], W > H ? 'l' : 'p');
+          const imageX = markSpace, imageY = markSpace;
+          const imageW = mmW + bleedMm * 2, imageH = mmH + bleedMm * 2;
+          pdf.addImage(pageArtwork, 'PNG', imageX, imageY, imageW, imageH);
+          if (cropMarks) addPdfCropMarks(pdf, markSpace + bleedMm, markSpace + bleedMm, mmW, mmH, markSpace, bleedMm, pageW, pageH);
         }
       } finally {
         activeBusinessCardSide = originalSide;
         if (activeCreatePreset?.id === 'business-card') applyBusinessCardSideVisibility();
         canvas.requestRenderAll();
       }
-      pdf.setProperties({ title: name, subject: `${isTwoSidedCard ? 'Two-sided business card · front and back · ' : 'Print-ready artwork · '}${dpi} DPI`, creator: 'FlowvaEditor' }); blob = pdf.output('blob'); mime = 'application/pdf';
+      const pdfSubject = isFlyer
+        ? `Flyer · ${dpi} DPI · RGB raster${bleedMm ? ' · 3 mm edge-extended bleed' : ''}${cropMarks ? ' · crop marks' : ''}`
+        : `${isTwoSidedCard ? 'Two-sided business card · front and back · ' : 'Print artwork · '}${dpi} DPI`;
+      pdf.setProperties({ title: name, subject: pdfSubject, creator: 'FlowvaEditor' });
+      blob = pdf.output('blob'); mime = 'application/pdf';
     } else if (fmtName === 'video') {
       showBusy('Recording video…', 0); const r = await recordVideo(); blob = r.blob; mime = r.mime; ext = r.ext; hideBusy();
     } else {
@@ -2149,8 +3044,22 @@ function updateStudioSummary() {
   $('#pdfDpiField').hidden = format !== 'pdf';
   const businessCardPdfField = $('#businessCardPdfField');
   if (businessCardPdfField) businessCardPdfField.hidden = format !== 'pdf' || activeCreatePreset?.id !== 'business-card';
+  const flyerPrintFields = $('#flyerPrintFields');
+  if (flyerPrintFields) flyerPrintFields.hidden = format !== 'pdf' || activeCreatePreset?.id !== 'flyer';
+  const flyerPreflight = $('#flyerPreflight');
+  if (flyerPreflight) {
+    flyerPreflight.hidden = activeCreatePreset?.id !== 'flyer' || format !== 'pdf';
+    if (!flyerPreflight.hidden) {
+      const warnings = flyerPreflightWarnings(dpi);
+      flyerPreflight.innerHTML = `<strong>Flyer preflight</strong><ul>${warnings.map(item => `<li>${esc(item)}</li>`).join('')}</ul><small>Checks visible page overflow and obvious image enlargement. It cannot verify CMYK, font embedding, QR readability or printer-specific requirements.</small>`;
+    }
+  }
   $('#studioCanvasSize').textContent = `${W} × ${H} px`;
-  $('#studioOutputSize').textContent = format === 'pdf' ? `${(W / dpi * 25.4).toFixed(1)} × ${(H / dpi * 25.4).toFixed(1)} mm` : format === 'svg' ? 'Scalable vector document' : `${outW} × ${outH} px`;
+  $('#studioOutputSize').textContent = format === 'pdf'
+    ? (activeCreatePreset?.id === 'flyer'
+      ? `${(W / dpi * 25.4).toFixed(1)} × ${(H / dpi * 25.4).toFixed(1)} mm trim · ${(W / dpi * 25.4 + 2 * ((activeCreatePreset?.id === 'flyer' && $('#studioFlyerBleed')?.checked ? 3 : 0) + (activeCreatePreset?.id === 'flyer' && $('#studioFlyerCropMarks')?.checked ? 5 : 0))).toFixed(1)} × ${(H / dpi * 25.4 + 2 * ((activeCreatePreset?.id === 'flyer' && $('#studioFlyerBleed')?.checked ? 3 : 0) + (activeCreatePreset?.id === 'flyer' && $('#studioFlyerCropMarks')?.checked ? 5 : 0))).toFixed(1)} mm PDF sheet`
+      : `${(W / dpi * 25.4).toFixed(1)} × ${(H / dpi * 25.4).toFixed(1)} mm`)
+    : format === 'svg' ? 'Scalable vector document' : `${outW} × ${outH} px`;
   $('#studioPrintSize').textContent = format === 'pdf' ? `${(W / dpi).toFixed(2)} × ${(H / dpi).toFixed(2)} in · ${dpi} DPI` : format === 'svg' ? 'Resolution-independent' : format === 'png' && $('#studioTransparent').checked ? 'Transparent page background' : 'Pixel-based output';
   $('#studioBackground').textContent = format === 'png' && $('#studioTransparent').checked ? 'Transparent page background' : presentation.background;
   $('#studioQualityValue').textContent = `${$('#studioQuality').value}%`;
@@ -2160,7 +3069,9 @@ function updateStudioSummary() {
   $('#studioSummaryTitle').textContent = `${presentation.title} summary`;
   $('#studioSummaryNote').textContent = format === 'pdf' && activeCreatePreset?.id === 'business-card' && $('#studioBusinessCardBothSides')?.checked
     ? 'Two-page PDF: Front on page 1 and Back on page 2. Each side is exported independently at the selected DPI. Raster artwork; not PDF/X.'
-    : presentation.note;
+    : format === 'pdf' && activeCreatePreset?.id === 'flyer'
+      ? 'Flyer PDF is rasterized RGB output. Optional 3 mm bleed extends edge pixels; crop marks are added outside the bleed. This is not CMYK, PDF/X or a printer-certified preflight.'
+      : presentation.note;
   if (format === 'pdf' && activeCreatePreset?.id === 'business-card' && $('#studioBusinessCardBothSides')?.checked) {
     $('#studioOutputSize').textContent += ' · 2 pages';
     $('#studioPrintSize').textContent += ' per side';
@@ -2173,6 +3084,8 @@ function openExportStudio() {
   $('#studioWidth').value = canvas.getWidth();
   $('#studioQuality').value = 92; $('#studioTransparent').checked = activeCreatePreset?.designProfile === 'identity';
   $('#studioDpi').value = '300';
+  if ($('#studioFlyerBleed')) $('#studioFlyerBleed').checked = true;
+  if ($('#studioFlyerCropMarks')) $('#studioFlyerCropMarks').checked = true;
   const businessCardPdf = $('#studioBusinessCardBothSides');
   if (businessCardPdf) businessCardPdf.checked = true;
   updateStudioSummary(); exportStudio.hidden = false; exportStudio.setAttribute('aria-hidden','false');
@@ -2187,13 +3100,15 @@ $('#closeExportStudio').onclick = closeExportStudio;
 $('#cancelExportStudio').onclick = closeExportStudio;
 exportStudio.addEventListener('click', e => { if (e.target === exportStudio) closeExportStudio(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !exportStudio.hidden) closeExportStudio(); });
-['studioFormat','studioWidth','studioQuality','studioTransparent','studioDpi','studioBusinessCardBothSides'].forEach(id => { const node = $('#'+id); if (node) node.addEventListener('input', updateStudioSummary); });
+['studioFormat','studioWidth','studioQuality','studioTransparent','studioDpi','studioBusinessCardBothSides','studioFlyerBleed','studioFlyerCropMarks'].forEach(id => { const node = $('#'+id); if (node) node.addEventListener('input', updateStudioSummary); });
 $('#studioDpi').addEventListener('change', updateStudioSummary);
 $('#runStudioExport').onclick = async () => {
   const format = $('#studioFormat').value;
   const opts = format === 'pdf' ? {
     dpi: Number($('#studioDpi').value),
     businessCardBothSides: activeCreatePreset?.id === 'business-card' && !!$('#studioBusinessCardBothSides')?.checked,
+    flyerBleed: activeCreatePreset?.id === 'flyer' && !!$('#studioFlyerBleed')?.checked,
+    flyerCropMarks: activeCreatePreset?.id === 'flyer' && !!$('#studioFlyerCropMarks')?.checked,
   } : {
     width: studioDimensions().outW, quality: Number($('#studioQuality').value), transparent: format === 'png' && $('#studioTransparent').checked,
   };
@@ -2314,6 +3229,7 @@ function applyWorkspaceContext(workspaceId, presetId) {
   activeWorkspaceContext = resolveWorkspaceContext(workspaceId, presetId);
   activeCreatePreset = activeWorkspaceContext.preset;
   document.body.classList.toggle('business-card-active', activeCreatePreset?.id === 'business-card');
+  document.body.classList.toggle('flyer-active', activeCreatePreset?.id === 'flyer');
   applyBusinessCardSideVisibility();
   const timelineEnabled = !!activeWorkspaceContext.workspace && activeWorkspaceContext.workspace.editorType === 'timeline-canvas' && (!activeCreatePreset || activeCreatePreset.timeline !== false);
   document.body.classList.toggle('timeline-enabled', timelineEnabled);
@@ -2367,7 +3283,7 @@ $('#btnNew').onclick = () => {
   history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
   resetHistory(); renderProps();
 };
-$('#projectName').oninput = () => { S.dirty = true; };
+$('#projectName').oninput = () => { S.dirty = true; hasUserChanges = true; setSaveStatus('Unsaved changes', 'pending'); };
 scroller.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(S.zoom * (e.deltaY < 0 ? 1.08 : 0.92)); } }, { passive: false });
 // re-fit on window resize, but not while typing (the phone keyboard opening also fires "resize")
 window.addEventListener('resize', () => {
@@ -2407,7 +3323,7 @@ document.addEventListener('keydown', e => {
     applyWorkspaceContext(activeWorkspaceContext.workspaceId, activeWorkspaceContext.presetId);
     if (!editorParams.get('project_name')) $('#projectName').value = `Untitled ${activeCreatePreset.title.toLowerCase()}`;
   }
-  Promise.all(CONFIG.FONTS.slice(0, 12).map(loadFont)).then(() => canvas.requestRenderAll());
+  loadFont('Inter').then(() => canvas.requestRenderAll());
   fitZoom(); renderProps();
 
   // expose the helpers FIRST so mobile.js (pinch-zoom etc.) can use them right away
@@ -2437,6 +3353,7 @@ document.addEventListener('keydown', e => {
     try { const asset = await FlowvaProjectEngine.getAsset(assetId); if (asset?.blob) await handleFile(new File([asset.blob], asset.name, { type: asset.type || asset.blob.type })); else toast('That asset is no longer available in this browser.', 'error'); }
     catch (e) { toast('Could not open this library asset: ' + e.message, 'error'); }
   }
+  editorReadyForEdits = true;
   startRenderLoop();
   if (S.embedded && CONFIG.MARKETPLACE_ORIGIN) (window.opener || window.parent).postMessage({ type: 'FLOWVA_EDITOR_READY' }, CONFIG.MARKETPLACE_ORIGIN);
 })();

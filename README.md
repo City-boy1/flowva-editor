@@ -36,10 +36,13 @@ This is the **target**, not a statement that all six modules exist today. See `d
 - 3D & Models is a visible coming-soon placeholder with `planned` status and does not open a 3D editor.
 - The homepage and editor both consume the same 27-preset registry; original preset IDs, labels, descriptions, dimensions and editor titles are preserved.
 - The five active categories still use the existing shared editor engine. Their current differences are mainly preset selection and canvas dimensions, not separate specialist toolsets.
+- The A4 Flyer preset adds eight editable starter compositions. The reusable photo frames, duotone controls, paper grain, watercolour/halftone textures, decorative vectors, typography treatments, borders, micro-accents and searchable icon library are now shared in the existing Elements panel across active presets using the Fabric canvas, including Video & Motion for visual overlays. New A4 Flyer canvases use 2480 × 3508 px for 300 DPI physical A4 output. Flyer PDF export includes optional 3 mm edge-pixel-extended bleed, crop marks and basic advisory preflight; output remains RGB raster PDF, not CMYK/PDF/X.
+- Photo/frame artwork moves as a grouped object; duotone controls update the selected photo from Properties; paper grain is a transparent repeating fleck/fibre pattern. The previous low-quality dry-brush and torn-paper options were removed. Curved text remains grouped characters and frosted glass remains a translucent panel without live backdrop blur. These tools are design ingredients, not a one-click layout engine. Marketplace templates continue to be supplied by FlowvaMarket through the API; no bundled local catalogue is added.
 - The homepage contains marketplace template and purchased-template surfaces, but the package does not have a live Market connection.
 
 ### Existing editor capabilities (code-present; browser verification still required)
 - Fabric-based canvas with text, shapes, images, icons/stickers, layers, selection/positioning, undo/redo and zoom.
+- Eight Flyer-only starter compositions; reusable photo frames, textures, vector accents, typography treatments, inset borders, micro-accents and one searchable icon library are shared across active Fabric-canvas presets.
 - SVG and PSD import paths; PSD layers are converted into editable canvas objects with fidelity limitations.
 - Lottie JSON, video and audio timeline media paths.
 - PNG, JPG, PDF and timeline-video export menu entries.
@@ -116,7 +119,18 @@ Open `index.html`. Open `editor.html` directly for editor checks. Run `node test
 | `docs/SECURITY.md` | Security requirements and known gaps |
 | `docs/AI_TASK_RULES.md` | Rules for small, file-scoped AI implementation tasks |
 | `docs/tasks/` | Individual task briefs; use one at a time |
+| `FLYER_EDITOR.md` | Shared design toolkit, Flyer-only starter blocks, workflows, verification state and print limitations |
+| `FLYER_TOOLKIT_QUICK_GUIDE.md` | User steps for frames, paper grain, duotone, icons and other shared tools |
 
 ## 8. Production release gate
 
 Production release requires, at minimum: completed and browser-tested workspace behaviour; verified file-format claims; secure real FlowvaMarket catalogue/acquisition/edit/publish integration; no false ownership or Edit state; seller-source protection; import sanitization and upload validation; deployed security headers; cross-browser regression; accessibility/performance review; and a documented rollback/deployment procedure. This repository has not passed that gate yet.
+
+
+### Custom fonts and shared design tools
+Users can upload TTF, OTF, WOFF or WOFF2 fonts (up to 12 MB). Uploaded font data is embedded with text objects when applied. The shared icon library and shape tools are lazy/compact where possible; bundled font families are loaded only when selected. Users must have appropriate font licences.
+
+
+### Latest Flyer usability corrections
+
+The latest focused update improves uploaded-font reuse, duotone filter stability, persistent grouping of Flyer starter blocks, overlapping-object selection and the responsive export icon. Replace the application files listed in the accompanying update package; keep a backup before replacing them. See `FLYER_TOOLKIT_QUICK_GUIDE.md` for the user workflow. Live-browser regression testing is still required before production use.
