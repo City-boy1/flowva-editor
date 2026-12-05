@@ -28,11 +28,22 @@
   let fitFrame = 0;
   let viewportObserver = null;
 
+  // True while the user is typing (canvas text or any form field). The on-screen keyboard
+  // shrinks the visual viewport; re-fitting then rescales/moves the whole design under the
+  // user's finger, so the layout must stay put until typing ends.
+  function isTyping() {
+    const c = FE().canvas, a = c && c.getActiveObject && c.getActiveObject();
+    if (a && a.isEditing) return true;
+    const el = document.activeElement;
+    return !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+  }
+
   function scheduleFit() {
     clearTimeout(fitTimer);
     cancelAnimationFrame(fitFrame);
     fitTimer = setTimeout(() => {
       fitFrame = requestAnimationFrame(() => {
+        if (isTyping()) return;
         const f = FE();
         if (f.fitZoom) f.fitZoom();
       });
@@ -241,6 +252,43 @@
   ['touchend', 'touchcancel'].forEach(ev => window.addEventListener(ev, e => {
     if (e.touches.length < 2) pz = null;
   }));
+
+  /* 3b. Release stuck touch gestures.
+     Fabric 5 ignores `touchcancel`. When the browser takes over a touch (scroll, palm,
+     system gesture) Fabric never sees the finger lift, so its drag-selection rectangle
+     (blue lines) and selection handles (rings) stay painted and the top layer is never
+     cleared. Reset Fabric's gesture state whenever no finger is left on the screen. */
+  function releaseCanvasGesture() {
+    const c = FE().canvas;
+    if (!c || !(c._groupSelector || c._currentTransform || c.mainTouchId != null)) return;
+    c._groupSelector = null;
+    c._currentTransform = null;
+    c.mainTouchId = null;
+    try { c._resetTransformEventData && c._resetTransformEventData(); } catch { /* version differences */ }
+    // Detach the document listeners Fabric added on touchstart and restore its mousedown binding.
+    try {
+      document.removeEventListener('touchend', c._onTouchEnd);
+      document.removeEventListener('touchmove', c._onMouseMove);
+      const prefix = c._getEventPrefix ? c._getEventPrefix() : 'mouse';
+      c.upperCanvasEl.addEventListener(prefix + 'down', c._onMouseDown);
+    } catch { /* ignore */ }
+    try { c.contextTopDirty = true; c.clearContext(c.contextTop); } catch { /* ignore */ }
+    c.requestRenderAll();
+  }
+  // A new first finger means the previous gesture is over. If Fabric still thinks one is
+  // running (its end event was lost), reset it BEFORE Fabric handles this touch; otherwise
+  // the leftover drag keeps moving the selected object and smears handles across the canvas.
+  window.addEventListener('touchstart', e => {
+    if (e.touches.length === 1 && e.target === (FE().canvas || {}).upperCanvasEl) releaseCanvasGesture();
+  }, { capture: true, passive: true });
+  window.addEventListener('touchcancel', e => { if (!e.touches.length) releaseCanvasGesture(); }, { capture: true, passive: true });
+  window.addEventListener('touchend', e => {
+    // Fabric's own touchend handler runs first; anything still set afterwards is stuck.
+    if (!e.touches.length) setTimeout(releaseCanvasGesture, 0);
+  }, { passive: true });
+  window.addEventListener('pointercancel', () => setTimeout(releaseCanvasGesture, 0), { passive: true });
+  window.addEventListener('blur', releaseCanvasGesture);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseCanvasGesture(); });
 
   /* 4. Refit whenever the actual canvas viewport changes size. */
   function bindCanvas(c) {

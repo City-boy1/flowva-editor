@@ -364,6 +364,10 @@ canvas.on('text:editing:exited', preserveStageViewport);
    4. HISTORY (undo / redo) + AUTOSAVE
 ---------------------------------------------------------------- */
 const hist = { stack: [], idx: -1, timer: 0 };
+// Set while a text piece of a grouped block is temporarily opened for typing (see
+// beginGroupTextEdit). History snapshots are skipped meanwhile so Undo never lands on the
+// half-open state; one clean snapshot is committed when the block is closed again.
+let groupEdit = null;
 
 function snapshot() {
   const json = canvas.toJSON(PROPS);
@@ -388,6 +392,7 @@ function commit() {
   setSaveStatus('Unsaved changes', 'pending');
   clearTimeout(hist.timer);
   hist.timer = setTimeout(() => {
+    if (groupEdit) return;
     const s = JSON.stringify(snapshot());
     if (hist.stack[hist.idx] !== s) {
       hist.stack = hist.stack.slice(0, hist.idx + 1);
@@ -687,16 +692,13 @@ async function saveProjectFile() {
   } catch (error) { toast(error.message || 'Could not create project file.', 'error'); }
 }
 function makeThumbnail() {
-  const active = canvas.getActiveObject();
+  // Must never touch the selection: this runs from auto-save every few seconds, and
+  // deselecting here used to kick the user out of text editing mid-typing (the text box
+  // then ended up empty and unselectable). toDataURL() renders only the artwork, never the
+  // selection handles, so there is nothing to hide.
   try {
-    canvas.discardActiveObject();
-    canvas.requestRenderAll();
     return canvas.toDataURL({ format: 'jpeg', quality: 0.72, multiplier: Math.min(1, 480 / Math.max(canvas.getWidth(), canvas.getHeight())) });
   } catch { return ''; }
-  finally {
-    if (active) canvas.setActiveObject(active);
-    canvas.requestRenderAll();
-  }
 }
 let workspaceProjectId = new URLSearchParams(location.search).get('project_id');
 async function saveToWorkspace() {
@@ -2412,6 +2414,77 @@ function ungroupToIndependentCanvasObjects(group) {
   return children;
 }
 
+/* ---------------------------------------------------------------
+   Editing text that lives inside a grouped block (starter blocks, templates, photo
+   placeholders). Fabric 5 cannot type into a group child, so double-click / double-tap
+   temporarily opens the block, edits the text piece, then groups it again exactly where
+   it was. Without this, Backspace/Delete acted on the whole selected group and removed it.
+---------------------------------------------------------------- */
+function beginGroupTextEdit(group, pointer) {
+  if (groupEdit || !group || group.type !== 'group' || group.fvLocked || S.restoring) return false;
+  if (!collectTextObjects(group).length) return false;
+  endPreview();
+  const index = canvas.getObjects().indexOf(group);
+  if (index < 0) return false;
+  const meta = {};
+  Object.keys(group).forEach(k => { if (k.startsWith('fv')) meta[k] = group[k]; });
+  meta.opacity = group.opacity; meta.globalCompositeOperation = group.globalCompositeOperation;
+  S.restoring = true;                       // no history entries / side re-tagging while reshuffling
+  let pieces;
+  try { pieces = ungroupToIndependentCanvasObjects(group); } finally { S.restoring = false; }
+  if (!pieces.length) return false;
+  pieces.forEach(p => p.setCoords());
+  const hit = pieces.slice().reverse().find(p => /text/.test(p.type) && p.editable !== false && p.visible !== false &&
+    p.containsPoint(pointer, null, true));
+  groupEdit = { pieces, index, meta, text: hit || null };
+  if (!hit) { endGroupTextEdit(); return false; }
+  canvas.setActiveObject(hit);
+  hit.enterEditing();
+  hit.selectAll();
+  canvas.requestRenderAll();
+  return true;
+}
+function endGroupTextEdit() {
+  const ge = groupEdit; if (!ge) return;
+  groupEdit = null;
+  const pieces = ge.pieces.filter(p => canvas.getObjects().includes(p));
+  if (!pieces.length) { commit(); return; }
+  S.restoring = true;
+  let group;
+  try {
+    canvas.discardActiveObject();
+    // Pieces are removed and re-grouped at their original stack position.
+    const at = Math.min(canvas.getObjects().indexOf(pieces[0]), ge.index);
+    pieces.forEach(p => canvas.remove(p));
+    group = new fabric.Group(pieces, { subTargetCheck: true, interactive: true, objectCaching: false });
+    Object.assign(group, ge.meta);
+    canvas.insertAt(group, Math.max(0, Math.min(at, canvas.getObjects().length)), false);
+    group.setCoords();
+  } finally { S.restoring = false; }
+  canvas.setActiveObject(group);
+  canvas.requestRenderAll();
+  commit(); renderProps(); renderLayers();
+}
+canvas.on('text:editing:exited', e => {
+  if (groupEdit && e.target === groupEdit.text) setTimeout(endGroupTextEdit, 0);
+});
+// Mouse: native double-click. Touch: Fabric never fires dblclick, so detect a double tap.
+canvas.on('mouse:dblclick', e => {
+  const t = e.target; if (!t || t.type !== 'group') return;
+  beginGroupTextEdit(t, canvas.getPointer(e.e));
+});
+let lastTap = null;
+canvas.on('mouse:down', e => {
+  const ev = e.e; if (!ev || !/^touch/.test(ev.type)) return;
+  const p = canvas.getPointer(ev), now = Date.now();
+  const isDouble = lastTap && now - lastTap.t < 380 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 40 / Math.max(S.zoom, 0.1);
+  lastTap = isDouble ? null : { t: now, x: p.x, y: p.y };
+  if (isDouble && e.target && e.target.type === 'group') {
+    // Let Fabric finish this touch, then open the text for typing.
+    setTimeout(() => beginGroupTextEdit(e.target, p), 0);
+  }
+});
+
 function doAction(act) {
   const o = canvas.getActiveObject(); if (!o && !['undo'].includes(act)) return;
   switch (act) {
@@ -3560,6 +3633,10 @@ document.addEventListener('keydown', e => {
   else if (mod && k === 'd') { e.preventDefault(); duplicate(); }
   else if (mod && k === 's') { e.preventDefault(); saveWorkingProject(); }
   else if (mod && k === 'a') { e.preventDefault(); canvas.discardActiveObject(); const s = new fabric.ActiveSelection(canvas.getObjects().filter(x => x.visible !== false && !x.fvLocked), { canvas }); canvas.setActiveObject(s); canvas.requestRenderAll(); }
+  else if (k === 'backspace' && o && o.type === 'group' && collectTextObjects(o).length) {
+    // Backspace on a selected block usually means "I'm trying to erase its text", not "delete the block".
+    e.preventDefault(); toast('Double-click the text to edit it. Press Delete to remove the whole block.');
+  }
   else if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); }
   else if (k === ' ') { e.preventDefault(); tl.playing ? pause() : play(); }
   else if (k === 'escape') { canvas.discardActiveObject(); canvas.requestRenderAll(); }
