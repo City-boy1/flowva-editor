@@ -45,7 +45,7 @@ const CONFIG = {
 const COLORS = { purple: '#6C5CE7', dark: '#2D3436', light: '#F8F9FA' };
 const BLANK_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 // Custom properties we add to every object (saved in JSON, used by timeline/layers)
-const PROPS = ['fvId','fvName','fvType','fvStart','fvEnd','fvAnim','fvLocked','fvFontData','fvShadowPreset',
+const PROPS = ['fvCredit','fvId','fvName','fvType','fvStart','fvEnd','fvAnim','fvLocked','fvFontData','fvShadowPreset',
                'fvBusinessCardSide','fvLayerVisible','fvOriginalImageWidth','fvOriginalImageHeight','fvCropScaleX','fvCropScaleY','fvCropAppliedScaleX','fvCropAppliedScaleY','fvImageMask','fvImageAdjustments','fvTextEffectPreset','fvTextEffectOriginalFill','fvTextEffectOriginalStroke','fvTextEffectOriginalStrokeWidth','fvTextEffectOriginalShadow','fvIsCanvasBackground','fvFramePlaceholder','fvFrameMask','fvFrameWidth','fvFrameHeight','fvPhotoFrameGroup','fvPhotoFrameKind','fvDuotone','fvFlyerBlock','fvPosterBlock','fvPosterLayeredSubject','fvPosterSubjectPlaceholder',
                'lockMovementX','lockMovementY','lockRotation','lockScalingX','lockScalingY','hasControls'];
 
@@ -161,6 +161,17 @@ function fitZoom() {
   const pad = window.innerWidth <= 900 ? 24 : 90;      // less empty margin on phones
   const aw = scroller.clientWidth - pad, ah = scroller.clientHeight - pad;
   setZoom(Math.min(aw / canvas.getWidth(), ah / canvas.getHeight(), 1.5));
+  S.fitZoom = S.zoom;                                  // remember what "fitted" looked like
+}
+// True while the view is still the automatic fit (not zoomed/pinched by the user). Automatic
+// re-fits on resize/return must only touch a fitted view; a view the user set stays exactly as is.
+function isFitted() { return S.fitZoom == null || Math.abs(S.zoom - S.fitZoom) < 0.004; }
+// True only for fields where the user is really typing (not file pickers, sliders, buttons...).
+function isTypingInField(el) {
+  if (!el) return false;
+  if (el.tagName === 'TEXTAREA' || el.isContentEditable) return true;
+  if (el.tagName !== 'INPUT') return false;
+  return !/^(file|button|submit|reset|checkbox|radio|range|color|image)$/i.test(el.type || 'text');
 }
 function resizeCanvas(w, h) {
   canvas.setWidth(w); canvas.setHeight(h);
@@ -636,8 +647,16 @@ async function autosave() {
       try { await FlowvaProjectEngine.saveRecovery(snapshotData); saved = true; }
       catch (error) { recoveryError = error; console.warn('IndexedDB recovery save failed; trying browser storage:', error); }
     }
-    try { localStorage.setItem('flowva_autosave_v1', JSON.stringify(snapshotData)); saved = true; }
-    catch (error) { console.warn('Local browser recovery save failed:', error); }
+    // localStorage holds only ~5 MB and designs with embedded images exceed that, so it is just a
+    // fallback for when IndexedDB failed. Writing a huge copy every 5 seconds only produced
+    // QuotaExceededError and wasted time on the main thread.
+    if (!saved) {
+      try { localStorage.setItem('flowva_autosave_v1', JSON.stringify(snapshotData)); saved = true; }
+      catch (error) { console.warn('Local browser recovery save failed:', error); }
+    } else {
+      // Drop any old, now-stale fallback copy so it can never be restored over newer work.
+      try { localStorage.removeItem('flowva_autosave_v1'); } catch { /* ignore */ }
+    }
     // Save to the same Projects record and with the same serializer as manual Save.
     try { await persistBrowserProject(snapshotData, true); saved = true; }
     catch (error) { console.warn('Project record auto-save failed:', error); throw error; }
@@ -749,6 +768,7 @@ async function openProject(json) {
       if (json.name) $('#projectName').value = json.name;
       applyWorkspaceContext(activeWorkspaceContext.workspaceId, activeWorkspaceContext.presetId);
       fitZoom(); resetHistory();
+      window.dispatchEvent(new CustomEvent('flowva:project-opened'));
       if (expiredImageRefs) toast('This older project contains expired temporary image links. Re-add those images from your device or Asset Library, then Save to preserve them.', 'error');
       else toast('Project opened with its editable media sources.', 'ok');
     });
@@ -2032,9 +2052,10 @@ async function loadFromUrl(url) {
   hideBusy();
 }
 
-function addImage(src, name) {
+function addImage(src, name, extra) {
   loadImg(src).then(img => {
     if (!img || !img.width) return toast('Image failed to load', 'error');
+    if (extra) Object.assign(img, extra);
     img.fvName = (name || 'Image').replace(/\.[^.]+$/, '');
     img.fvOriginalImageWidth = img.width; img.fvOriginalImageHeight = img.height; img.fvImageMask = 'none';
     const placeholder=canvas.getActiveObject();
@@ -2042,6 +2063,151 @@ function addImage(src, name) {
     else placeCentered(img, 0.8);
   });
 }
+/* ---------------------------------------------------------------
+   PHOTOS: free stock search without exposing any secret.
+   - Pexels goes through YOUR Cloudflare Worker (config.js → PHOTO_PROXY_URL), which hides the
+     API key and caches popular searches.
+   - Openverse (openly licensed photos) needs no key and is called straight from the browser;
+     its limits apply to each visitor, not to you.
+---------------------------------------------------------------- */
+const PHOTO_PROXY = String((window.FLOWVA_CONFIG && window.FLOWVA_CONFIG.PHOTO_PROXY_URL) || '').replace(/\/+$/, '');
+const photos = { source: PHOTO_PROXY ? 'pexels' : 'openverse', q: '', page: 0, items: [], hasMore: false, busy: false, ctrl: null, cache: new Map() };
+const PHOTO_SOURCES = {
+  pexels:    { label: 'Pexels',    available: !!PHOTO_PROXY, note: 'Photos provided by <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer">Pexels</a>.' },
+  openverse: { label: 'More photos', available: true, note: 'Openly licensed images via <a href="https://openverse.org" target="_blank" rel="noopener noreferrer">Openverse</a>. Some licences need the creator to be credited.' },
+};
+const photoUrl = u => safeHttp(u);
+
+function renderPhotoSources() {
+  const host = $('#photoSources'); if (!host) return;
+  const list = Object.entries(PHOTO_SOURCES).filter(([, v]) => v.available);
+  host.hidden = list.length < 2;
+  host.innerHTML = list.map(([id, v]) => `<button type="button" data-photo-source="${id}" aria-pressed="${photos.source === id}">${esc(v.label)}</button>`).join('');
+  $('#photoAttribution').innerHTML = PHOTO_SOURCES[photos.source].note;
+}
+function photoStatus(msg) { const el = $('#photoStatus'); if (el) el.textContent = msg || ''; }
+
+async function fetchPhotoPage(source, q, page, signal) {
+  const key = `${source}|${q.toLowerCase()}|${page}`;
+  if (photos.cache.has(key)) return photos.cache.get(key);
+  let out;
+  if (source === 'pexels') {
+    const r = await fetch(`${PHOTO_PROXY}/search?q=${encodeURIComponent(q)}&page=${page}`, { signal });
+    if (r.status === 429) { const e = new Error('busy'); e.busy = true; throw e; }
+    if (!r.ok) throw new Error('http ' + r.status);
+    const d = await r.json();
+    out = { hasMore: !!d.hasMore, items: (d.photos || []).map(p => ({
+      id: 'px' + p.id, thumb: photoUrl(p.thumb), full: photoUrl(p.full), alt: p.alt || q, w: p.width, h: p.height,
+      credit: p.credit ? `Photo by ${p.credit} on Pexels` : 'Photo from Pexels', creditUrl: photoUrl(p.pageUrl), source: 'pexels',
+    })).filter(p => p.thumb && p.full) };
+  } else {
+    const api = new URL('https://api.openverse.org/v1/images/');
+    api.searchParams.set('q', q); api.searchParams.set('page', String(page)); api.searchParams.set('page_size', '20');
+    api.searchParams.set('license_type', 'commercial,modification'); api.searchParams.set('mature', 'false');
+    const r = await fetch(api, { signal });
+    if (r.status === 429) { const e = new Error('busy'); e.busy = true; throw e; }
+    if (!r.ok) throw new Error('http ' + r.status);
+    const d = await r.json();
+    out = { hasMore: (d.page || page) < (d.page_count || 0), items: (d.results || []).map(p => ({
+      id: 'ov' + p.id, thumb: photoUrl(p.thumbnail) || photoUrl(`https://api.openverse.org/v1/images/${encodeURIComponent(p.id)}/thumb/`),
+      full: photoUrl(p.url), fallback: photoUrl(p.thumbnail), alt: p.title || q, w: p.width, h: p.height,
+      credit: `${p.title ? '“' + p.title + '” ' : ''}${p.creator ? 'by ' + p.creator : ''} (${String(p.license || 'cc').toUpperCase()}${p.license_version ? ' ' + p.license_version : ''}) via Openverse`.trim(),
+      creditUrl: photoUrl(p.foreign_landing_url), source: 'openverse',
+    })).filter(p => p.thumb) };
+  }
+  photos.cache.set(key, out);
+  if (photos.cache.size > 60) photos.cache.delete(photos.cache.keys().next().value);
+  return out;
+}
+
+function renderPhotoGrid(append = 0) {
+  const grid = $('#photoGrid'); if (!grid) return;
+  const html = photos.items.slice(append).map((p, i) => {
+    const idx = append + i;
+    return `<button type="button" class="photo-item" data-photo="${idx}" title="${esc(p.alt)}"><img src="${esc(p.thumb)}" alt="${esc(p.alt)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="photo-by">${esc(p.credit)}</span></button>`;
+  }).join('');
+  if (append) grid.insertAdjacentHTML('beforeend', html); else grid.innerHTML = html;
+  $('#photoMore').hidden = !photos.hasMore;
+}
+
+async function searchPhotos(q, page = 1) {
+  q = String(q || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  if (q.length < 2) return photoStatus('Type at least 2 letters to search.');
+  if (photos.busy && photos.ctrl) photos.ctrl.abort();
+  photos.ctrl = new AbortController(); photos.busy = true;
+  const source = photos.source;
+  if (page === 1) { photos.items = []; photos.hasMore = false; $('#photoGrid').innerHTML = ''; $('#photoMore').hidden = true; }
+  photoStatus('Searching…');
+  try {
+    const res = await fetchPhotoPage(source, q, page, photos.ctrl.signal);
+    if (source !== photos.source) return;
+    const before = photos.items.length;
+    photos.q = q; photos.page = page; photos.hasMore = res.hasMore;
+    photos.items = photos.items.concat(res.items);
+    renderPhotoGrid(page === 1 ? 0 : before);
+    photoStatus(photos.items.length ? '' : `No photos found for “${q}”. Try a simpler word.`);
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    photoStatus(e.busy ? 'Photo search is busy right now. Please try again in a minute.' : 'Could not load photos. Check your connection and try again.');
+  } finally { photos.busy = false; }
+}
+
+// Browsers only let a canvas be exported when the image allowed cross-origin use, so try each
+// address with that setting and take the first one that really loads.
+function probeImage(url, ms = 20000) {
+  return new Promise(resolve => {
+    const img = new Image(); let done = false;
+    const end = ok => { if (!done) { done = true; clearTimeout(t); resolve(ok); } };
+    const t = setTimeout(() => end(false), ms);
+    img.crossOrigin = 'anonymous'; img.referrerPolicy = 'no-referrer';
+    img.onload = () => end(!!img.naturalWidth); img.onerror = () => end(false);
+    img.src = url;
+  });
+}
+async function placePhoto(p) {
+  showBusy('Adding photo…', 40);
+  try {
+    endPreview();
+    const candidates = [p.full];
+    if (p.source === 'pexels' && PHOTO_PROXY && p.full) candidates.push(`${PHOTO_PROXY}/image?u=${encodeURIComponent(p.full)}`);
+    if (p.fallback) candidates.push(p.fallback);
+    let src = '';
+    for (const c of candidates) { if (c && await probeImage(c)) { src = c; break; } }
+    if (!src) return toast('This photo could not be added. Try another one.', 'error');
+    await new Promise(res => { addImage(src, p.alt || 'Photo', { fvCredit: p.credit + (p.creditUrl ? ' — ' + p.creditUrl : '') }); setTimeout(res, 0); });
+  } finally { hideBusy(); }
+}
+
+function collectPhotoCredits() {
+  const seen = new Set();
+  const walk = o => { if (o.fvCredit) seen.add(o.fvCredit); (o._objects || []).forEach(walk); };
+  canvas.getObjects().forEach(walk);
+  return [...seen];
+}
+function refreshCreditsButton() { const b = $('#photoCopyCredits'); if (b) b.hidden = !collectPhotoCredits().length; }
+
+(() => {
+  const form = $('#photoForm'); if (!form) return;
+  renderPhotoSources();
+  form.addEventListener('submit', e => { e.preventDefault(); searchPhotos($('#photoQuery').value, 1); $('#photoQuery').blur(); });
+  $('#photoSources').addEventListener('click', e => {
+    const b = e.target.closest('[data-photo-source]'); if (!b || b.dataset.photoSource === photos.source) return;
+    photos.source = b.dataset.photoSource; renderPhotoSources();
+    if ($('#photoQuery').value.trim().length >= 2) searchPhotos($('#photoQuery').value, 1);
+  });
+  $('#photoGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-photo]'); if (!b) return;
+    const p = photos.items[+b.dataset.photo]; if (p) placePhoto(p);
+  });
+  $('#photoMore').addEventListener('click', () => searchPhotos(photos.q, photos.page + 1));
+  $('#photoCopyCredits').addEventListener('click', async () => {
+    const text = collectPhotoCredits().join('\n');
+    try { await navigator.clipboard.writeText(text); toast('Photo credits copied.', 'ok'); }
+    catch { toast('Could not copy. Select and copy the credits manually.', 'error'); }
+  });
+  canvas.on('object:added', refreshCreditsButton); canvas.on('object:removed', refreshCreditsButton);
+})();
+
 function addSVGString(str, name, ratio = 0.5) {
   return new Promise(res => fabric.loadSVGFromString(str, (objs, opts) => {
     if (!objs || !objs.length) { toast('SVG is empty or unsupported', 'error'); return res(); }
@@ -3617,9 +3783,8 @@ $('#projectName').oninput = () => { S.dirty = true; hasUserChanges = true; setSa
 scroller.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(S.zoom * (e.deltaY < 0 ? 1.08 : 0.92)); } }, { passive: false });
 // re-fit on window resize, but not while typing (the phone keyboard opening also fires "resize")
 window.addEventListener('resize', () => {
-  const t = document.activeElement && document.activeElement.tagName;
-  if (t === 'TEXTAREA' || t === 'INPUT') return;
-  fitZoom();
+  if (isTypingInField(document.activeElement)) return;
+  if (isFitted()) fitZoom();          // a zoom/pan the user chose is never overridden
 });
 
 document.addEventListener('keydown', e => {
@@ -3661,7 +3826,7 @@ document.addEventListener('keydown', e => {
   fitZoom(); renderProps();
 
   // expose the helpers FIRST so mobile.js (pinch-zoom etc.) can use them right away
-  window.FlowvaEditor = { canvas, exportAs, loadFromUrl, setZoom, fitZoom, getZoom: () => S.zoom };
+  window.FlowvaEditor = { canvas, exportAs, loadFromUrl, setZoom, fitZoom, getZoom: () => S.zoom, isFitted };
 
   // 1) a link like ?file_url=... wins; 2) otherwise restore the last auto-save
   let recovery = null;

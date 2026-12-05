@@ -35,7 +35,11 @@
     const c = FE().canvas, a = c && c.getActiveObject && c.getActiveObject();
     if (a && a.isEditing) return true;
     const el = document.activeElement;
-    return !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+    if (!el) return false;
+    if (el.tagName === 'TEXTAREA' || el.isContentEditable) return true;
+    // File pickers, sliders and buttons keep focus after use but are not typing; counting them
+    // used to block every re-fit (e.g. after opening a .flowva file) and left the design shifted.
+    return el.tagName === 'INPUT' && !/^(file|button|submit|reset|checkbox|radio|range|color|image)$/i.test(el.type || 'text');
   }
 
   function scheduleFit() {
@@ -45,6 +49,9 @@
       fitFrame = requestAnimationFrame(() => {
         if (isTyping()) return;
         const f = FE();
+        // Only an automatic (fitted) view is re-fitted. If the user zoomed/panned, keep their
+        // zoom and scroll exactly; just re-measure so touches still land correctly.
+        if (f.isFitted && !f.isFitted()) { if (f.canvas) f.canvas.calcOffset(); return; }
         if (f.fitZoom) f.fitZoom();
       });
     }, 120);
@@ -207,6 +214,17 @@
     }
   });
 
+  /* 2b. Keep Fabric's pointer mapping in sync with where the canvas really is.
+     Fabric caches the canvas' position on the page and only refreshes it on zoom or window
+     resize. Any other movement (scrolling/panning the workspace, returning from another
+     app or tab, the browser toolbar showing/hiding) leaves that cache stale, so every touch
+     lands in the wrong place: drag-selection boxes and handles appear away from the finger
+     and objects get dragged unexpectedly. */
+  function syncOffset() {
+    const c = FE().canvas;
+    if (c && c.calcOffset) c.calcOffset();
+  }
+
   /* 3. Pinch zoom and two-finger pan. */
   const sc = $('#stageScroll');
   const stage = $('#stage');
@@ -222,6 +240,10 @@
     e.stopPropagation();
     try {
       const c = f.canvas;
+      // The first finger may already have started dragging/resizing an object. Put it back
+      // exactly where it was, otherwise every pinch that starts on an object nudges it.
+      const t = c._currentTransform;
+      if (t && t.target && t.original) { t.target.set(t.original); t.target.setCoords(); }
       c._currentTransform = null;
       c._groupSelector = null;
       c.renderTop && c.renderTop();
@@ -246,6 +268,7 @@
     const r2 = stage.getBoundingClientRect();
     sc.scrollLeft += (r2.left + cx * nz) - m.x;
     sc.scrollTop += (r2.top + cy * nz) - m.y;
+    syncOffset();            // setZoom measured the canvas BEFORE this scroll; measure again
     pz.m = m;
   }, { capture: true, passive: false });
 
@@ -290,6 +313,69 @@
   window.addEventListener('blur', releaseCanvasGesture);
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseCanvasGesture(); });
 
+  // Re-measure on every kind of movement, and always right before a touch/click is handled.
+  sc.addEventListener('scroll', syncOffset, { passive: true });
+  window.addEventListener('scroll', syncOffset, { passive: true, capture: true });
+  window.addEventListener('resize', syncOffset, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncOffset, { passive: true });
+    window.visualViewport.addEventListener('scroll', syncOffset, { passive: true });
+  }
+  ['touchstart', 'mousedown', 'pointerdown'].forEach(ev => window.addEventListener(ev, e => {
+    const c = FE().canvas;
+    if (c && e.target === c.upperCanvasEl) c.calcOffset();
+  }, { capture: true, passive: true }));
+
+  /* 3c. Leaving the app/tab and coming back.
+     Remember the view (zoom + scroll) when the page is hidden. On return, clear any
+     half-finished gesture, re-measure the canvas, and put the view back as it was; if the
+     screen size changed meanwhile (toolbars, rotation) fit the design to the new size. */
+  let savedView = null;
+  const VIEW_KEY = 'flowva_view_v1';
+  function rememberView() {
+    const f = FE();
+    if (!f.getZoom || !f.canvas) return;
+    // Don't overwrite a good snapshot with one taken after the page already started hiding/resizing.
+    if (savedView && savedView.at && Date.now() - savedView.at < 1500) return;
+    savedView = { z: f.getZoom(), l: sc.scrollLeft, t: sc.scrollTop, w: sc.clientWidth, h: sc.clientHeight,
+      fitted: f.isFitted ? f.isFitted() : false, cw: f.canvas.getWidth(), ch: f.canvas.getHeight(), at: Date.now() };
+    // Also survives the browser discarding the tab while you are in another app.
+    try { sessionStorage.setItem(VIEW_KEY, JSON.stringify(savedView)); } catch { /* storage unavailable */ }
+  }
+  function applyView(v) {
+    const f = FE();
+    if (!v || !f.setZoom) return;
+    if (v.fitted) { f.fitZoom && f.fitZoom(); }
+    else { f.setZoom(v.z); sc.scrollLeft = v.l; sc.scrollTop = v.t; }
+    syncOffset();
+    if (f.canvas) f.canvas.requestRenderAll();
+  }
+  // After the browser reloads the page (tab was discarded), put the same view back once the
+  // recovered project is on screen, as long as it is the same design size.
+  let pendingView = null;
+  try { pendingView = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null'); } catch { pendingView = null; }
+  setTimeout(() => { pendingView = null; }, 20000);
+  window.addEventListener('flowva:project-opened', () => {
+    const v = pendingView, c = FE().canvas; pendingView = null;
+    if (v && c && v.cw === c.getWidth() && v.ch === c.getHeight()) setTimeout(() => applyView(v), 150);
+  });
+  function restoreView() {
+    releaseCanvasGesture();
+    const f = FE(), c = f.canvas;
+    syncOffset();
+    const v = savedView; savedView = null;
+    if (c) { try { c.contextTopDirty = true; c.clearContext(c.contextTop); } catch { /* ignore */ } c.requestRenderAll(); }
+    if (!v || isTyping()) return;
+    // Let the browser finish resizing for toolbars/keyboard, then put the view back exactly as
+    // it was (same zoom, same scroll). Only a view that was auto-fitted is fitted again.
+    // Applied twice because mobile browsers keep adjusting their toolbars for a moment.
+    setTimeout(() => applyView(v), 250);
+    setTimeout(() => applyView(v), 800);
+  }
+  document.addEventListener('visibilitychange', () => { document.hidden ? rememberView() : restoreView(); });
+  window.addEventListener('pagehide', rememberView);
+  window.addEventListener('pageshow', e => { if (e.persisted) restoreView(); });
+
   /* 4. Refit whenever the actual canvas viewport changes size. */
   function bindCanvas(c) {
     const mark = () => btnEdit.classList.toggle('has-sel', !!c.getActiveObject());
@@ -326,6 +412,9 @@
     window.visualViewport.addEventListener('resize', scheduleFit, { passive: true });
   }
   window.addEventListener('orientationchange', () => setTimeout(scheduleFit, 180), { passive: true });
+
+  // Catch up with any layout change that happened while a field/keyboard held the re-fit back.
+  document.addEventListener('focusout', () => setTimeout(scheduleFit, 350), { passive: true });
 
   /* Start. */
   layout();
