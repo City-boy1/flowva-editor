@@ -46,7 +46,7 @@ const COLORS = { purple: '#6C5CE7', dark: '#2D3436', light: '#F8F9FA' };
 const BLANK_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 // Custom properties we add to every object (saved in JSON, used by timeline/layers)
 const PROPS = ['fvId','fvName','fvType','fvStart','fvEnd','fvAnim','fvLocked','fvFontData','fvShadowPreset',
-               'fvBusinessCardSide','fvLayerVisible','fvOriginalImageWidth','fvOriginalImageHeight','fvCropScaleX','fvCropScaleY','fvCropAppliedScaleX','fvCropAppliedScaleY','fvImageMask','fvImageAdjustments','fvTextEffectPreset','fvTextEffectOriginalFill','fvTextEffectOriginalStroke','fvTextEffectOriginalStrokeWidth','fvTextEffectOriginalShadow','fvIsCanvasBackground','fvFramePlaceholder','fvFrameMask','fvFrameWidth','fvFrameHeight','fvPhotoFrameGroup','fvPhotoFrameKind','fvDuotone','fvFlyerBlock',
+               'fvBusinessCardSide','fvLayerVisible','fvOriginalImageWidth','fvOriginalImageHeight','fvCropScaleX','fvCropScaleY','fvCropAppliedScaleX','fvCropAppliedScaleY','fvImageMask','fvImageAdjustments','fvTextEffectPreset','fvTextEffectOriginalFill','fvTextEffectOriginalStroke','fvTextEffectOriginalStrokeWidth','fvTextEffectOriginalShadow','fvIsCanvasBackground','fvFramePlaceholder','fvFrameMask','fvFrameWidth','fvFrameHeight','fvPhotoFrameGroup','fvPhotoFrameKind','fvDuotone','fvFlyerBlock','fvPosterBlock','fvPosterLayeredSubject','fvPosterSubjectPlaceholder',
                'lockMovementX','lockMovementY','lockRotation','lockScalingX','lockScalingY','hasControls'];
 
 const $  = (s, r = document) => r.querySelector(s);
@@ -1151,6 +1151,231 @@ $('#designToolkit')?.addEventListener('click', e => {
   if (button) addFlyerComponent(button.dataset.flyerComponent);
 });
 
+/* Poster-only art-direction starters. Layered Depth uses a replaceable center-image placeholder. */
+let posterLayeredSubjectIndex = null;
+let posterLayeredSubject = null;
+let posterLayeredPlaceholder = null;
+
+function openPosterSubjectPicker() {
+  if (activeCreatePreset?.id !== 'poster') return toast('Switch to the Poster preset first.');
+  // Reconnect the replace action to the saved canvas object after a project is reopened.
+  if (!Number.isInteger(posterLayeredSubjectIndex)) {
+    const objects=canvas.getObjects();
+    posterLayeredSubject=objects.find(o=>o.fvPosterLayeredSubject)||null;
+    posterLayeredPlaceholder=objects.find(o=>o.fvPosterSubjectPlaceholder)||null;
+    const target=posterLayeredSubject||posterLayeredPlaceholder;
+    if(target)posterLayeredSubjectIndex=objects.indexOf(target);
+  }
+  if (!Number.isInteger(posterLayeredSubjectIndex)) return toast('Add the Layered Depth composition first.');
+  $('#posterSubjectInput')?.click();
+}
+$('#posterAddSubject')?.addEventListener('click', openPosterSubjectPicker);
+$('#posterSubjectInput')?.addEventListener('change', async e => {
+  const file=e.target.files?.[0]; e.target.value='';
+  if(file) await addPosterLayeredSubject(file);
+});
+
+function posterSubjectPlacement(img) {
+  const W=canvas.getWidth(), H=canvas.getHeight();
+  const width=Number(img.fvOriginalImageWidth)||img.width||1;
+  const height=Number(img.fvOriginalImageHeight)||img.height||1;
+  // Contain the complete image in the central subject area. Never crop or remove its background.
+  const maxW=W*.64, maxH=H*.49;
+  const scale=Math.min(maxW/width,maxH/height);
+  const displayW=width*scale, displayH=height*scale;
+  const centerX=W*.5, centerY=H*.515;
+  img.set({
+    left:centerX-displayW/2, top:centerY-displayH/2,
+    width,height,scaleX:scale,scaleY:scale,
+    originX:'left',originY:'top',
+    objectCaching:false,
+    shadow:new fabric.Shadow({color:'rgba(0,0,0,.34)',blur:Math.max(12,W*.018),offsetX:0,offsetY:Math.max(5,H*.008)})
+  });
+  img.setCoords();
+}
+
+async function addPosterLayeredSubject(file) {
+  if(activeCreatePreset?.id!=='poster'||!Number.isInteger(posterLayeredSubjectIndex))return toast('Add the Layered Depth composition first.');
+  if(!file.type?.startsWith('image/'))return toast('Choose an image file for the center artwork.','error');
+  if(file.size>50*1024*1024)return toast('Images must be 50 MB or smaller.','error');
+
+  const url=URL.createObjectURL(file); imageObjectUrls.add(url);
+  try {
+    const img=await loadImg(url);
+    if(!img?.width||!img?.height)throw new Error('The selected image could not be decoded.');
+
+    // Replacing an existing subject keeps its current layer slot. First upload replaces the stand-in.
+    const currentIndex=posterLayeredSubject&&canvas.getObjects().includes(posterLayeredSubject)
+      ? canvas.getObjects().indexOf(posterLayeredSubject)
+      : posterLayeredPlaceholder&&canvas.getObjects().includes(posterLayeredPlaceholder)
+        ? canvas.getObjects().indexOf(posterLayeredPlaceholder)
+        : posterLayeredSubjectIndex;
+
+    if(posterLayeredSubject&&canvas.getObjects().includes(posterLayeredSubject))canvas.remove(posterLayeredSubject);
+    if(posterLayeredPlaceholder&&canvas.getObjects().includes(posterLayeredPlaceholder))canvas.remove(posterLayeredPlaceholder);
+
+    img.fvName=(file.name||'Center image').replace(/\.[^.]+$/,'');
+    img.fvOriginalImageWidth=img.width; img.fvOriginalImageHeight=img.height;
+    img.fvImageMask='none'; img.fvImageAdjustments={...DEFAULT_IMAGE_ADJUSTMENTS}; img.fvPosterLayeredSubject=true;
+    posterSubjectPlacement(img);
+
+    const insertIndex=Math.max(0,Math.min(currentIndex,canvas.getObjects().length));
+    canvas.insertAt(img,insertIndex,false);
+    posterLayeredSubject=img;
+    posterLayeredPlaceholder=null;
+    posterLayeredSubjectIndex=insertIndex;
+
+    // Keep the original upload available in the Uploads tab as well as on the canvas.
+    S.uploads.unshift({name:file.name||'Center image',url});
+    renderUploads();
+    canvas.setActiveObject(img); canvas.requestRenderAll(); commit(); renderProps(); renderLayers();
+    toast('Center image added. Its background is preserved; remove it manually only if you want.','ok');
+  } catch(error) {
+    console.error('Poster center image upload failed:',error);
+    imageObjectUrls.delete(url); URL.revokeObjectURL(url);
+    toast(error.message||'Could not add the center image.','error');
+  }
+}
+
+function createPosterSubjectPlaceholder(W,H,px) {
+  const cx=W*.5, cy=H*.515, fw=W*.60, fh=H*.49;
+  const plate=new fabric.Rect({
+    left:cx,top:cy,width:fw,height:fh,originX:'center',originY:'center',
+    rx:px(22),ry:px(22),fill:'rgba(118,87,255,.12)',
+    stroke:'rgba(215,255,63,.82)',strokeWidth:px(3),
+    strokeDashArray:[px(12),px(8)],objectCaching:false
+  });
+  const glow=new fabric.Ellipse({
+    left:cx,top:cy+fh*.03,rx:fw*.31,ry:fh*.37,
+    originX:'center',originY:'center',fill:'rgba(118,87,255,.22)',objectCaching:false
+  });
+  const shoulders=new fabric.Ellipse({
+    left:cx,top:cy+fh*.25,rx:fw*.205,ry:fh*.22,
+    originX:'center',originY:'center',fill:'#7657FF',stroke:'rgba(255,255,255,.3)',strokeWidth:px(2),objectCaching:false
+  });
+  const head=new fabric.Circle({
+    left:cx,top:cy-fh*.13,radius:fw*.105,
+    originX:'center',originY:'center',fill:'#F2B38E',stroke:'rgba(255,255,255,.45)',strokeWidth:px(2),objectCaching:false
+  });
+  const label=new fabric.Textbox('REPLACE WITH YOUR IMAGE',{
+    left:cx-fw*.42,top:cy+fh*.39,width:fw*.84,
+    fontFamily:'Inter',fontSize:px(16),fontWeight:'bold',
+    textAlign:'center',fill:'#F7F4FF',charSpacing:35,objectCaching:false
+  });
+  const group=new fabric.Group([plate,glow,shoulders,head,label],{objectCaching:false,subTargetCheck:true,interactive:true});
+  group.fvPosterSubjectPlaceholder=true;
+  group.fvName='Center image · replace this stand-in';
+  return group;
+}
+
+function addPosterComposition(kind) {
+  if (activeCreatePreset?.id !== 'poster') return toast('These art directions are available in the Poster preset.');
+  if(kind==='layered') {
+    if(posterLayeredSubject&&canvas.getObjects().includes(posterLayeredSubject))canvas.remove(posterLayeredSubject);
+    if(posterLayeredPlaceholder&&canvas.getObjects().includes(posterLayeredPlaceholder))canvas.remove(posterLayeredPlaceholder);
+    posterLayeredSubject=null;posterLayeredPlaceholder=null;posterLayeredSubjectIndex=null;
+  }
+  const W=canvas.getWidth(), H=canvas.getHeight(), s=Math.min(W/1080,H/1350), made=[];
+  const px=n=>Math.max(1,n*s);
+  const rect=(left,top,w,h,fill,rx=0,stroke=null,extra={})=>new fabric.Rect({left,top,width:w,height:h,rx:px(rx),ry:px(rx),fill,stroke,strokeWidth:stroke?px(2):0,objectCaching:false,...extra});
+  const txt=(value,left,top,w,size,fill='#202033',weight='normal',align='left',extra={})=>new fabric.Textbox(value,{left,top,width:w,fontFamily:'Inter',fontSize:px(size),fill,fontWeight:weight,textAlign:align,lineHeight:1.02,splitByGrapheme:false,objectCaching:false,...extra});
+  const grad=(colors,x1=0,y1=0,x2=W,y2=H)=>new fabric.Gradient({type:'linear',coords:{x1,y1,x2,y2},colorStops:colors.map(([offset,color])=>({offset,color}))});
+  const line=(left,top,w,h,fill)=>rect(left,top,w,h,fill,0);
+  const add=(...objects)=>made.push(...objects);
+  const ink='#171923', paper='#F4F1E9', violet='#7657FF', acid='#D7FF3F', orange='#FF5A36', white='#FFFFFF';
+  let layeredHeadline=null;
+  switch(kind){
+    case 'atmospheric': {
+      add(rect(0,0,W,H,grad([[0,'#10172F'],[.42,'#5D36A7'],[.72,'#D94D78'],[1,'#FF9A5A']])));
+      add(rect(0,0,W,H,grad([[0,'rgba(5,8,22,.84)'],[.30,'rgba(5,8,22,.08)'],[.66,'rgba(5,8,22,.04)'],[1,'rgba(5,8,22,.82)']],0,0,0,H)));
+      add(new fabric.Circle({left:W*.56,top:H*.14,radius:W*.25,fill:'rgba(255,255,255,.07)',stroke:'rgba(255,255,255,.22)',strokeWidth:px(2),objectCaching:false}));
+      add(new fabric.Circle({left:W*.64,top:H*.22,radius:W*.16,fill:'rgba(255,255,255,.025)',stroke:'rgba(255,255,255,.18)',strokeWidth:px(1),objectCaching:false}));
+      add(txt('FLOWVA PRESENTS  /  LIVE EXPERIENCE',W*.075,H*.085,W*.85,18,'#F7D8FF','bold'));
+      add(line(W*.075,H*.145,W*.14,px(4),acid));
+      add(txt('OWN THE\nNIGHT.',W*.07,H*.265,W*.86,132,white,900,'left',{fontFamily:'DejaVu Sans',lineHeight:.84,charSpacing:-35,shadow:new fabric.Shadow({color:'rgba(0,0,0,.24)',blur:px(18),offsetX:0,offsetY:px(8)})}));
+      add(txt('SOUND  ·  LIGHT  ·  CULTURE',W*.08,H*.49,W*.82,22,acid,'bold'));
+      add(txt('SATURDAY 18 JULY  /  8 PM\nTHE GRAND ARENA  ·  YOUR CITY',W*.08,H*.78,W*.72,22,white,'bold','left',{lineHeight:1.35}));
+      add(txt('GET ACCESS  ↗',W*.08,H*.91,W*.5,20,white,'bold'));
+      break;
+    }
+    case 'swiss': {
+      add(rect(0,0,W,H,paper));
+      const gx=W*.075, gy=H*.07, gw=W*.85, gh=H*.86;
+      for(let i=0;i<=6;i++) add(line(gx+i*gw/6,gy,px(1),gh,'rgba(23,25,35,.14)'));
+      for(let i=0;i<=10;i++) add(line(gx,gy+i*gh/10,gw,px(1),'rgba(23,25,35,.12)'));
+      add(rect(gx,gy,gw*.17,H*.105,orange));
+      add(txt('DESIGN\nIS A VERB',gx+px(14),gy+px(12),gw*.15,19,white,900,'left',{fontFamily:'DejaVu Sans',lineHeight:.9}));
+      add(rect(gx+gw*.76,gy+H*.14,gw*.24,H*.12,acid));
+      add(txt('NO.  001\nPOSTER SERIES',gx+gw*.77,gy+H*.155,gw*.22,15,ink,'bold','center',{lineHeight:1.2}));
+      add(txt('FORM\nFOLLOWS\nFEELING',gx+px(4),H*.30,gw*.92,104,ink,900,'left',{fontFamily:'DejaVu Sans',lineHeight:.82,charSpacing:-55}));
+      add(rect(gx+gw*.72,H*.57,gw*.28,H*.16,'#2545D8'));
+      add(txt('MAKE IT\nMATTER.',gx+gw*.735,H*.59,gw*.25,26,white,900,'left',{fontFamily:'DejaVu Sans',lineHeight:.92}));
+      add(line(gx,H*.79,gw,px(3),ink));
+      add(txt('INDEPENDENT IDEAS  /  VISUAL CULTURE',gx,H*.815,gw*.65,16,ink,'bold'));
+      add(txt('EXHIBITION  ·  2027',gx,H*.86,gw*.55,15,'#55545A','normal'));
+      add(txt('CITY / VENUE  —  12 MAY',gx+gw*.55,H*.86,gw*.45,15,ink,'bold','right'));
+      break;
+    }
+    case 'layered': {
+      // Three editable planes: atmospheric background, oversized headline, replaceable center artwork, foreground details.
+      add(rect(0,0,W,H,grad([[0,'#10111C'],[.48,'#24213E'],[1,'#11131E']])));
+      add(new fabric.Circle({left:W*.20,top:H*.15,radius:W*.30,fill:'rgba(118,87,255,.20)',stroke:'rgba(215,255,63,.18)',strokeWidth:px(2),objectCaching:false}));
+      add(new fabric.Circle({left:W*.66,top:H*.37,radius:W*.18,fill:'rgba(255,90,54,.10)',stroke:'rgba(255,255,255,.12)',strokeWidth:px(1),objectCaching:false}));
+      add(txt('FLOWVA  /  VISUAL STORY',W*.075,H*.075,W*.85,16,acid,'bold'));
+      layeredHeadline=txt('BREAK\nTHE RULES',W*.045,H*.255,W*.91,132,'rgba(255,255,255,.97)',900,'center',{fontFamily:'DejaVu Sans',lineHeight:.80,charSpacing:-58,shadow:new fabric.Shadow({color:'rgba(0,0,0,.32)',blur:px(16),offsetX:0,offsetY:px(7)})});
+      add(layeredHeadline);
+      // The stand-in occupies the exact center-image layer. Replacing it preserves this z-position.
+      posterLayeredSubjectIndex=canvas.getObjects().length+made.length;
+      posterLayeredPlaceholder=createPosterSubjectPlaceholder(W,H,px);
+      add(posterLayeredPlaceholder);
+      add(line(W*.075,H*.805,W*.85,px(2),'rgba(255,255,255,.55)'));
+      add(txt('YOUR NAME / CAMPAIGN',W*.075,H*.835,W*.56,18,white,'bold'));
+      add(txt('ISSUE 01  ·  2027',W*.64,H*.835,W*.285,16,acid,'bold','right'));
+      add(txt('Replace the center artwork with any image. Background removal is optional.',W*.075,H*.91,W*.85,13,'#D3D0E4','normal','center'));
+      break;
+    }
+    case 'gallery': {
+      add(rect(0,0,W,H,'#EAE4D8'));
+      add(rect(W*.065,H*.055,W*.87,H*.72,'#171717',0));
+      add(rect(W*.078,H*.068,W*.844,H*.694,'#FFFDF8',0));
+      add(rect(W*.105,H*.095,W*.79,H*.61,grad([[0,'#D9E5DF'],[.48,'#A8B9B0'],[1,'#647A73']],W*.105,H*.095,W*.895,H*.705)));
+      add(new fabric.Circle({left:W*.22,top:H*.19,radius:W*.16,fill:'#E7B66E',objectCaching:false}));
+      add(new fabric.Path(`M 0 ${H*.28} Q ${W*.25} ${H*.04} ${W*.48} ${H*.28} T ${W*.80} ${H*.25} L ${W*.80} ${H*.61} L 0 ${H*.61} Z`,{left:W*.105,top:0,fill:'#324D49',stroke:null,objectCaching:false}));
+      add(new fabric.Rect({left:W*.52,top:H*.18,width:W*.15,height:H*.43,fill:'#D66E50',angle:7,objectCaching:false}));
+      add(txt('FORM / STUDY  NO. 04',W*.105,H*.79,W*.55,15,'#70685E','bold'));
+      add(txt('EXHIBITION PRINT',W*.62,H*.79,W*.27,14,'#70685E','bold','right'));
+      add(txt('A QUIETER\nKIND OF BOLD',W*.105,H*.825,W*.78,43,'#24231F',900,'left',{fontFamily:'DejaVu Sans',lineHeight:.9}));
+      add(txt('ARTIST NAME  ·  GALLERY / CITY  ·  2027',W*.105,H*.94,W*.79,13,'#70685E','bold'));
+      break;
+    }
+    default: return;
+  }
+  endPreview();
+  made.forEach((obj,i)=>{obj.fvName=`Poster ${kind} ${i+1}`;});
+  if(kind==='layered') {
+    // Every depth plane is a normal editable canvas object; the center stand-in is replaceable.
+    made.forEach(obj=>canvas.add(obj));
+    if(posterLayeredSubject&&canvas.getObjects().includes(posterLayeredSubject))canvas.remove(posterLayeredSubject);
+    posterLayeredSubject=null;
+    $('#posterLayeredActions').hidden=false;
+    canvas.setActiveObject(posterLayeredPlaceholder||layeredHeadline);
+    canvas.requestRenderAll();commit();renderProps();renderLayers();
+    toast('Layered Depth added. Replace the center stand-in with your own image when ready.','ok');
+    return;
+  }
+  $('#posterLayeredActions').hidden=true;
+  posterLayeredSubjectIndex=null; posterLayeredSubject=null; posterLayeredPlaceholder=null;
+  const block=new fabric.Group(made,{subTargetCheck:true,interactive:true,objectCaching:false});
+  if(!block)return;
+  block.fvName=`Poster ${kind} composition`;block.fvPosterBlock=true;
+  canvas.add(block);canvas.setActiveObject(block);canvas.requestRenderAll();commit();renderProps();renderLayers();
+  toast('Poster art direction added. Edit pieces or replace the artwork with your own image.','ok');
+}
+$('#designToolkit')?.addEventListener('click',e=>{
+  const button=e.target.closest('[data-poster-composition]');
+  if(button)addPosterComposition(button.dataset.posterComposition);
+});
+
 /* Flyer decorative vector library. These are real Fabric paths, not flattened images,
    so the user can recolour, resize, rotate, layer and edit them like other shapes. */
 const FLYER_DECOR = {
@@ -2126,8 +2351,9 @@ function toggleImageEffect(o, effect) {
 
 const imageObjectUrls = new Set();
 window.addEventListener('beforeunload', () => imageObjectUrls.forEach(url => URL.revokeObjectURL(url)));
-async function removeBG(o) {
-  if (!o || o.type !== 'image' || o.fvType) return toast('Select a normal image first', 'error');
+async function removeBG(o, options = {}) {
+  const { silent = false } = options;
+  if (!o || o.type !== 'image' || o.fvType) { if(!silent)toast('Select a normal image first'); return false; }
   showBusy('Preparing image…', 5);
   try {
     const el = o._originalElement || o.getElement();
@@ -2150,12 +2376,42 @@ async function removeBG(o) {
     octx.drawImage(el, 0, 0, W, H);
     octx.globalCompositeOperation = 'destination-in'; octx.drawImage(small, 0, 0, W, H);
     const url = await canvasToDataUrl(out);
-    o.setSrc(url, () => {
-      if (k < 1) o.set({ scaleX: o.scaleX / k, scaleY: o.scaleY / k });
-      o.filters = []; o.fvImageAdjustments = { ...DEFAULT_IMAGE_ADJUSTMENTS }; o.setCoords(); canvas.requestRenderAll(); commit(); renderProps(); hideBusy(); toast('Background removed', 'ok');
-    }, { crossOrigin: 'anonymous' });
-  } catch (e) { console.error(e); hideBusy(); toast('Background removal failed: ' + (e.message || 'unknown error'), 'error'); }
+    await new Promise((resolve, reject) => {
+      try {
+        o.setSrc(url, () => {
+          if (k < 1) o.set({ scaleX: o.scaleX / k, scaleY: o.scaleY / k });
+          o.filters = []; o.fvImageAdjustments = { ...DEFAULT_IMAGE_ADJUSTMENTS }; o.dirty=true; o.setCoords();
+          canvas.requestRenderAll(); commit(); renderProps(); hideBusy();
+          if(!silent)toast('Background removed', 'ok');
+          resolve();
+        }, { crossOrigin: 'anonymous' });
+      } catch(error) { reject(error); }
+    });
+    return true;
+  } catch (e) {
+    console.error(e); hideBusy(); toast('Background removal failed: ' + (e.message || 'unknown error'), 'error'); return false;
+  }
 }
+
+function ungroupToIndependentCanvasObjects(group) {
+  if(!group||group.type!=='group'||!Array.isArray(group._objects))return [];
+  const index=canvas.getObjects().indexOf(group);
+  if(index<0)return [];
+  const children=group.getObjects().slice();
+  // Fabric stores children in group-local coordinates. Restore their full canvas transforms
+  // before removing the parent, then put each child back at the parent's original stack index.
+  if(typeof group._restoreObjectsState==='function')group._restoreObjectsState();
+  canvas.discardActiveObject();
+  canvas.remove(group);
+  children.forEach((child,i)=>{
+    child.setCoords();
+    canvas.insertAt(child,index+i);
+    child.setCoords();
+  });
+  canvas.requestRenderAll();
+  return children;
+}
+
 function doAction(act) {
   const o = canvas.getActiveObject(); if (!o && !['undo'].includes(act)) return;
   switch (act) {
@@ -2167,9 +2423,9 @@ function doAction(act) {
     case 'lock': setLock(o, !o.fvLocked); renderProps(); break;
     case 'group': if (o.type === 'activeSelection') { const g = o.toGroup(); g.fvId = uid(); g.fvName = 'Group'; canvas.setActiveObject(g); } break;
     case 'edit-block':
-      if (o.type === 'group' && o.fvFlyerBlock) { const selection = o.toActiveSelection(); canvas.setActiveObject(selection); toast('Block opened for editing. Select individual pieces or edit its text. Group them again when finished.','ok'); }
+      if (o.type === 'group' && (o.fvFlyerBlock || o.fvPosterBlock)) { const pieces=ungroupToIndependentCanvasObjects(o); toast(pieces.length ? 'Pieces are now independent. Select any one to edit it without moving the others.' : 'This block could not be opened for editing.','ok'); renderLayers(); }
       break;
-    case 'ungroup': if (o.type === 'group') { o.toActiveSelection(); } break;
+    case 'ungroup': if (o.type === 'group') { const pieces=ungroupToIndependentCanvasObjects(o); if(pieces.length)toast('Ungrouped. Every piece keeps its canvas position and can be edited independently.','ok'); renderLayers(); } break;
     case 'bold': o.set('fontWeight', o.fontWeight === 'bold' ? 'normal' : 'bold'); break;
     case 'italic': o.set('fontStyle', o.fontStyle === 'italic' ? 'normal' : 'italic'); break;
     case 'underline': o.set('underline', !o.underline); break;
@@ -2261,7 +2517,7 @@ function renderProps() {
   let h = sec('Arrange',
     `<div class="btnrow">${ab('front', 'bring-to-front', 'Bring to front')}${ab('forward', 'arrow-up', 'Forward')}${ab('backward', 'arrow-down', 'Backward')}${ab('back', 'send-to-back', 'Send to back')}
     ${ab('duplicate', 'copy', 'Duplicate (Ctrl+D)')}${ab('lock', o.fvLocked ? 'lock' : 'unlock', 'Lock / unlock', o.fvLocked)}${ab('flipX', 'flip-horizontal', 'Flip horizontal')}${ab('flipY', 'flip-vertical', 'Flip vertical')}
-    ${multi ? ab('group', 'group', 'Group') : ''}${o.type === 'group' && o.fvFlyerBlock ? ab('edit-block', 'pencil-ruler', 'Edit pieces') : ''}${o.type === 'group' ? ab('ungroup', 'ungroup', 'Ungroup') : ''}${ab('delete', 'trash-2', 'Delete (Del)')}</div>`);
+    ${multi ? ab('group', 'group', 'Group') : ''}${o.type === 'group' && (o.fvFlyerBlock || o.fvPosterBlock) ? ab('edit-block', 'pencil-ruler', 'Edit pieces') : ''}${o.type === 'group' ? ab('ungroup', 'ungroup', 'Ungroup') : ''}${ab('delete', 'trash-2', 'Delete (Del)')}</div>`);
   h += sec('Align to canvas',
     `<div class="btnrow">${ab('align-left', 'align-start-vertical', 'Left')}${ab('align-center', 'align-center-vertical', 'Center')}${ab('align-right', 'align-end-vertical', 'Right')}
     ${ab('align-top', 'align-start-horizontal', 'Top')}${ab('align-middle', 'align-center-horizontal', 'Middle')}${ab('align-bottom', 'align-end-horizontal', 'Bottom')}</div>`);
@@ -3230,6 +3486,7 @@ function applyWorkspaceContext(workspaceId, presetId) {
   activeCreatePreset = activeWorkspaceContext.preset;
   document.body.classList.toggle('business-card-active', activeCreatePreset?.id === 'business-card');
   document.body.classList.toggle('flyer-active', activeCreatePreset?.id === 'flyer');
+  document.body.classList.toggle('poster-active', activeCreatePreset?.id === 'poster');
   applyBusinessCardSideVisibility();
   const timelineEnabled = !!activeWorkspaceContext.workspace && activeWorkspaceContext.workspace.editorType === 'timeline-canvas' && (!activeCreatePreset || activeCreatePreset.timeline !== false);
   document.body.classList.toggle('timeline-enabled', timelineEnabled);

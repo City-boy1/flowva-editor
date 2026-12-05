@@ -358,7 +358,7 @@ body:not(.timeline-enabled) #exportMenu [data-export=\"video\"]{display:none!imp
 .text-effect-panel h4{margin:0 0 5px;font-size:12px}
 .text-effect-panel .text-effect-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .text-effect-panel .text-effect-option{min-height:78px}
-.text-effect-option:disabled,.text-effect-clear:disabled{opacity:1;cursor:not-allowed;transform:none;box-shadow:none}.text-effect-option:disabled{background:#252238;border-color:#57516f;color:#fff}.text-effect-option:disabled .text-effect-sample{opacity:1}.text-effect-option.selected{border:2px solid #9b8cff;background:#342b55;box-shadow:0 0 0 3px rgba(108,92,231,.24),0 5px 16px rgba(108,92,231,.18)}
+.text-effect-option:disabled,.text-effect-clear:disabled{opacity:.42;cursor:not-allowed;transform:none;box-shadow:none}
 .text-effect-option:disabled:hover{border-color:var(--line)}
 
 /* Precision workspace controls: quiet, compact and outside the artwork. */
@@ -466,6 +466,35 @@ body:not([data-design-profile="print"]) #toggleBleed[hidden]{display:none!import
 
 /* Shared design tools are available in every canvas preset; only starter blocks are Flyer-specific. */
 body:not(.flyer-active) #flyerBlocks{display:none!important}
+body:not(.poster-active) #posterBlocks{display:none!important}
+#posterBlocks>h4{margin:12px 0 4px;font-size:11px;font-weight:800;color:#39334f}
+body.poster-active #posterBlocks{display:block}
+
+.poster-style-intro{margin:0 0 8px;color:var(--muted);font-size:10px;line-height:1.45}
+.poster-style-grid{display:grid;grid-template-columns:1fr;gap:9px}
+.poster-style-card{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:center;width:100%;min-width:0;padding:7px;border:1px solid var(--line);border-radius:10px;background:#fff;text-align:left;cursor:pointer;transition:border-color .16s,box-shadow .16s,transform .16s}
+.poster-style-card:hover{border-color:#a89bf2;box-shadow:0 5px 16px rgba(61,48,122,.09);transform:translateY(-1px)}
+.poster-style-card:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+.poster-style-preview{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;width:86px;height:108px;border-radius:6px;color:#fff}
+.poster-style-preview>i{position:absolute;top:7px;left:7px;width:13px;height:13px;opacity:.8}
+.poster-style-preview>b{position:relative;z-index:1;font-family:'DejaVu Sans',sans-serif;font-size:14px;line-height:.9;font-weight:900;letter-spacing:-.8px;text-align:center}
+.poster-preview-atmospheric{background:linear-gradient(160deg,#11172e 0%,#7043a8 48%,#ef6a76 78%,#ffad69 100%)}
+.poster-preview-atmospheric:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,8,22,.6),transparent 40%,rgba(5,8,22,.65))}
+.poster-preview-swiss{background:#f2eee5;color:#171923;border:1px solid #e1ddd3}
+.poster-preview-swiss:before{content:'';position:absolute;inset:8px;background:repeating-linear-gradient(90deg,transparent 0 18px,rgba(23,25,35,.14) 18px 19px),repeating-linear-gradient(0deg,transparent 0 18px,rgba(23,25,35,.12) 18px 19px)}
+.poster-preview-swiss:after{content:'';position:absolute;right:8px;bottom:8px;width:22px;height:24px;background:#2545d8}
+.poster-preview-layered{background:radial-gradient(ellipse at 50% 43%,rgba(118,87,255,.42),transparent 55%),linear-gradient(145deg,#10111c,#24213e);}
+.poster-preview-layered:before{content:'';position:absolute;z-index:1;left:20px;top:25px;width:46px;height:59px;border:1px dashed rgba(215,255,63,.9);border-radius:9px;background:linear-gradient(155deg,rgba(118,87,255,.30),rgba(255,255,255,.08));box-shadow:0 7px 18px rgba(0,0,0,.24)}
+.poster-preview-layered>b{z-index:0;font-size:17px;color:rgba(255,255,255,.96);line-height:.82;text-shadow:0 2px 9px rgba(0,0,0,.25)}
+.poster-preview-layered>em{position:absolute;z-index:2;left:35px;top:35px;width:16px;height:16px;border-radius:50%;background:linear-gradient(145deg,#ffd1a8,#e9a078);box-shadow:0 18px 0 8px #7657ff}
+.poster-preview-gallery{background:#eae4d8;color:#24231f;border:5px solid #171717}
+.poster-preview-gallery:before{content:'';position:absolute;inset:7px 7px 18px;background:linear-gradient(135deg,#d9e5df,#647a73)}
+.poster-preview-gallery>b{z-index:1;color:#fff;text-shadow:0 1px 5px rgba(0,0,0,.25)}
+.poster-style-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.poster-style-copy strong{font-size:10px;line-height:1.25;color:#39354b}
+.poster-style-copy small{font-size:9px;line-height:1.4;color:var(--muted)}
+@media(min-width:1180px){.poster-style-grid{grid-template-columns:1fr 1fr}.poster-style-card{grid-template-columns:68px minmax(0,1fr)}.poster-style-preview{width:68px;height:90px}.poster-style-preview>b{font-size:11px}}
+body.poster-active #flyerBlocks{display:none!important}
 #flyerBlocks>h4{margin:12px 0 4px;font-size:11px;font-weight:800;color:#39334f}
 .flyer-component-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .flyer-component{min-height:42px;padding:7px 8px}
@@ -495,10 +524,13 @@ body:not(.flyer-active) #flyerBlocks{display:none!important}
 .custom-font-library{margin-top:9px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fafaff}
 .custom-font-library[hidden]{display:none!important}
 .custom-font-library>strong{display:block;font-size:11px;margin-bottom:7px;color:var(--dark)}
-.custom-font-list{display:flex;flex-wrap:wrap;gap:7px}.custom-font-item{display:inline-flex;align-items:center;max-width:100%;border:1px solid #dedaf8;border-radius:8px;background:#fff;overflow:hidden}.custom-font-chip{max-width:100%;padding:6px 8px;border:0;border-radius:0;background:transparent;color:#37304e;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.custom-font-list{display:flex;flex-wrap:wrap;gap:6px}
+.custom-font-chip{max-width:100%;padding:6px 9px;border:1px solid #dedaf8;border-radius:7px;background:#fff;color:#37304e;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .custom-font-chip:hover{border-color:var(--p);color:var(--p);background:var(--p-soft)}
 .custom-font-library small{display:block;margin-top:7px;color:var(--muted);font-size:10px;line-height:1.4}
 
-/* Final Flyer polish: clear save feedback and removable uploaded-font chips. */
-.custom-font-remove{width:25px;align-self:stretch;border:0;border-left:1px solid #eeeaf8;background:#fff;color:#8a829e;font-size:17px;line-height:1;cursor:pointer}
-.custom-font-remove:hover{background:#fff0f1;color:#d63031}
+
+/* Poster layered-depth subject controls */
+.poster-layered-actions{display:grid;gap:8px;margin-top:12px;padding:12px;border:1px solid rgba(108,92,231,.22);border-radius:12px;background:rgba(108,92,231,.055)}
+.poster-layered-actions[hidden]{display:none}
+.poster-layered-actions small{display:block;color:var(--muted,#777);font-size:11px;line-height:1.5}.poster-layered-actions .ghost{justify-content:center}
