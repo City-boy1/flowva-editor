@@ -46,7 +46,7 @@ const COLORS = { purple: '#6C5CE7', dark: '#2D3436', light: '#F8F9FA' };
 const BLANK_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 // Custom properties we add to every object (saved in JSON, used by timeline/layers)
 const PROPS = ['fvCredit','fvId','fvName','fvType','fvStart','fvEnd','fvAnim','fvLocked','fvFontData','fvShadowPreset',
-               'fvBusinessCardSide','fvLayerVisible','fvOriginalImageWidth','fvOriginalImageHeight','fvCropScaleX','fvCropScaleY','fvCropAppliedScaleX','fvCropAppliedScaleY','fvImageMask','fvImageAdjustments','fvTextEffectPreset','fvTextEffectOriginalFill','fvTextEffectOriginalStroke','fvTextEffectOriginalStrokeWidth','fvTextEffectOriginalShadow','fvIsCanvasBackground','fvFramePlaceholder','fvFrameMask','fvFrameWidth','fvFrameHeight','fvPhotoFrameGroup','fvPhotoFrameKind','fvDuotone','fvFlyerBlock','fvPosterBlock','fvPosterLayeredSubject','fvPosterSubjectPlaceholder',
+               'fvBusinessCardSide','fvLayerVisible','fvOriginalImageWidth','fvOriginalImageHeight','fvCropScaleX','fvCropScaleY','fvCropAppliedScaleX','fvCropAppliedScaleY','fvImageMask','fvImageAdjustments','fvTextEffectPreset','fvTextEffectOriginalFill','fvTextEffectOriginalStroke','fvTextEffectOriginalStrokeWidth','fvTextEffectOriginalShadow','fvIsCanvasBackground','fvFramePlaceholder','fvFrameMask','fvFrameWidth','fvFrameHeight','fvPhotoFrameGroup','fvPhotoFrameKind','fvDuotone','fvFlyerBlock','fvPosterBlock','fvPosterLayeredSubject','fvPosterSubjectPlaceholder','fvQrConfig','fvQrVector','fvQrModuleCount','fvInvitationField',
                'lockMovementX','lockMovementY','lockRotation','lockScalingX','lockScalingY','hasControls'];
 
 const $  = (s, r = document) => r.querySelector(s);
@@ -85,6 +85,10 @@ const S = {
   uploads: [],
 };
 let activeBusinessCardSide = 'front';
+let activeInvitationSide = 'front';
+let qrDialogReturnFocus = null;
+let exportStudioReturnFocus = null;
+let invitationEventData = { type: 'Wedding', title: '', host: '', names: '', date: '', time: '', venue: '', address: '', dressCode: '', additional: '', rsvpEnabled: false, rsvpUrl: '' };
 let editorReadyForEdits = false;
 let hasUserChanges = false;
 const media = {};        // fvId -> { type:'video'|'lottie', el, anim }
@@ -343,10 +347,10 @@ canvas.on('object:added', e => {
   if (o.fvStart == null) o.fvStart = 0;
   if (o.fvEnd == null) o.fvEnd = tl.duration;
   if (!o.fvAnim) o.fvAnim = 'none';
-  if (document.body.classList.contains('business-card-active')) {
+  if (document.body.classList.contains('business-card-active') || document.body.classList.contains('invitation-active')) {
     // A user-created duplicate or paste belongs to the side currently being edited.
     // During project restore, preserve the side tag already stored in the file.
-    if (!S.restoring) o.fvBusinessCardSide = activeBusinessCardSide;
+    if (!S.restoring) o.fvBusinessCardSide = document.body.classList.contains('invitation-active') ? activeInvitationSide : activeBusinessCardSide;
     else if (!o.fvBusinessCardSide) o.fvBusinessCardSide = 'front';
     if (o.fvLayerVisible == null) o.fvLayerVisible = true;
   }
@@ -367,7 +371,14 @@ canvas.on('object:modified', e => {
   }
   commit();
 });
-canvas.on('text:changed', e => { if (e.target) e.target.fvName = defaultName({ ...e.target, fvName: '', type: 'textbox', text: e.target.text }); commit(); });
+canvas.on('text:changed', e => {
+  if (!e.target) return;
+  e.target.fvName = defaultName({ ...e.target, fvName: '', type: 'textbox', text: e.target.text });
+  // Generated Invitation copy is still ordinary editable Fabric text. Mirror
+  // its latest text into the matching structured field while the user types.
+  if (e.target.fvInvitationField) syncInvitationFieldFromCanvas(e.target);
+  commit();
+});
 canvas.on('text:editing:entered', preserveStageViewport);
 canvas.on('text:editing:exited', preserveStageViewport);
 
@@ -390,6 +401,7 @@ function snapshot() {
     workspaceId: activeWorkspaceContext?.workspaceId || 'graphic-design',
     presetId: activeWorkspaceContext?.presetId || null,
     ...(activeCreatePreset?.id === 'business-card' ? { businessCardActiveSide: activeBusinessCardSide } : {}),
+    ...(activeCreatePreset?.id === 'invitation' ? { invitationActiveSide: activeInvitationSide, invitationEventData: { ...invitationEventData } } : {}),
     removedCustomFonts: [...removedCustomFonts],
   };
   return json;
@@ -402,17 +414,25 @@ function commit() {
   if (editorReadyForEdits && !S.restoring) hasUserChanges = true;
   setSaveStatus('Unsaved changes', 'pending');
   clearTimeout(hist.timer);
+  if (hist.idleHandle && 'cancelIdleCallback' in window) cancelIdleCallback(hist.idleHandle);
   hist.timer = setTimeout(() => {
-    if (groupEdit) return;
-    const s = JSON.stringify(snapshot());
-    if (hist.stack[hist.idx] !== s) {
-      hist.stack = hist.stack.slice(0, hist.idx + 1);
-      hist.stack.push(s);
-      if (hist.stack.length > CONFIG.MAX_HISTORY) hist.stack.shift();
-      hist.idx = hist.stack.length - 1;
-      S.dirty = true;
-    }
-    refreshUI();
+    const captureHistory = () => {
+      hist.idleHandle = null;
+      if (groupEdit) return;
+      const s = JSON.stringify(snapshot());
+      if (hist.stack[hist.idx] !== s) {
+        hist.stack = hist.stack.slice(0, hist.idx + 1);
+        hist.stack.push(s);
+        if (hist.stack.length > CONFIG.MAX_HISTORY) hist.stack.shift();
+        hist.idx = hist.stack.length - 1;
+        S.dirty = true;
+      }
+      requestAnimationFrame(refreshUI);
+    };
+    // Canvas serialization can be expensive for projects with many images. Run it
+    // during an idle window rather than inside the debounce timer's task.
+    if ('requestIdleCallback' in window) hist.idleHandle = requestIdleCallback(captureHistory, { timeout: 1000 });
+    else captureHistory();
   }, 120);
 }
 function refreshUI() {
@@ -439,6 +459,8 @@ function restore(json, done) {
   removedCustomFonts.clear();
   (json?.flowva?.removedCustomFonts || []).forEach(name => removedCustomFonts.add(name));
   if (json?.flowva?.businessCardActiveSide === 'front' || json?.flowva?.businessCardActiveSide === 'back') activeBusinessCardSide = json.flowva.businessCardActiveSide;
+  if (json?.flowva?.invitationActiveSide === 'front' || json?.flowva?.invitationActiveSide === 'back') activeInvitationSide = json.flowva.invitationActiveSide;
+  if (json?.flowva?.invitationEventData && typeof json.flowva.invitationEventData === 'object') invitationEventData = { ...invitationEventData, ...json.flowva.invitationEventData };
   S.restoring = true;
   canvas.discardActiveObject();
   canvas.loadFromJSON(json, async () => {
@@ -763,6 +785,8 @@ async function openProject(json) {
     renderUploads();
     if (json?.flowva?.businessCardActiveSide === 'front' || json?.flowva?.businessCardActiveSide === 'back') activeBusinessCardSide = json.flowva.businessCardActiveSide;
     else activeBusinessCardSide = 'front';
+    if (json?.flowva?.invitationActiveSide === 'front' || json?.flowva?.invitationActiveSide === 'back') activeInvitationSide = json.flowva.invitationActiveSide;
+    else activeInvitationSide = 'front';
     applyProjectWorkspaceContext(json);
     restore(json, () => {
       if (json.name) $('#projectName').value = json.name;
@@ -1171,6 +1195,313 @@ function addFlyerComponent(kind) {
 $('#designToolkit')?.addEventListener('click', e => {
   const button = e.target.closest('[data-flyer-component]');
   if (button) addFlyerComponent(button.dataset.flyerComponent);
+});
+
+/* --- Invitation event details and local QR objects. No RSVP collection service is provided. --- */
+const invitationFieldIds = {
+  type: 'invitationEventType', title: 'invitationEventTitle', host: 'invitationEventHost', names: 'invitationEventNames',
+  date: 'invitationEventDate', time: 'invitationEventTime', venue: 'invitationEventVenue', address: 'invitationEventAddress',
+  dressCode: 'invitationEventDress', additional: 'invitationEventAdditional', rsvpEnabled: 'invitationRsvpEnabled', rsvpUrl: 'invitationRsvpUrl'
+};
+function syncInvitationForm() {
+  Object.entries(invitationFieldIds).forEach(([key, id]) => {
+    const node = $('#' + id); if (!node) return;
+    if (document.activeElement === node) return;
+    if (node.type === 'checkbox') node.checked = !!invitationEventData[key];
+    else node.value = invitationEventData[key] || '';
+  });
+  const enabled = !!invitationEventData.rsvpEnabled;
+  const url = $('#invitationRsvpUrl'); if (url) url.disabled = !enabled;
+}
+function syncInvitationFieldFromCanvas(obj) {
+  const key = obj?.fvInvitationField;
+  if (!key || !Object.prototype.hasOwnProperty.call(invitationFieldIds, key)) return;
+  let value = String(obj.text ?? '');
+  if (key === 'dressCode') value = value.replace(/^DRESS\s+CODE\s*[·•:-]\s*/i, '');
+  invitationEventData[key] = value;
+  const field = $('#' + invitationFieldIds[key]);
+  if (field && document.activeElement !== field) field.value = value;
+}
+function readInvitationForm() {
+  Object.entries(invitationFieldIds).forEach(([key, id]) => {
+    const node = $('#' + id); if (!node) return;
+    invitationEventData[key] = node.type === 'checkbox' ? node.checked : node.value.trim();
+  });
+  const url = $('#invitationRsvpUrl'); if (url) url.disabled = !invitationEventData.rsvpEnabled;
+  commit();
+  return invitationEventData;
+}
+Object.values(invitationFieldIds).forEach(id => {
+  const node = $('#' + id); if (!node) return;
+  node.addEventListener('input', () => {
+    if (node.type === 'checkbox') return;
+    readInvitationForm();
+  });
+  node.addEventListener('change', readInvitationForm);
+});
+syncInvitationForm();
+function invitationTheme(type) {
+  const themes = {
+    Wedding: { ink:'#30263B', muted:'#817486', accent:'#B77B83', soft:'#FBF2F0', paper:'#FFFCF9', line:'#E9D9D8', font:'Georgia' },
+    Birthday: { ink:'#33264D', muted:'#786B8D', accent:'#F06C78', soft:'#FFF0E9', paper:'#FFFBF8', line:'#F3D7CF', font:'Inter' },
+    Graduation: { ink:'#182B49', muted:'#66758C', accent:'#C79A3B', soft:'#F5F0E3', paper:'#FFFEFA', line:'#E8DFC9', font:'Georgia' },
+    Engagement: { ink:'#402B3B', muted:'#8B7181', accent:'#C77C9A', soft:'#F9EEF3', paper:'#FFFBFD', line:'#EEDCE5', font:'Georgia' },
+    'Baby shower': { ink:'#304B4A', muted:'#728985', accent:'#D79C83', soft:'#F1F7F3', paper:'#FCFFFC', line:'#DCE9E2', font:'Georgia' },
+    Anniversary: { ink:'#482B36', muted:'#8A6C73', accent:'#B58A54', soft:'#F7F0E9', paper:'#FFFCF8', line:'#EADFD3', font:'Georgia' },
+    'Corporate event': { ink:'#1D3042', muted:'#647586', accent:'#398A91', soft:'#EDF5F5', paper:'#FFFFFF', line:'#D8E5E7', font:'Inter' },
+    'Other event': { ink:'#302B49', muted:'#77718D', accent:'#7565C7', soft:'#F2F0FC', paper:'#FDFCFF', line:'#E2DFF2', font:'Inter' }
+  };
+  return themes[type] || themes['Other event'];
+}
+function addInvitationComposition(kind) {
+  if (activeCreatePreset?.id !== 'invitation') return toast('These starter blocks are available in the Invitation preset.');
+  const data = readInvitationForm();
+  const W = canvas.getWidth(), H = canvas.getHeight();
+  const scale = Math.min(W / 1240, H / 1754);
+  const px = n => Math.max(1, n * scale);
+  const theme = invitationTheme(data.type);
+  const made = [];
+  const left = W * .075, width = W * .85;
+  const addText = (value, x, y, w, size, options={}) => {
+    const obj = new fabric.Textbox(String(value), {
+      left:x, top:y, width:w, fontFamily:options.font || theme.font,
+      fontSize:px(size), fill:options.fill || theme.ink, fontWeight:options.weight || 'normal',
+      textAlign:options.align || 'center', lineHeight:1.16, splitByGrapheme:false,
+      objectCaching:false, fontStyle:options.italic ? 'italic' : 'normal',
+      charSpacing:options.spacing || 0, ...options.extra
+    });
+    if (options.field) obj.fvInvitationField = options.field;
+    made.push(obj); return obj;
+  };
+  const addRect = (x,y,w,h,fill,stroke=null,r=18) => made.push(new fabric.Rect({
+    left:x, top:y, width:w, height:h, rx:px(r), ry:px(r), fill,
+    stroke:stroke || undefined, strokeWidth:stroke ? px(2) : 0, objectCaching:false
+  }));
+  const addLine = (x,y,w,fill=theme.line,h=2) => made.push(new fabric.Rect({left:x,top:y,width:w,height:px(h),fill,objectCaching:false}));
+  const addDot = (x,y,r,fill) => made.push(new fabric.Circle({left:x,top:y,radius:px(r),fill,objectCaching:false}));
+  const blank = value => value || '';
+
+  if (kind === 'opening') {
+    const top = H * .14;
+    addRect(W*.045, top-px(22), W*.91, H*.34, theme.paper, theme.line, 24);
+    addDot(W*.5-px(5), top-px(4), 5, theme.accent);
+    addText(data.host || 'TOGETHER WITH THEIR FAMILIES', left, top+px(26), width, 18, {fill:theme.muted,weight:'bold',spacing:90,font:'Inter',field:'host'});
+    addText(data.title || 'YOU ARE INVITED', left+px(24), top+px(86), width-px(48), 25, {fill:theme.accent,weight:'bold',font:'Inter',spacing:65,field:'title'});
+    addText(data.names || 'Your names here', left+px(20), top+px(145), width-px(40), 58, {font:theme.font,italic:true,field:'names'});
+    addLine(W*.36, top+px(235), W*.28, theme.accent, 3);
+    addText(`PLEASE JOIN US FOR ${String(data.type || 'OUR SPECIAL EVENT').toUpperCase()}`, left+px(30), top+px(270), width-px(60), 17, {fill:theme.muted,weight:'bold',font:'Inter',spacing:35});
+  } else if (kind === 'details') {
+    const top = H * .36, cardH = H * .32, inner = left+px(42), innerW = width-px(84);
+    addRect(left, top, width, cardH, theme.soft, theme.line, 22);
+    addText('THE DETAILS', inner, top+px(24), innerW, 17, {fill:theme.accent,weight:'bold',font:'Inter',spacing:100});
+    addLine(W*.38, top+px(62), W*.24, theme.accent, 2);
+    const date = data.date || 'Add event date';
+    addText(date, inner, top+px(88), innerW, 31, {weight:'bold',field:'date'});
+    const time = data.time || 'Add event time';
+    addText(time, inner, top+px(135), innerW, 21, {fill:theme.muted,field:'time'});
+    addLine(inner+px(22), top+px(181), innerW-px(44), theme.line, 2);
+    addText(data.venue || 'Add venue name', inner, top+px(204), innerW, 25, {weight:'bold',field:'venue'});
+    if (data.address) addText(data.address, inner, top+px(246), innerW, 17, {fill:theme.muted,field:'address'});
+    if (data.dressCode) addText(`DRESS CODE  ·  ${data.dressCode}`, inner, top+px(data.address ? 284 : 254), innerW, 15, {fill:theme.accent,weight:'bold',font:'Inter',field:'dressCode'});
+    if (data.additional) addText(data.additional, inner, top+px(320), innerW, 15, {fill:theme.muted,field:'additional'});
+  } else if (kind === 'rsvp') {
+    const top = H * .70, cardH = H * .16;
+    addRect(left+px(20), top, width-px(40), cardH, theme.soft, theme.line, 20);
+    addText('WE WOULD LOVE TO CELEBRATE WITH YOU', left+px(48), top+px(22), width-px(96), 17, {fill:theme.accent,weight:'bold',font:'Inter',spacing:25});
+    addText(data.rsvpEnabled ? 'KINDLY REPLY' : 'RSVP', left+px(48), top+px(60), width-px(96), 28, {weight:'bold'});
+    const reply = data.rsvpEnabled && data.rsvpUrl ? data.rsvpUrl : (data.rsvpEnabled ? 'Add your RSVP link in the Invitation panel' : 'Enable RSVP and add your response link in the Invitation panel');
+    addText(reply, left+px(48), top+px(105), width-px(96), 15, {fill:theme.muted,font:'Inter',field:'rsvpUrl'});
+  } else return;
+
+  endPreview();
+  const group = new fabric.Group(made, {subTargetCheck:true,interactive:true,objectCaching:false});
+  group.fvName = `Invitation ${kind} design block`;
+  group.fvInvitationBlock = true;
+  group.fvInvitationKind = kind;
+  canvas.add(group); canvas.setActiveObject(group);
+  canvas.requestRenderAll(); commit(); renderProps(); renderLayers();
+  toast(`${kind === 'opening' ? 'Invitation opening' : kind === 'details' ? 'Event details' : 'RSVP'} design added. Double-click to edit its text, then move or resize it.`, 'ok');
+}
+$('#addInvitationEventDetails')?.addEventListener('click', () => addInvitationComposition('details'));
+$('#invitationRsvpEnabled')?.addEventListener('change', () => {
+  readInvitationForm();
+  if (!invitationEventData.rsvpEnabled) toast('RSVP is disabled. Your invitation can still be completed and exported.', 'info');
+});
+
+function qrColorLuminance(hex) {
+  const rgb = String(hex).match(/^#([0-9a-f]{6})$/i);
+  if (!rgb) return 0;
+  const values = rgb[1].match(/.{2}/g).map(v => parseInt(v, 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  return .2126 * values[0] + .7152 * values[1] + .0722 * values[2];
+}
+function qrContrast(foreground, background) {
+  const a = qrColorLuminance(foreground), b = qrColorLuminance(background);
+  return { ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05), darkOnLight: a < b };
+}
+function validateQrConfig(config) {
+  const value = String(config?.url || '').trim();
+  if (!value || value.length > 2000) throw new Error('Enter a destination URL (maximum 2,000 characters).');
+  let parsed;
+  try { parsed = new URL(value); } catch { throw new Error('Enter a valid destination URL, including https:// where appropriate.'); }
+  if (!['http:', 'https:', 'mailto:', 'tel:'].includes(parsed.protocol)) throw new Error('Use an http, https, mailto or tel destination.');
+  const contrast = qrContrast(config.foreground || '#111111', config.background || '#ffffff');
+  if (!contrast.darkOnLight || contrast.ratio < 4.5) throw new Error('QR colours need a dark foreground, light background and at least 4.5:1 contrast.');
+  if (!['L','M','Q','H'].includes(config.correction)) throw new Error('Choose a supported error-correction level.');
+  return value;
+}
+function makeQrMatrix(config) {
+  if (typeof QRCode !== 'function') throw new Error('The QR generator could not load. Check the connection and reload FlowvaEditor.');
+  const value = validateQrConfig(config);
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-10000px;top:-10000px;width:512px;height:512px;overflow:hidden';
+  document.body.appendChild(host);
+  try {
+    const correction = QRCode.CorrectLevel[config.correction];
+    const generator = new QRCode(host, { text: value, width: 512, height: 512, colorDark: config.foreground, colorLight: config.background, correctLevel: correction });
+    const matrix = generator._oQRCode;
+    if (!matrix || typeof matrix.getModuleCount !== 'function' || typeof matrix.isDark !== 'function') throw new Error('The QR library did not return a readable QR matrix.');
+    return { matrix, count: matrix.getModuleCount() };
+  } finally { host.remove(); }
+}
+function makeQrCanvas(config) {
+  const { matrix, count } = makeQrMatrix(config);
+  const quietZone = 4, modulePixels = 16;
+  const output = document.createElement('canvas');
+  output.width = output.height = (count + quietZone * 2) * modulePixels;
+  const ctx = output.getContext('2d', { alpha: false });
+  ctx.fillStyle = config.background; ctx.fillRect(0, 0, output.width, output.height);
+  ctx.fillStyle = config.foreground;
+  for (let row = 0; row < count; row++) for (let col = 0; col < count; col++) {
+    if (matrix.isDark(row, col)) ctx.fillRect((col + quietZone) * modulePixels, (row + quietZone) * modulePixels, modulePixels, modulePixels);
+  }
+  return output;
+}
+function makeQrVectorGroup(config) {
+  const { matrix, count } = makeQrMatrix(config);
+  const quietZone = 4, side = count + quietZone * 2;
+  const commands = [];
+  for (let row = 0; row < count; row++) for (let col = 0; col < count; col++) {
+    if (matrix.isDark(row, col)) {
+      const x = col + quietZone, y = row + quietZone;
+      commands.push(`M${x} ${y}h1v1h-1z`);
+    }
+  }
+  const background = new fabric.Rect({ left: 0, top: 0, width: side, height: side, fill: config.background, strokeWidth: 0, selectable: false, evented: false, objectCaching: false });
+  const modules = new fabric.Path(commands.join(' '), { left: quietZone, top: quietZone, fill: config.foreground, strokeWidth: 0, selectable: false, evented: false, objectCaching: false });
+  const group = new fabric.Group([background, modules], { originX: 'center', originY: 'center', subTargetCheck: false, interactive: false, objectCaching: false });
+  group.fvQrConfig = { ...config };
+  group.fvQrVector = true;
+  group.fvQrModuleCount = count;
+  group.fvName = 'QR code';
+  return group;
+}
+
+function updateQrPreview() {
+  const url = $('#qrUrl')?.value.trim() || '';
+  const config = { url, foreground: $('#qrForeground')?.value || '#111111', background: $('#qrBackground')?.value || '#ffffff', correction: $('#qrCorrection')?.value || 'M' };
+  const status = $('#qrStatus'), insert = $('#insertQr'), preview = $('#qrPreview'), test = $('#qrTest');
+  if (!preview || !status || !insert) return;
+  preview.innerHTML = ''; insert.disabled = true; test.hidden = true;
+  try {
+    const canvasEl = makeQrCanvas(config);
+    const display = document.createElement('canvas'); display.width = display.height = 220;
+    display.getContext('2d').drawImage(canvasEl, 0, 0, 220, 220);
+    preview.appendChild(display);
+    const contrast = qrContrast(config.foreground, config.background);
+    status.textContent = `Colour contrast ${contrast.ratio.toFixed(1)}:1 · ${config.correction} error correction · locally generated`;
+    status.classList.remove('is-error'); insert.disabled = false;
+    const parsed = new URL(url);
+    if (['http:', 'https:'].includes(parsed.protocol)) { test.href = parsed.href; test.hidden = false; }
+  } catch (error) {
+    status.textContent = error.message || 'Could not generate this QR code.';
+    status.classList.add('is-error');
+  }
+}
+function openQrDialog(config = null, invoker = null) {
+  const dialog = $('#qrDialog'); if (!dialog) return;
+  // Remember only a control outside the dialog. Never restore focus to Insert.
+  const active = invoker || document.activeElement;
+  qrDialogReturnFocus = active instanceof HTMLElement && !dialog.contains(active) ? active : $('#openQrTool');
+  const isInvitation = activeCreatePreset?.id === 'invitation';
+  const enabled = isInvitation && $('#invitationRsvpEnabled')?.checked;
+  const rsvpUrl = enabled ? ($('#invitationRsvpUrl')?.value.trim() || '') : '';
+  $('#qrUrl').value = config?.url || rsvpUrl || '';
+  $('#qrForeground').value = config?.foreground || '#111111';
+  $('#qrBackground').value = config?.background || '#ffffff';
+  $('#qrCorrection').value = config?.correction || 'M';
+  dialog.inert = false;
+  dialog.hidden = false;
+  dialog.setAttribute('aria-hidden', 'false');
+  updateQrPreview(); $('#qrUrl').focus();
+}
+function closeQrDialog() {
+  const dialog = $('#qrDialog'); if (!dialog || dialog.hidden) return;
+  // Move focus out before hiding the dialog from assistive technology.
+  const candidate = qrDialogReturnFocus;
+  const returnTarget = candidate?.isConnected && !dialog.contains(candidate)
+    ? candidate : $('#openQrTool');
+  if (dialog.contains(document.activeElement)) returnTarget?.focus({ preventScroll: true });
+  dialog.inert = true;
+  dialog.setAttribute('aria-hidden', 'true');
+  dialog.hidden = true;
+  qrDialogReturnFocus = null;
+}
+['qrUrl','qrForeground','qrBackground','qrCorrection'].forEach(id => {
+  $('#' + id)?.addEventListener('input', updateQrPreview);
+  $('#' + id)?.addEventListener('change', updateQrPreview);
+});
+$('#openQrTool')?.addEventListener('click', e => openQrDialog(null, e.currentTarget));
+$('#closeQr')?.addEventListener('click', closeQrDialog);
+$('#cancelQr')?.addEventListener('click', closeQrDialog);
+$('#qrDialog')?.addEventListener('click', e => { if (e.target.id === 'qrDialog') closeQrDialog(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#qrDialog')?.hidden) closeQrDialog(); });
+$('#insertQr')?.addEventListener('click', () => {
+  try {
+    const config = { url: $('#qrUrl').value.trim(), foreground: $('#qrForeground').value, background: $('#qrBackground').value, correction: $('#qrCorrection').value };
+    const obj = makeQrVectorGroup(config);
+    const target = Math.min(canvas.getWidth(), canvas.getHeight()) * .24;
+    const factor = target / Math.max(obj.width, obj.height);
+    obj.set({ scaleX: factor, scaleY: factor, left: canvas.getWidth() / 2, top: canvas.getHeight() / 2 });
+    endPreview(); canvas.add(obj); obj.fvName = 'QR code'; canvas.setActiveObject(obj); canvas.requestRenderAll(); commit(); renderProps(); renderLayers();
+    closeQrDialog(); toast('Vector QR inserted as an editable grouped object. Resize, reposition and configure it in Properties.', 'ok');
+  } catch (error) { toast(error.message || 'Could not insert this QR code.', 'error'); }
+});
+async function regenerateSelectedQr() {
+  const obj = canvas.getActiveObject(); if (!obj?.fvQrConfig) return;
+  const controls = $('#propsPanel');
+  const config = {
+    url: controls.querySelector('[data-qr-prop="url"]')?.value.trim() || '',
+    foreground: controls.querySelector('[data-qr-prop="foreground"]')?.value || '#111111',
+    background: controls.querySelector('[data-qr-prop="background"]')?.value || '#ffffff',
+    correction: controls.querySelector('[data-qr-prop="correction"]')?.value || 'M'
+  };
+  try {
+    if ((obj.type === 'group' && obj.fvQrVector) || obj.type === 'image') {
+      // Rebuilding also upgrades QR images saved by the earlier raster implementation.
+      const next = makeQrVectorGroup(config);
+      const center = obj.getCenterPoint();
+      const width = obj.getScaledWidth(), height = obj.getScaledHeight();
+      next.set({ left: center.x, top: center.y, scaleX: width / next.width, scaleY: height / next.height, angle: obj.angle || 0, opacity: obj.opacity ?? 1 });
+      ['fvId','fvName','fvStart','fvEnd','fvAnim','fvBusinessCardSide','fvLayerVisible','fvLocked'].forEach(key => { if (obj[key] != null) next[key] = obj[key]; });
+      canvas.remove(obj); canvas.add(next); next.fvName = obj.fvName || 'QR code'; canvas.setActiveObject(next);
+    } else {
+      throw new Error('This saved QR object format is not supported.');
+    }
+    canvas.requestRenderAll(); commit(); renderProps(); renderLayers();
+  } catch (error) { toast(error.message || 'Could not update this QR code.', 'error'); renderProps(); }
+}
+$('#propsPanel')?.addEventListener('click', e => {
+  if (e.target.closest('[data-qr-update]')) regenerateSelectedQr();
+  const edit = e.target.closest('[data-qr-edit]'); if (edit) openQrDialog(canvas.getActiveObject()?.fvQrConfig || null, edit);
+});
+
+/* --- Invitation-only starter blocks. These are independent of the Flyer blocks. --- */
+function addInvitationComponent(kind) {
+  addInvitationComposition(kind);
+}
+$('#designToolkit')?.addEventListener('click', e => {
+  const button = e.target.closest('[data-invitation-component]');
+  if (button) addInvitationComponent(button.dataset.invitationComponent);
 });
 
 /* Poster-only art-direction starters. Layered Depth uses a replaceable center-image placeholder. */
@@ -2752,7 +3083,7 @@ function renderProps() {
       + `<p class="hint">Click any object to edit it. Double-click text to type. Use Space to play the timeline.</p>`;
     return icons();
   }
-  const multi = o.type === 'activeSelection', isText = /text/.test(o.type), isImg = o.type === 'image' && !o.fvType, isMedia = !!o.fvType;
+  const multi = o.type === 'activeSelection', isText = /text/.test(o.type), isImg = o.type === 'image' && !o.fvType && !o.fvQrConfig, isMedia = !!o.fvType;
   let h = sec('Arrange',
     `<div class="btnrow">${ab('front', 'bring-to-front', 'Bring to front')}${ab('forward', 'arrow-up', 'Forward')}${ab('backward', 'arrow-down', 'Backward')}${ab('back', 'send-to-back', 'Send to back')}
     ${ab('duplicate', 'copy', 'Duplicate (Ctrl+D)')}${ab('lock', o.fvLocked ? 'lock' : 'unlock', 'Lock / unlock', o.fvLocked)}${ab('flipX', 'flip-horizontal', 'Flip horizontal')}${ab('flipY', 'flip-vertical', 'Flip vertical')}
@@ -2819,6 +3150,14 @@ function renderProps() {
   if(!isImg&&o.type==='group'&&o.fvPhotoFrameGroup){
     const photo=o.getObjects().find(child=>child.type==='image');
     if(photo)h+=sec('Photo treatment',`<div class="fields"><label class="f"><span>Shadows</span><input type="color" data-duotone-color="shadow" value="${photo.fvDuotone?.shadow||'#14213D'}"></label><label class="f"><span>Highlights</span><input type="color" data-duotone-color="highlight" value="${photo.fvDuotone?.highlight||'#FCA311'}"></label></div><div class="image-tool-grid two"><button type="button" class="ghost" data-image-action="apply-duotone">Apply / update</button><button type="button" class="ghost" data-image-action="reset-duotone">Reset</button></div>`);
+  }
+  if (!multi && o.fvQrConfig) {
+    const qr = o.fvQrConfig;
+    h += sec('QR code destination & print settings', `<label class="f full"><span>Destination URL</span><input type="text" data-qr-prop="url" value="${esc(qr.url || '')}" maxlength="2000"></label>
+      <div class="fields" style="margin-top:8px">${colF('Foreground','qrForeground',qr.foreground || '#111111').replace('data-prop="qrForeground"','data-qr-prop="foreground"')}${colF('Background','qrBackground',qr.background || '#ffffff').replace('data-prop="qrBackground"','data-qr-prop="background"')}</div>
+      <label class="f full"><span>Error correction</span><select data-qr-prop="correction"><option value="L" ${qr.correction==='L'?'selected':''}>Low · 7%</option><option value="M" ${qr.correction==='M'?'selected':''}>Medium · 15%</option><option value="Q" ${qr.correction==='Q'?'selected':''}>Quartile · 25%</option><option value="H" ${qr.correction==='H'?'selected':''}>High · 30%</option></select></label>
+      <div class="btnrow" style="margin-top:8px"><button type="button" class="ghost" data-qr-update>Update QR</button><button type="button" class="ghost" data-qr-edit>Preview / test</button></div>
+      <p class="hint">This QR is a grouped vector object with a clear four-module quiet zone. Changing its destination or colours rebuilds the vector paths. Keep it large enough for the final print size.</p>`);
   }
   if (!multi && document.body.classList.contains('timeline-enabled')) h += sec('Animation & timing (video workspace)',
     `<div class="fields"><label class="f full"><span>Entrance animation</span><select data-prop="fvAnim">${ANIMS.map(a => `<option value="${a[0]}" ${a[0] === o.fvAnim ? 'selected' : ''}>${a[1]}</option>`).join('')}</select></label>
@@ -2901,8 +3240,8 @@ function applyFilter(t) {
 }
 
 const pp = $('#propsPanel');
-pp.addEventListener('input', e => { if (e.target.dataset.duotoneColor) { const photo=getActivePhotoObject(); if(photo){ const shadow=pp.querySelector('[data-duotone-color=shadow]')?.value||'#14213D'; const highlight=pp.querySelector('[data-duotone-color=highlight]')?.value||'#FCA311'; applyDuotoneToImage(photo,shadow,highlight,false); } } else if (e.target.classList.contains('font-picker-search')) { const picker = e.target.closest('[data-font-picker]'); const selected = canvas.getActiveObject()?.fontFamily || ''; picker.querySelector('.font-picker-options').innerHTML = fontPickerOptions(e.target.value, selected); } else if (e.target.dataset.filter) applyFilter(e.target); else if (e.target.dataset.prop) applyField(e.target); });
-pp.addEventListener('change', e => { if(e.target.dataset.duotoneColor){const photo=getActivePhotoObject();if(photo){const shadow=pp.querySelector('[data-duotone-color=shadow]')?.value||'#14213D';const highlight=pp.querySelector('[data-duotone-color=highlight]')?.value||'#FCA311';applyDuotoneToImage(photo,shadow,highlight,true);}return;} if (e.target.dataset.prop || e.target.dataset.filter) { if (e.target.dataset.filter) { clearTimeout(imageFilterTimer); imageFilterTimer = 0; flushImageFilterPreview(true); } commit(); const p = e.target.dataset.prop; if (['fontFamily', 'fvAnim', 'shadowPreset', 'shadowColor', 'shadowBlur', 'shadowOffsetX', 'shadowOffsetY'].includes(p)) renderProps(); } });
+pp.addEventListener('input', e => { if (e.target.dataset.qrProp) { return; } else if (e.target.dataset.duotoneColor) { const photo=getActivePhotoObject(); if(photo){ const shadow=pp.querySelector('[data-duotone-color=shadow]')?.value||'#14213D'; const highlight=pp.querySelector('[data-duotone-color=highlight]')?.value||'#FCA311'; applyDuotoneToImage(photo,shadow,highlight,false); } } else if (e.target.classList.contains('font-picker-search')) { const picker = e.target.closest('[data-font-picker]'); const selected = canvas.getActiveObject()?.fontFamily || ''; picker.querySelector('.font-picker-options').innerHTML = fontPickerOptions(e.target.value, selected); } else if (e.target.dataset.filter) applyFilter(e.target); else if (e.target.dataset.prop) applyField(e.target); });
+pp.addEventListener('change', e => { if (e.target.dataset.qrProp) { regenerateSelectedQr(); return; } if(e.target.dataset.duotoneColor){const photo=getActivePhotoObject();if(photo){const shadow=pp.querySelector('[data-duotone-color=shadow]')?.value||'#14213D';const highlight=pp.querySelector('[data-duotone-color=highlight]')?.value||'#FCA311';applyDuotoneToImage(photo,shadow,highlight,true);}return;} if (e.target.dataset.prop || e.target.dataset.filter) { if (e.target.dataset.filter) { clearTimeout(imageFilterTimer); imageFilterTimer = 0; flushImageFilterPreview(true); } commit(); const p = e.target.dataset.prop; if (['fontFamily', 'fvAnim', 'shadowPreset', 'shadowColor', 'shadowBlur', 'shadowOffsetX', 'shadowOffsetY'].includes(p)) renderProps(); } });
 const textPanel = $('#textEffectPanel');
 if (textPanel) textPanel.addEventListener('click', e => {
   const presetButton = e.target.closest('[data-text-effect]');
@@ -2955,7 +3294,7 @@ $('#sizeSelect').onchange = e => { if (e.target.value === 'custom') return; cons
 let layerItems = [];
 function renderLayers() {
   const list = $('#layersList'), allObjects = canvas.getObjects();
-  const objs = (document.body.classList.contains('business-card-active') ? allObjects.filter(o => (o.fvBusinessCardSide || 'front') === activeBusinessCardSide) : allObjects).slice().reverse();
+  const objs = (currentTwoSidedPreset() ? allObjects.filter(o => (o.fvBusinessCardSide || 'front') === currentDesignSide()) : allObjects).slice().reverse();
   const act = canvas.getActiveObjects();
   layerItems = objs;
   list.innerHTML = objs.length ? objs.map((o, i) => `<li class="layer ${act.includes(o) ? 'active' : ''}" data-i="${i}"><i data-lucide="${typeIcon(o)}"></i>
@@ -3434,7 +3773,16 @@ function flyerPreflightWarnings(dpi) {
   const lowRes = canvas.getObjects().filter(o => o.type === 'image' && o._element && o.width && o.height &&
     (o._element.naturalWidth < o.width * (o.scaleX || 1) || o._element.naturalHeight < o.height * (o.scaleY || 1)));
   if (lowRes.length) warnings.push(`${lowRes.length} image(s) may be enlarged beyond their source resolution.`);
-  if (!warnings.length) warnings.push('No obvious page-edge or image-resolution warnings found. This is a basic check, not a full print preflight.');
+  const qrObjects = canvas.getObjects().filter(o => o.fvQrConfig && o.visible !== false && o.fvLayerVisible !== false);
+  qrObjects.forEach((o, index) => {
+    const widthMm = o.getScaledWidth() / dpi * 25.4;
+    const modules = Number(o.fvQrModuleCount) || 0;
+    const pitchMm = modules ? widthMm / (modules + 8) : 0;
+    if (widthMm < 20) warnings.push(`QR code ${index + 1} is approximately ${widthMm.toFixed(1)} mm wide at ${dpi} DPI; 20 mm or larger is a safer starting point for print.`);
+    if (pitchMm && pitchMm < 0.35) warnings.push(`QR code ${index + 1} has very small modules (${pitchMm.toFixed(2)} mm at ${dpi} DPI); enlarge it before printing.`);
+    warnings.push(`QR code ${index + 1} still needs a real-device scan test from the final exported/printed artwork.`);
+  });
+  if (!warnings.length) warnings.push('No obvious page-edge or image-resolution issues were detected.');
   return warnings;
 }
 
@@ -3461,23 +3809,24 @@ async function exportAs(fmtName, options = {}) {
       const { jsPDF } = window.jspdf, W = canvas.getWidth(), H = canvas.getHeight();
       const dpi = clamp(Number(options.dpi || 300), 72, 600);
       const mmW = W / dpi * 25.4, mmH = H / dpi * 25.4;
-      const isFlyer = activeCreatePreset?.id === 'flyer';
-      const bleedMm = isFlyer && options.flyerBleed ? 3 : 0;
-      const cropMarks = isFlyer && options.flyerCropMarks === true;
+      const isPrintPreset = ['flyer','invitation'].includes(activeCreatePreset?.id);
+      const isInvitation = activeCreatePreset?.id === 'invitation';
+      const bleedMm = isPrintPreset && options.printBleed ? 3 : 0;
+      const cropMarks = isPrintPreset && options.printCropMarks === true;
       const markSpace = cropMarks ? 5 : 0;
       const pageW = mmW + 2 * (bleedMm + markSpace), pageH = mmH + 2 * (bleedMm + markSpace);
       const pdf = new jsPDF({ orientation: W > H ? 'l' : 'p', unit: 'mm', format: [pageW, pageH], compress: true });
-      const isTwoSidedCard = activeCreatePreset?.id === 'business-card' && options.businessCardBothSides === true;
-      const originalSide = activeBusinessCardSide;
-      const sides = isTwoSidedCard ? ['front', 'back'] : [originalSide];
+      const isTwoSidedDesign = currentTwoSidedPreset() && options.twoSidedDesign === true;
+      const originalSide = currentDesignSide();
+      const sides = isTwoSidedDesign ? ['front', 'back'] : [originalSide];
       try {
         for (let index = 0; index < sides.length; index++) {
-          if (isTwoSidedCard) {
-            activeBusinessCardSide = sides[index];
+          if (isTwoSidedDesign) {
+            setCurrentDesignSide(sides[index]);
             applyBusinessCardSideVisibility();
             canvas.renderAll();
           }
-          const pageArtwork = isFlyer && bleedMm
+          const pageArtwork = isPrintPreset && bleedMm
             ? await makeFlyerBleedArtworkDataUrl(dpi, bleedMm)
             : canvasExportDataUrl('png', 1, 1, false);
           if (index > 0) pdf.addPage([pageW, pageH], W > H ? 'l' : 'p');
@@ -3487,13 +3836,13 @@ async function exportAs(fmtName, options = {}) {
           if (cropMarks) addPdfCropMarks(pdf, markSpace + bleedMm, markSpace + bleedMm, mmW, mmH, markSpace, bleedMm, pageW, pageH);
         }
       } finally {
-        activeBusinessCardSide = originalSide;
-        if (activeCreatePreset?.id === 'business-card') applyBusinessCardSideVisibility();
+        setCurrentDesignSide(originalSide);
+        if (currentTwoSidedPreset()) applyBusinessCardSideVisibility();
         canvas.requestRenderAll();
       }
-      const pdfSubject = isFlyer
-        ? `Flyer · ${dpi} DPI · RGB raster${bleedMm ? ' · 3 mm edge-extended bleed' : ''}${cropMarks ? ' · crop marks' : ''}`
-        : `${isTwoSidedCard ? 'Two-sided business card · front and back · ' : 'Print artwork · '}${dpi} DPI`;
+      const pdfSubject = isPrintPreset
+        ? `${isInvitation ? 'Invitation' : 'Flyer'}${isTwoSidedDesign ? ' · front and back' : ''} · ${dpi} DPI · RGB raster${bleedMm ? ' · 3 mm edge-extended bleed' : ''}${cropMarks ? ' · crop marks' : ''}`
+        : `${isTwoSidedDesign ? 'Two-sided business card · front and back · ' : 'Print artwork · '}${dpi} DPI`;
       pdf.setProperties({ title: name, subject: pdfSubject, creator: 'FlowvaEditor' });
       blob = pdf.output('blob'); mime = 'application/pdf';
     } else if (fmtName === 'video') {
@@ -3526,7 +3875,7 @@ const EXPORT_PRESENTATION = {
   jpg:  { icon: 'image', title: 'JPEG image', output: 'Pixel dimensions', background: 'Flattened background', note: 'Compressed image output. Transparency is not supported.' },
   webp: { icon: 'globe', title: 'WebP image', output: 'Pixel dimensions', background: 'Flattened background', note: 'Web-optimised raster output. Transparency depends on browser encoder support.' },
   svg:  { icon: 'shapes', title: 'SVG vector artwork', output: 'Scalable SVG', background: 'Artwork objects retained', note: 'Scales without pixelation. Raster images remain embedded raster content and some effects may vary.' },
-  pdf:  { icon: 'file-text', title: 'PDF document', output: 'PDF page size', background: 'Artwork background included', note: 'Rasterised PDF. Business cards can be exported as a two-page PDF (front then back); not an editable vector PDF or PDF/X file.' }
+  pdf:  { icon: 'file-text', title: 'PDF document', output: 'PDF page size', background: 'Artwork background included', note: 'PDF page sized using the selected print resolution.' }
 };
 function updateStudioSummary() {
   if (!exportStudio) return;
@@ -3539,20 +3888,22 @@ function updateStudioSummary() {
   $('#pdfDpiField').hidden = format !== 'pdf';
   const businessCardPdfField = $('#businessCardPdfField');
   if (businessCardPdfField) businessCardPdfField.hidden = format !== 'pdf' || activeCreatePreset?.id !== 'business-card';
+  const invitationPdfField = $('#invitationPdfField');
+  if (invitationPdfField) invitationPdfField.hidden = format !== 'pdf' || activeCreatePreset?.id !== 'invitation';
   const flyerPrintFields = $('#flyerPrintFields');
-  if (flyerPrintFields) flyerPrintFields.hidden = format !== 'pdf' || activeCreatePreset?.id !== 'flyer';
+  if (flyerPrintFields) flyerPrintFields.hidden = format !== 'pdf' || !['flyer','invitation'].includes(activeCreatePreset?.id);
   const flyerPreflight = $('#flyerPreflight');
   if (flyerPreflight) {
-    flyerPreflight.hidden = activeCreatePreset?.id !== 'flyer' || format !== 'pdf';
+    flyerPreflight.hidden = !['flyer','invitation'].includes(activeCreatePreset?.id) || format !== 'pdf';
     if (!flyerPreflight.hidden) {
       const warnings = flyerPreflightWarnings(dpi);
-      flyerPreflight.innerHTML = `<strong>Flyer preflight</strong><ul>${warnings.map(item => `<li>${esc(item)}</li>`).join('')}</ul><small>Checks visible page overflow and obvious image enlargement. It cannot verify CMYK, font embedding, QR readability or printer-specific requirements.</small>`;
+      flyerPreflight.innerHTML = `<strong>${activeCreatePreset?.id === 'invitation' ? 'Invitation' : 'Flyer'} print checks</strong><ul>${warnings.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`;
     }
   }
   $('#studioCanvasSize').textContent = `${W} × ${H} px`;
   $('#studioOutputSize').textContent = format === 'pdf'
-    ? (activeCreatePreset?.id === 'flyer'
-      ? `${(W / dpi * 25.4).toFixed(1)} × ${(H / dpi * 25.4).toFixed(1)} mm trim · ${(W / dpi * 25.4 + 2 * ((activeCreatePreset?.id === 'flyer' && $('#studioFlyerBleed')?.checked ? 3 : 0) + (activeCreatePreset?.id === 'flyer' && $('#studioFlyerCropMarks')?.checked ? 5 : 0))).toFixed(1)} × ${(H / dpi * 25.4 + 2 * ((activeCreatePreset?.id === 'flyer' && $('#studioFlyerBleed')?.checked ? 3 : 0) + (activeCreatePreset?.id === 'flyer' && $('#studioFlyerCropMarks')?.checked ? 5 : 0))).toFixed(1)} mm PDF sheet`
+    ? (['flyer','invitation'].includes(activeCreatePreset?.id)
+      ? `${(W / dpi * 25.4).toFixed(1)} × ${(H / dpi * 25.4).toFixed(1)} mm trim · ${(W / dpi * 25.4 + 2 * ((['flyer','invitation'].includes(activeCreatePreset?.id) && $('#studioFlyerBleed')?.checked ? 3 : 0) + (['flyer','invitation'].includes(activeCreatePreset?.id) && $('#studioFlyerCropMarks')?.checked ? 5 : 0))).toFixed(1)} × ${(H / dpi * 25.4 + 2 * ((['flyer','invitation'].includes(activeCreatePreset?.id) && $('#studioFlyerBleed')?.checked ? 3 : 0) + (['flyer','invitation'].includes(activeCreatePreset?.id) && $('#studioFlyerCropMarks')?.checked ? 5 : 0))).toFixed(1)} mm PDF sheet`
       : `${(W / dpi * 25.4).toFixed(1)} × ${(H / dpi * 25.4).toFixed(1)} mm`)
     : format === 'svg' ? 'Scalable vector document' : `${outW} × ${outH} px`;
   $('#studioPrintSize').textContent = format === 'pdf' ? `${(W / dpi).toFixed(2)} × ${(H / dpi).toFixed(2)} in · ${dpi} DPI` : format === 'svg' ? 'Resolution-independent' : format === 'png' && $('#studioTransparent').checked ? 'Transparent page background' : 'Pixel-based output';
@@ -3562,12 +3913,14 @@ function updateStudioSummary() {
   const icon = document.createElement('i'); icon.setAttribute('data-lucide', presentation.icon); $('#studioSummaryIcon').append(icon);
   $('#studioSummaryIcon').setAttribute('aria-label', `${presentation.title} icon`);
   $('#studioSummaryTitle').textContent = `${presentation.title} summary`;
-  $('#studioSummaryNote').textContent = format === 'pdf' && activeCreatePreset?.id === 'business-card' && $('#studioBusinessCardBothSides')?.checked
-    ? 'Two-page PDF: Front on page 1 and Back on page 2. Each side is exported independently at the selected DPI. Raster artwork; not PDF/X.'
-    : format === 'pdf' && activeCreatePreset?.id === 'flyer'
-      ? 'Flyer PDF is rasterized RGB output. Optional 3 mm bleed extends edge pixels; crop marks are added outside the bleed. This is not CMYK, PDF/X or a printer-certified preflight.'
+  $('#studioSummaryNote').textContent = format === 'pdf' && activeCreatePreset?.id === 'invitation' && $('#studioInvitationBothSides')?.checked
+    ? 'Two-page invitation PDF: Front first and Back second. Each side is exported independently. Optional 3 mm bleed and crop marks.'
+    : format === 'pdf' && activeCreatePreset?.id === 'business-card' && $('#studioBusinessCardBothSides')?.checked
+      ? 'Business card PDF: Front on page 1 and Back on page 2. Each side is exported independently at the selected resolution.'
+      : format === 'pdf' && ['flyer','invitation'].includes(activeCreatePreset?.id)
+        ? `${activeCreatePreset?.id === 'invitation' ? 'Invitation' : 'Flyer'} PDF with optional 3 mm bleed and crop marks.`
       : presentation.note;
-  if (format === 'pdf' && activeCreatePreset?.id === 'business-card' && $('#studioBusinessCardBothSides')?.checked) {
+  if (format === 'pdf' && ((activeCreatePreset?.id === 'business-card' && $('#studioBusinessCardBothSides')?.checked) || (activeCreatePreset?.id === 'invitation' && $('#studioInvitationBothSides')?.checked))) {
     $('#studioOutputSize').textContent += ' · 2 pages';
     $('#studioPrintSize').textContent += ' per side';
   }
@@ -3580,30 +3933,39 @@ function openExportStudio() {
   $('#studioQuality').value = 92; $('#studioTransparent').checked = activeCreatePreset?.designProfile === 'identity';
   $('#studioDpi').value = '300';
   if ($('#studioFlyerBleed')) $('#studioFlyerBleed').checked = true;
+  if ($('#studioInvitationBothSides')) $('#studioInvitationBothSides').checked = true;
   if ($('#studioFlyerCropMarks')) $('#studioFlyerCropMarks').checked = true;
   const businessCardPdf = $('#studioBusinessCardBothSides');
   if (businessCardPdf) businessCardPdf.checked = true;
+  exportStudioReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : $('#exportBtn');
+  exportStudio.inert = false;
   updateStudioSummary(); exportStudio.hidden = false; exportStudio.setAttribute('aria-hidden','false');
   document.body.classList.add('export-studio-open'); $('#closeExportStudio').focus(); icons();
 }
 function closeExportStudio() {
-  exportStudio.hidden = true; exportStudio.setAttribute('aria-hidden','true');
+  if (!exportStudio || exportStudio.hidden) return;
+  const returnTarget = exportStudioReturnFocus?.isConnected ? exportStudioReturnFocus : $('#exportBtn');
+  if (exportStudio.contains(document.activeElement)) returnTarget?.focus();
+  exportStudio.inert = true;
+  exportStudio.setAttribute('aria-hidden','true');
+  exportStudio.hidden = true;
   document.body.classList.remove('export-studio-open');
+  exportStudioReturnFocus = null;
 }
 $('#exportBtn').onclick = e => { e.preventDefault(); e.stopPropagation(); openExportStudio(); };
 $('#closeExportStudio').onclick = closeExportStudio;
 $('#cancelExportStudio').onclick = closeExportStudio;
 exportStudio.addEventListener('click', e => { if (e.target === exportStudio) closeExportStudio(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !exportStudio.hidden) closeExportStudio(); });
-['studioFormat','studioWidth','studioQuality','studioTransparent','studioDpi','studioBusinessCardBothSides','studioFlyerBleed','studioFlyerCropMarks'].forEach(id => { const node = $('#'+id); if (node) node.addEventListener('input', updateStudioSummary); });
+['studioFormat','studioWidth','studioQuality','studioTransparent','studioDpi','studioBusinessCardBothSides','studioInvitationBothSides','studioFlyerBleed','studioFlyerCropMarks'].forEach(id => { const node = $('#'+id); if (node) node.addEventListener('input', updateStudioSummary); });
 $('#studioDpi').addEventListener('change', updateStudioSummary);
 $('#runStudioExport').onclick = async () => {
   const format = $('#studioFormat').value;
   const opts = format === 'pdf' ? {
     dpi: Number($('#studioDpi').value),
-    businessCardBothSides: activeCreatePreset?.id === 'business-card' && !!$('#studioBusinessCardBothSides')?.checked,
-    flyerBleed: activeCreatePreset?.id === 'flyer' && !!$('#studioFlyerBleed')?.checked,
-    flyerCropMarks: activeCreatePreset?.id === 'flyer' && !!$('#studioFlyerCropMarks')?.checked,
+    twoSidedDesign: (activeCreatePreset?.id === 'business-card' && !!$('#studioBusinessCardBothSides')?.checked) || (activeCreatePreset?.id === 'invitation' && !!$('#studioInvitationBothSides')?.checked),
+    printBleed: ['flyer','invitation'].includes(activeCreatePreset?.id) && !!$('#studioFlyerBleed')?.checked,
+    printCropMarks: ['flyer','invitation'].includes(activeCreatePreset?.id) && !!$('#studioFlyerCropMarks')?.checked,
   } : {
     width: studioDimensions().outW, quality: Number($('#studioQuality').value), transparent: format === 'png' && $('#studioTransparent').checked,
   };
@@ -3677,13 +4039,24 @@ function refreshWorkspaceContextLabel() {
   const contextNode = $('#workspaceContext');
   if (contextNode) contextNode.setAttribute('aria-label', `${workspaceName}, ${presetName}, ${dimensions}`);
 }
+function currentTwoSidedPreset() {
+  return activeCreatePreset?.id === 'business-card' || activeCreatePreset?.id === 'invitation';
+}
+function currentDesignSide() {
+  return activeCreatePreset?.id === 'invitation' ? activeInvitationSide : activeBusinessCardSide;
+}
+function setCurrentDesignSide(side) {
+  if (activeCreatePreset?.id === 'invitation') activeInvitationSide = side;
+  else activeBusinessCardSide = side;
+}
 function applyBusinessCardSideVisibility() {
-  const isBusinessCard = activeCreatePreset?.id === 'business-card';
+  const enabled = currentTwoSidedPreset();
+  const side = currentDesignSide();
   canvas.getObjects().forEach(obj => {
-    if (isBusinessCard) {
+    if (enabled) {
       if (!obj.fvBusinessCardSide) obj.fvBusinessCardSide = 'front';
       if (obj.fvLayerVisible == null) obj.fvLayerVisible = obj.visible !== false;
-      obj.visible = obj.fvBusinessCardSide === activeBusinessCardSide && obj.fvLayerVisible !== false;
+      obj.visible = obj.fvBusinessCardSide === side && obj.fvLayerVisible !== false;
     } else if (obj.fvLayerVisible != null) {
       obj.visible = obj.fvLayerVisible !== false;
     }
@@ -3691,40 +4064,82 @@ function applyBusinessCardSideVisibility() {
   renderBusinessCardSideControls();
 }
 function renderBusinessCardSideControls() {
-  const host = $('#businessCardSides');
+  const businessHost = $('#businessCardSides');
+  const invitationHost = $('#invitationSides');
+  const host = activeCreatePreset?.id === 'invitation' ? invitationHost : businessHost;
+  if (businessHost) businessHost.hidden = activeCreatePreset?.id !== 'business-card';
+  if (invitationHost) invitationHost.hidden = activeCreatePreset?.id !== 'invitation';
   if (!host) return;
-  const enabled = activeCreatePreset?.id === 'business-card';
-  host.hidden = !enabled;
-  if (!enabled) return;
-  $$('[data-business-card-side]', host).forEach(button => {
-    const active = button.dataset.businessCardSide === activeBusinessCardSide;
+  const side = currentDesignSide();
+  $$('[data-design-side]', host).forEach(button => {
+    const active = button.dataset.designSide === side;
     button.classList.toggle('is-active', active);
     button.setAttribute('aria-pressed', String(active));
     button.tabIndex = 0;
   });
-  const note = $('#businessCardSideNote');
-  if (note) note.textContent = activeBusinessCardSide === 'front'
-    ? 'Design the front of your card. Switch to Back to create the reverse side independently.'
+  const note = host.querySelector('[data-side-note]');
+  if (note) note.textContent = side === 'front'
+    ? 'Design the front. Switch to Back to create the reverse side independently.'
     : 'Design the reverse side. Front-side objects stay separate and will not appear here.';
 }
 function switchBusinessCardSide(side) {
-  if (activeCreatePreset?.id !== 'business-card' || !['front', 'back'].includes(side) || side === activeBusinessCardSide) return;
+  if (!currentTwoSidedPreset() || !['front', 'back'].includes(side) || side === currentDesignSide()) return;
   endPreview();
   canvas.discardActiveObject();
-  activeBusinessCardSide = side;
+  setCurrentDesignSide(side);
   applyBusinessCardSideVisibility();
   canvas.requestRenderAll();
   renderLayers(); renderProps();
   commit();
 }
-$$('[data-business-card-side]').forEach(button => {
-  button.addEventListener('click', () => switchBusinessCardSide(button.dataset.businessCardSide));
+$$('[data-design-side]').forEach(button => {
+  button.addEventListener('click', () => switchBusinessCardSide(button.dataset.designSide));
 });
+function refreshSharedToolVisibility() {
+  const qrTool = $('#sharedQrTool');
+  if (!qrTool) return;
+
+  const workspace = activeWorkspaceContext?.workspace;
+  const availableTools = workspace?.tools || [];
+  const available = availableTools.includes('qr-code');
+  const placement = activeCreatePreset?.id === 'invitation'
+    ? 'invitation'
+    : (workspace?.qrPlacement || '');
+  const slotIds = {
+    invitation: 'invitationBlocks',
+    graphic: 'qrToolSlotGraphic',
+    social: 'qrToolSlotSocial',
+    documents: 'qrToolSlotDocuments'
+  };
+  const target = slotIds[placement] ? $('#' + slotIds[placement]) : null;
+  ['qrToolSlotGraphic', 'qrToolSlotSocial', 'qrToolSlotDocuments'].forEach(id => {
+    const slot = $('#' + id);
+    if (slot) slot.hidden = true;
+  });
+
+  // Reuse one shared tool, but position it according to the active workflow.
+  // Invitation retains its original RSVP-adjacent position; other workspaces
+  // place QR after their higher-priority tools rather than at the top of Elements.
+  if (available && target) {
+    target.appendChild(qrTool);
+    qrTool.hidden = false;
+    target.hidden = false;
+  } else {
+    qrTool.hidden = true;
+    ['qrToolSlotGraphic', 'qrToolSlotSocial', 'qrToolSlotDocuments'].forEach(id => {
+      const slot = $('#' + id);
+      if (slot) slot.hidden = true;
+    });
+  }
+}
 function applyWorkspaceContext(workspaceId, presetId) {
   activeWorkspaceContext = resolveWorkspaceContext(workspaceId, presetId);
   activeCreatePreset = activeWorkspaceContext.preset;
+  refreshSharedToolVisibility();
+  if (activeCreatePreset?.id === 'invitation') syncInvitationForm();
   document.body.classList.toggle('business-card-active', activeCreatePreset?.id === 'business-card');
   document.body.classList.toggle('flyer-active', activeCreatePreset?.id === 'flyer');
+  document.body.classList.toggle('invitation-active', activeCreatePreset?.id === 'invitation');
   document.body.classList.toggle('poster-active', activeCreatePreset?.id === 'poster');
   applyBusinessCardSideVisibility();
   const timelineEnabled = !!activeWorkspaceContext.workspace && activeWorkspaceContext.workspace.editorType === 'timeline-canvas' && (!activeCreatePreset || activeCreatePreset.timeline !== false);

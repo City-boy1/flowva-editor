@@ -14,7 +14,8 @@
 | **03.4 — Image Editing & Composition** | Crop/fit controls, masking/clipping workflows, replacement, transforms and improved image adjustment controls | Planned |
 | **03.5 — Precision & Print Layout** | Rulers, guides, grids, snapping improvements, alignment/distribution, safe areas, bleed and print-resolution controls | Planned |
 | **03.6 — Professional Export Studio** | Export preview, PNG/JPG/PDF settings, scale/quality/transparency and print-oriented output options | Planned |
-| **03.7 — Graphic Design Workspace UX** | Focused design-workspace panels, remove irrelevant video-only clutter where appropriate, responsive polish and coherent tool discovery | Planned |
+| **03.7 — Graphic Design Workspace UX** | Focused design-workspace panels, remove irrelevant video-only clutter where appropriate, responsive polish and coherent tool discovery | **In progress** — preset-specific increments delivered; browser acceptance pending |
+| **03.7.5 — Invitation Preset** | Invitation-only editable blocks, independent front/back editing, two-page PDF, optional bleed/crop marks and basic print preflight | **Implemented in source** — static checks required; browser acceptance pending |
 | **03.8 — QA & Release Readiness** | Save/reopen checks, undo/redo, browser and responsive checks, performance, accessibility, documentation and regression pass | Planned |
 
 ## Delivery sequence
@@ -56,3 +57,19 @@ Task 03 is ready for release only when the relevant modules are implemented and 
 ## Scope boundaries
 
 The goal is a capable, professional graphic-design workflow within FlowvaEditor's existing architecture. Do not describe the product as a complete Photoshop/Illustrator replacement, and do not claim proprietary format compatibility or automated capabilities that have not been implemented and tested.
+
+
+### 03.7.5 — Invitation Preset (current handoff)
+
+**Status:** Implemented in code; browser acceptance pending.
+
+- Added a dedicated Invitation-only building-block panel in the Elements toolkit. It is hidden for every other preset and does not replace or reuse the Flyer-only starter-block controls.
+- Added three editable, grouped starter blocks:
+  - **Invitation opening:** host/family line, formal invitation wording, editable names and occasion lead-in.
+  - **Event details:** date, time, venue, address/location and dress-code hierarchy.
+  - **RSVP details:** reply deadline, guest contact details and website/contact placeholder.
+- Starter blocks are Fabric groups added to the active canvas, selected on insertion, and participate in the existing canvas editing, history, save and export paths. Text is edited using the existing grouped-text editing interaction.
+- The Invitation preset remains a **single-page, one-sided canvas** at 1240 × 1754 px. No multi-page/two-sided invitation assembly, QR-code generation, automated RSVP collection, CMYK conversion, PDF/X or printer-grade bleed is claimed.
+- The registry description/export hint now states the available invitation blocks and these limitations.
+- **Automated/source checks:** JavaScript syntax and HTML/CSS structure checks are recorded in the handoff notes.
+- **Still required in browser:** follow `docs/tasks/EDITOR-03.7.5-INVITATION-TEST-GUIDE.md` for insertion/editing, move/resize, undo/redo, save/reopen, PNG/PDF export, preset isolation and mobile panel checks.

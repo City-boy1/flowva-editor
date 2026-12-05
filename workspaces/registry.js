@@ -7,20 +7,20 @@
 
   const categories = [
     {
-      id: 'graphic-design', label: 'Graphic Design', icon: 'palette', cardClass: 'workspace-graphic',
+      id: 'graphic-design', label: 'Graphic Design', icon: 'palette', cardClass: 'workspace-graphic', qrPlacement: 'graphic',
       cardDescription: 'Flyers, posters, business cards and print artwork', cardImage: 'assets/workspaces/graphic-design.webp', cardImageAlt: 'A collage of flyer, poster and business card designs', cardCta: 'Start creating',
       description: 'Flyers, posters, business cards, photo graphics and print artwork.',
       status: 'active', editorType: 'design-canvas',
-      tools: ['canvas', 'selection-transform', 'text', 'shapes', 'images', 'layers', 'zoom', 'undo-redo'],
+      tools: ['canvas', 'selection-transform', 'text', 'shapes', 'images', 'layers', 'qr-code', 'zoom', 'undo-redo'],
       panels: ['uploads', 'properties', 'layers'],
       imports: ['images', 'svg', 'psd', 'pdf-limited'],
       exports: ['png', 'jpg', 'webp', 'svg', 'pdf-basic', 'flowva-project'],
       limitations: ['Single-canvas editing; no multi-page documents.', 'PSD layer fidelity is limited; PSD export is not available.', 'PDF import is not native PDF content editing.'],
       presets: [
         { id:'business-card', label:'Business Card', dimensions:'1050 × 600 px', description:'Landscape business card', width:1050, height:600, timeline:false, editorTitle:'Business card', designProfile:'print', recommendedExport:'pdf', exportHint:'Print PDF is the recommended handoff. Confirm final trim and bleed with your printer.' },
-        { id:'flyer', label:'Flyer (A4)', dimensions:'1240 × 1754 px', description:'A4 portrait promotional design', width:1240, height:1754, timeline:false, editorTitle:'Flyer', designProfile:'print', recommendedExport:'pdf', exportHint:'Print PDF is the current basic rasterized hand-off. CMYK conversion, PDF/X, printer crop marks and true canvas-expanding bleed are not available.' },
+        { id:'flyer', label:'Flyer (A4)', dimensions:'1240 × 1754 px', description:'A4 portrait promotional design', width:1240, height:1754, timeline:false, editorTitle:'Flyer', designProfile:'print', recommendedExport:'pdf', exportHint:'Export a PDF at the selected print resolution. Optional 3 mm edge-extended bleed and crop marks are available in the export settings; confirm final production specifications with your printer.' },
         { id:'poster', label:'Poster', dimensions:'1080 × 1350 px', description:'Portrait poster design', width:1080, height:1350, timeline:false, editorTitle:'Poster', designProfile:'print', recommendedExport:'pdf', exportHint:'PDF is recommended for print handoff; confirm the required physical size with your printer.' },
-        { id:'invitation', label:'Invitation', dimensions:'1240 × 1754 px', description:'Single-page invitation', width:1240, height:1754, timeline:false, editorTitle:'Invitation', designProfile:'print', recommendedExport:'pdf', exportHint:'PDF suits print invitations; PNG or JPEG can be used for digital sharing.' },
+        { id:'invitation', label:'Invitation', dimensions:'1240 × 1754 px', description:'Two-sided invitation with independent front and back designs', width:1240, height:1754, timeline:false, editorTitle:'Invitation', designProfile:'print', recommendedExport:'pdf', exportHint:'Create independent front and back designs, add structured event details and optional QR links. PDF suits print invitations; PNG or JPEG can be used for digital sharing.' },
         { id:'brochure-page', label:'Brochure Page', dimensions:'1240 × 1754 px', description:'Design one brochure page at a time', width:1240, height:1754, timeline:false, editorTitle:'Brochure Page', designProfile:'print', recommendedExport:'pdf', exportHint:'This exports one page only. Multi-panel and multi-page brochure assembly is not implemented.' },
         { id:'letterhead', label:'Letterhead', dimensions:'1240 × 1754 px', description:'A4 letterhead page', width:1240, height:1754, timeline:false, editorTitle:'Letterhead', designProfile:'print', recommendedExport:'pdf', exportHint:'PDF is recommended for a print-ready single page; multi-page stationery documents are not supported.' },
         { id:'menu', label:'Menu', dimensions:'1240 × 1754 px', description:'Single-page menu design', width:1240, height:1754, timeline:false, editorTitle:'Menu', designProfile:'print', recommendedExport:'pdf', exportHint:'This is a single-page menu canvas. Multi-page menus and structured menu sections are not built in.' },
@@ -31,11 +31,11 @@
       ]
     },
     {
-      id: 'social', label: 'Social Media', icon: 'instagram', cardClass: 'workspace-social',
+      id: 'social', label: 'Social Media', icon: 'instagram', cardClass: 'workspace-social', qrPlacement: 'social',
       cardDescription: 'Posts, stories, covers and digital graphics', cardImage: 'assets/workspaces/social-media.jpg', cardImageAlt: 'A collage of social media post and story designs', cardCta: 'Start creating',
       description: 'Posts, stories, covers and digital graphics.',
       status: 'active', editorType: 'design-canvas',
-      tools: ['canvas', 'selection-transform', 'text', 'shapes', 'images', 'layers', 'zoom', 'undo-redo'],
+      tools: ['canvas', 'selection-transform', 'text', 'shapes', 'images', 'layers', 'qr-code', 'zoom', 'undo-redo'],
       panels: ['uploads', 'properties', 'layers'],
       imports: ['images', 'svg', 'psd'],
       exports: ['png', 'jpg', 'webp', 'svg', 'pdf-basic', 'flowva-project'],
@@ -50,18 +50,18 @@
       ]
     },
     {
-      id: 'documents', label: 'Documents & Publishing', icon: 'file-text', cardClass: 'workspace-documents',
+      id: 'documents', label: 'Documents & Publishing', icon: 'file-text', cardClass: 'workspace-documents', qrPlacement: 'documents',
       cardDescription: 'CVs, reports, menus and page layouts', cardImage: 'assets/workspaces/documents.jpg', cardImageAlt: 'A collage of document, CV and brochure layouts', cardCta: 'Start creating',
       description: 'Create and export individual document pages as PDF.',
       status: 'limited', editorType: 'design-canvas',
-      tools: ['canvas', 'selection-transform', 'text', 'shapes', 'images', 'layers', 'zoom', 'undo-redo'],
+      tools: ['canvas', 'selection-transform', 'text', 'shapes', 'images', 'layers', 'qr-code', 'zoom', 'undo-redo'],
       panels: ['uploads', 'properties', 'layers'],
       imports: ['images', 'svg', 'pdf-limited'],
       exports: ['png', 'jpg', 'webp', 'svg', 'pdf-basic', 'flowva-project'],
       limitations: ['Each preset creates one canvas page; multi-page documents, text flow, page numbering and page reordering are not implemented.', 'PDF export currently wraps the active canvas as a basic PDF page.'],
       presets: [
-        { id:'pdf-page', label:'PDF Page (A4)', dimensions:'1240 × 1754 px', description:'Single A4 page; export as PDF', width:1240, height:1754, timeline:false, editorTitle:'PDF Page', designProfile:'print', recommendedExport:'pdf', exportHint:'Exports one page as a rasterised PDF. Multi-page documents and editable PDF text are not supported.' },
-        { id:'letter-page', label:'PDF Page (US Letter)', dimensions:'1275 × 1650 px', description:'Single US Letter page', width:1275, height:1650, timeline:false, editorTitle:'US Letter PDF Page', designProfile:'print', recommendedExport:'pdf', exportHint:'Exports one page as a rasterised PDF. Multi-page documents and editable PDF text are not supported.' },
+        { id:'pdf-page', label:'PDF Page (A4)', dimensions:'1240 × 1754 px', description:'Single A4 page; export as PDF', width:1240, height:1754, timeline:false, editorTitle:'PDF Page', designProfile:'print', recommendedExport:'pdf', exportHint:'Exports this single canvas as a PDF at the selected print resolution. Multi-page document assembly and editable PDF text are not supported.' },
+        { id:'letter-page', label:'PDF Page (US Letter)', dimensions:'1275 × 1650 px', description:'Single US Letter page', width:1275, height:1650, timeline:false, editorTitle:'US Letter PDF Page', designProfile:'print', recommendedExport:'pdf', exportHint:'Exports this single canvas as a PDF at the selected print resolution. Multi-page document assembly and editable PDF text are not supported.' },
         { id:'resume-page', label:'Resume / CV Page', dimensions:'1240 × 1754 px', description:'Design one resume page at a time', width:1240, height:1754, timeline:false, editorTitle:'Resume / CV Page', designProfile:'print', recommendedExport:'pdf', exportHint:'PDF is recommended for sharing or printing. Multi-page CV layout and flowing text are not implemented.' },
         { id:'report-page', label:'Report Page', dimensions:'1240 × 1754 px', description:'Design one report page at a time', width:1240, height:1754, timeline:false, editorTitle:'Report Page', designProfile:'print', recommendedExport:'pdf', exportHint:'PDF is recommended for page sharing. Multi-page assembly, page numbering and text flow are not implemented.'}
       ]

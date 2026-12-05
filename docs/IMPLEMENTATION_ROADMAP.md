@@ -279,3 +279,116 @@ Stage 3 is being delivered as focused, independently reviewable increments rathe
 - Business Card PDF can export both sides as two pages (Front, then Back), or only the currently selected side.
 - The original selected side is restored after PDF capture. Other presets keep their existing single-page PDF export.
 - Output is raster PDF, not editable vector PDF/PDF-X; true bleed, crop marks and CMYK/ICC remain unsupported.
+
+
+## Task 03.7.5 — Invitation preset foundation (supplied baseline)
+
+**Status:** Existing implementation present in the supplied source; browser acceptance pending.
+
+- The Invitation-only Elements panel contains three Fabric starter groups: Invitation opening, Event details and RSVP details. These are optional user-inserted blocks, not mandatory page content.
+- The Event details group contains editable date/time, venue/address and dress-code placeholders. The RSVP group is a manually inserted placeholder; it does not collect guest responses.
+- The supplied `editor.js` already contains independent Front / Back object-side tagging, side switching, side-aware layer filtering and two-page invitation PDF export. Objects are stored together in the existing Fabric document and tagged by side.
+- The supplied `editor.html` already contains a two-sided Invitation switcher and front/back PDF export controls. The earlier description of the preset as one-sided was inaccurate.
+- Existing canvas, object, save, project and export systems are reused. No separate canvas or backend is introduced.
+
+## Task 03.7.6 — Invitation structured details and browser QR workflow
+
+**Status:** Core workflow implemented in source; automated source checks run; browser and print acceptance pending.
+
+- Added a structured Invitation event form for event type, title, host/organizer, names, date, time, venue, address, dress code and additional information.
+- Added an action that creates individual editable Fabric text objects from populated event fields. Event form values are saved in the existing `.flowva` project metadata and restored when the project is reopened.
+- RSVP is optional. The preset may hold an external RSVP URL for QR linking, but FlowvaEditor does not host forms, collect guest responses, store a guest list or display response results. Users without an external response service can leave RSVP disabled and complete the invitation normally.
+- Added QR destination entry for external RSVP links or general-purpose destinations, including maps, event websites and custom links. QR encoding runs in the browser using QRCode.js; there is no QR API or backend dependency.
+- Added foreground/background colour selection, L/M/Q/H error-correction selection, a minimum 4.5:1 dark-on-light contrast check, an in-dialog preview and a test link for HTTP(S) destinations.
+- The first QR implementation inserted high-resolution raster images. The follow-up vector increment below replaces new QR insertions with grouped Fabric vector paths while retaining compatibility with previously saved raster QR objects.
+- Existing front/back switching and two-page invitation PDF export are preserved. PDF output remains RGB raster and is not CMYK, PDF/X or a printer-certified preflight.
+
+## Task 03.7.7 — Invitation vector QR and event text synchronization
+
+**Status:** Implemented in source; static checks run; interactive/browser acceptance pending.
+
+- New QR insertions are now a Fabric group containing a vector background and a compound vector path for dark QR modules. The group includes a four-module quiet zone and retains its URL, colours, error-correction level and module count in the existing Fabric serialization path.
+- QR objects remain movable, scalable and editable as a grouped vector object. Properties can update the URL, colours and error correction; updating rebuilds the vector paths while retaining the object's position, size, rotation, layer identity and invitation side.
+- Existing raster QR objects saved by the previous increment remain editable; using **Update QR** rebuilds them as vector groups while preserving their current placement and approximate dimensions.
+- Generated event text now mirrors edits back into its corresponding structured event field as the user types on the canvas. Dress-code label text is normalized before it is written back to the form.
+- Invitation PDF preflight now reports approximate QR physical width/module pitch at the selected DPI and reminds users to scan the final exported/printed output. These are advisory estimates, not a scannability certification.
+- RSVP collection remains deliberately out of scope. Optional external RSVP links are only destinations; FlowvaEditor does not collect or display responses.
+
+**Not implemented / limitations:**
+- Full offline QR library loading remains incomplete. QRCode.js 1.0.0 is still loaded from jsDelivr; encoding itself runs locally after the script loads. A self-hosted copy and its MIT license notice are needed for fully offline operation. The source archive did not include a local vendor copy, and no extra vendor file was added under the four-file scope.
+- Physical-device scanning and print-proof verification cannot be completed in this environment. The preflight size estimates and contrast validation do not guarantee scanning across printers, paper, lighting or devices.
+- QR vector output is a Fabric group containing vector paths, not one semantic QR primitive. It scales without raster pixelation and remains editable as a group; PDF export still rasterizes the page through the existing export system.
+- Centralized RSVP collection, hosted response forms, guest lists, notifications, analytics, online publishing and cross-device synchronization are not implemented and are not planned for this increment. These require an approved external/shared service.
+- The supplied archive omits runtime files referenced by `editor.html` (including `responsive.css`, `mobile.js`, `project-engine.js`, and the `vendor/` and `assets/` directories). Consequently, full browser regression, `.flowva` round-trip, export and responsive-device tests could not be run from this archive.
+- The Invitation preset metadata in `workspaces/registry.js` was corrected in Task 03.7.8 to describe its independent front/back designs and current structured-details/optional-QR workflow. At that milestone, the QR generator UI was still exposed only through the Invitation workflow; Task 03.7.9 subsequently exposes it as a shared tool with workspace-specific placement in Elements.
+
+**Files changed in this increment:** `editor.html`, `editor.js`, `IMPLEMENTATION_ROADMAP.md`, `workspaces/registry.js`, and `style.css` for contextual QR placement styling.
+
+**Checks actually performed for this increment:** Node.js syntax check for `editor.js`; HTML parsing and duplicate-ID check; static inspection of QR matrix-to-vector construction, object property serialization, event-field synchronization hooks and QR print-preflight calculations. No browser interaction, real QR scan, physical print or end-to-end project round-trip test is claimed.
+
+**Dependency note:** `editor.html` loads `qrcodejs@1.0.0` from `https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js`. The current Content Security Policy already permits `https://cdn.jsdelivr.net`. Offline operation still requires a local copy of this library and its MIT license notice.
+
+
+## Task 03.7.8 — Invitation workspace registry metadata correction
+
+**Status:** Metadata correction implemented; registry syntax and preset assertions verified.
+
+- Updated the Invitation preset description from the outdated single-page wording to accurately describe its independent front/back designs.
+- Updated its export hint to mention structured event details and optional QR links without implying hosted RSVP collection.
+- No category tool list was changed in this metadata-only milestone: at that point the QR generator was exposed through the Invitation workflow. Task 03.7.9 later implements the shared entry point selectively through registry capabilities and context-aware placement, reusing the existing QR generation and Fabric vector-group functions.
+- No RSVP response collection, backend, Market endpoint, or additional dependency was introduced.
+
+## Task 03.7.9 — Context-aware shared QR tool with contextual placement
+
+**Status:** Implemented in source; static checks run; browser acceptance pending.
+
+- Kept one shared QR generator and moved its entry point out of the beginning of the Elements toolkit.
+- Invitation retains the QR entry in its original location, directly after the optional external RSVP controls.
+- Graphic Design places QR after its specialist flyer/poster tools and before the general shape library.
+- Social Media places QR after the icon library and before stickers, where campaign/link actions are useful but secondary to core visual tools.
+- Documents & Publishing places QR after the main element and sticker libraries, as a lower-priority document utility.
+- Placement is declared by workspace metadata (`qrPlacement`) and routed at runtime; the QR tool is shown only when the workspace also advertises the `qr-code` capability.
+- Logo & Branding, Video & Motion and planned 3D do not gain QR availability from this change.
+- Invitation keeps its optional external RSVP URL field. When the shared QR tool is opened from the Invitation preset, an enabled RSVP URL is offered as a convenience prefill; elsewhere the QR tool is general-purpose. No RSVP response collection or backend has been added.
+- Existing vector QR generation, contrast validation, error-correction options, preview, destination testing, object properties, serialization and edit/update path are reused. Existing saved QR objects remain compatible because their serialized `fvQrConfig` and vector metadata are unchanged.
+
+**Limitations:** QRCode.js is still loaded from jsDelivr, so first-load offline operation is not supported. Browser interaction, cross-workspace save/reopen and physical scan testing remain pending.
+
+**Files changed:** `editor.html`, `editor.js`, `workspaces/registry.js`, `style.css`, `IMPLEMENTATION_ROADMAP.md`. No FlowvaMarket endpoint, RSVP service or new dependency was introduced.
+
+Visual regression correction: restore the original Invitation QR dialog, event form, RSVP form, and building-block styling while retaining contextual QR placement in other enabled workspaces.
+
+
+## Task 03.7.10 — Export dialog accessibility and PDF messaging
+
+- QR and Export Studio dialogs now use `inert` while closed and restore keyboard focus to the invoking control before being hidden from assistive technology.
+- Escape closes the QR dialog.
+- Removed the generic business-card raster/PDF-X warning from the PDF format description; the two-page front/back explanation is now shown only in the business-card context.
+- Flyer and invitation print checks display actionable findings without the generic “Basic checks only” certification disclaimer.
+- Existing PDF generation, selected-DPI raster output, two-sided handling, bleed and crop-mark behaviour remain unchanged. This task does not add vector-PDF, CMYK or PDF/X generation.
+- The history snapshot timer now schedules layer/timeline UI refresh on the next animation frame rather than doing that rendering inside the timer callback.
+
+**Validation required:** verify QR open/close/insert keyboard focus, Escape handling, all preset PDF summaries, two-sided business-card and invitation output, flyer bleed/crop marks, and browser console performance on a large project.
+
+
+## Task 03.7.11 — QR focus return and export messaging refinement
+
+- QR dialog opening now records only an invoking control outside the dialog. Closing the dialog returns focus to that control (or the shared QR launcher fallback), never to `#insertQr` inside the dialog. This prevents a focused descendant from being hidden by `aria-hidden` and `hidden`.
+- The QR dialog remains `inert` while closed and is made interactive only while open.
+- Deferred history snapshot serialization to an idle callback after the existing debounce, rather than performing the full snapshot inside the timer callback. This reduces timer-task blocking on larger projects while preserving history snapshot contents and ordering.
+- Removed the generic “basic rasterized hand-off” warning from the Flyer preset description. Export hints now describe the actual PDF controls and retain printer-specification guidance without presenting the disclaimer as an export failure.
+- PDF generation remains the existing high-resolution raster PDF at the selected DPI (72–600; default 300). Business cards retain the optional two-page Front-then-Back PDF. This change does not claim vector PDF, CMYK conversion, embedded-font certification or PDF/X compliance; those require a defined print profile and a genuine prepress export pipeline. Generic “Basic checks only” certification wording is not shown; actionable page-edge, image-resolution and QR scan checks remain.
+
+**Validation required:** verify QR open/insert/cancel/Escape focus return with keyboard and screen reader, check all preset PDF summaries, export a two-sided business card and confirm two pages in Front-then-Back order, and profile a large project for history responsiveness.
+
+
+## Task 03.7.12 — Invitation event-themed editable design starters
+
+- Reworked Invitation opening, Event details and RSVP details into coordinated Fabric design groups rather than plain placeholder text arrangements.
+- Event type now selects a distinct visual theme (palette, typography and supporting panel treatment) for Wedding, Birthday, Graduation, Engagement, Baby shower, Anniversary, Corporate event and Other event.
+- Opening and details compositions use the existing structured event fields where supplied, with clear editable starter copy where information is still missing.
+- RSVP composition reflects whether RSVP is enabled and displays the supplied external URL when present. It does not imply that FlowvaEditor hosts a response form or collects guest replies.
+- Preserved the existing Invitation form data model, `.flowva` metadata persistence, front/back canvas model, shared QR entry and export implementation. No backend, Market endpoint or new dependency was added.
+- Improved Invitation form field hierarchy, focus styling and starter-button descriptions without changing other workspace toolkits.
+
+**Validation performed:** `node --check` for `editor.js` and `workspaces/registry.js`; static checks for all eight event theme variants, the three starter entry points, retained QR entry point, and unchanged event metadata field IDs. Browser visual review, text-edit interaction, front/back behaviour and save/reopen round-trip still require local testing.

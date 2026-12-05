@@ -534,3 +534,113 @@ body.poster-active #flyerBlocks{display:none!important}
 .poster-layered-actions{display:grid;gap:8px;margin-top:12px;padding:12px;border:1px solid rgba(108,92,231,.22);border-radius:12px;background:rgba(108,92,231,.055)}
 .poster-layered-actions[hidden]{display:none}
 .poster-layered-actions small{display:block;color:var(--muted,#777);font-size:11px;line-height:1.5}.poster-layered-actions .ghost{justify-content:center}
+
+
+/* Invitation preset: dedicated editable content starters, separate from Flyer tools. */
+body:not(.invitation-active) #invitationBlocks{display:none!important}
+body.invitation-active #invitationBlocks{display:block}
+body.invitation-active #flyerBlocks,
+body.invitation-active #posterBlocks{display:none!important}
+#invitationBlocks>h4{margin:12px 0 4px;font-size:11px;font-weight:800;color:#39334f}
+.invitation-block-intro{margin:0 0 8px;color:var(--muted);font-size:10px;line-height:1.45}
+
+
+/* Invitation switcher: normal-flow toolbar row, never overlay the canvas.
+   #stageScroll is absolutely positioned with inset:0, so reserve its top edge
+   only while the Invitation switcher is present and visible. */
+#workspace:has(> #invitationSides:not([hidden])) > #invitationSides {
+  position: relative;
+  inset: auto;
+  z-index: 14;
+  display: flex;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  margin: 8px 10px 8px auto;
+  box-sizing: border-box;
+}
+#workspace:has(> #invitationSides:not([hidden])) > #stageScroll {
+  top: 66px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+#workspace > #invitationSides[hidden] {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  #workspace:has(> #invitationSides:not([hidden])) > #invitationSides {
+    max-width: calc(100% - 14px);
+    margin: 6px 7px;
+  }
+  #workspace:has(> #invitationSides:not([hidden])) > #stageScroll {
+    top: 58px;
+  }
+}
+@media (max-height: 560px) {
+  #workspace:has(> #invitationSides:not([hidden])) > #invitationSides {
+    margin-top: 4px;
+    margin-bottom: 4px;
+  }
+  #workspace:has(> #invitationSides:not([hidden])) > #stageScroll {
+    top: 52px;
+  }
+}
+
+/* Invitation event details and QR tools */
+.invitation-event-form,.invitation-rsvp-form,.invitation-qr-entry{display:grid;gap:8px;margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.invitation-event-form .fields,.invitation-qr-fields .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.invitation-event-form .f,.invitation-qr-fields .f{min-width:0}
+.invitation-event-form input,.invitation-event-form select,.invitation-event-form textarea,.invitation-rsvp-form input,.invitation-qr-fields input,.invitation-qr-fields select{box-sizing:border-box;width:100%;min-width:0;min-height:34px;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--dark);font:inherit;font-size:11px}
+.invitation-event-form textarea{resize:vertical;min-height:54px}
+.invitation-rsvp-form .export-check{margin:0}
+.invitation-form-help,.invitation-qr-entry small{font-size:9px;line-height:1.45;color:var(--muted)}
+.invitation-qr-entry>strong{font-size:11px;color:#39334f}
+.invitation-qr-backdrop{position:fixed;z-index:1200;inset:0;display:grid;place-items:center;padding:16px;background:rgba(18,16,32,.58);backdrop-filter:blur(5px)}
+.invitation-qr-backdrop[hidden]{display:none!important}
+.invitation-qr-dialog{width:min(460px,100%);max-height:min(92vh,760px);overflow:auto;border:1px solid rgba(108,92,231,.18);border-radius:16px;background:#fff;box-shadow:0 24px 80px rgba(15,12,35,.28)}
+.invitation-qr-dialog>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 18px 12px;border-bottom:1px solid var(--line)}
+.invitation-qr-dialog h2{margin:3px 0 4px;font-size:19px;color:#29243a}
+.invitation-qr-dialog header p{margin:0;color:var(--muted);font-size:11px;line-height:1.45}
+.invitation-qr-fields{display:grid;gap:12px;padding:16px 18px}
+.invitation-qr-fields input[type=color]{height:38px;padding:3px}
+.invitation-qr-status{margin:0;padding:8px 10px;border-radius:8px;background:#f1fbf7;color:#14775c;font-size:10px;line-height:1.4}
+.invitation-qr-status.is-error{background:#fff0f0;color:#b4232b}
+.invitation-qr-preview-wrap{display:grid;place-items:center;min-height:230px;padding:10px;border:1px dashed #ded9ed;border-radius:10px;background:#faf9fd}
+.invitation-qr-preview-wrap canvas{display:block;width:220px;height:220px;max-width:100%;image-rendering:pixelated}
+.invitation-qr-test{justify-self:center;color:var(--p);font-size:11px;font-weight:700;text-decoration:underline}
+.invitation-qr-dialog>footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+@media(max-width:440px){.invitation-event-form,.invitation-rsvp-form,.invitation-qr-entry{padding:8px}.invitation-qr-dialog>header,.invitation-qr-fields{padding-left:13px;padding-right:13px}.invitation-qr-dialog>footer{padding:10px 13px}}
+
+/* Contextual placement for the shared QR tool outside the Invitation preset. */
+.qr-tool-slot:not([hidden]) {
+  display: block;
+  margin: 12px 0 14px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel, #fff);
+}
+.qr-tool-slot:not([hidden]) .shared-qr-entry {
+  margin: 0;
+}
+
+
+/* Invitation starter block polish: distinct panel hierarchy and clearer form controls. */
+#invitationBlocks .invitation-block-intro{font-size:11px;line-height:1.55;margin:0 0 12px}
+#invitationBlocks .invitation-event-form,
+#invitationBlocks .invitation-rsvp-form,
+#invitationBlocks .invitation-qr-entry{padding:13px;border-radius:14px;border-color:#eadfeb;background:linear-gradient(145deg,#fff 0%,#fdfaff 100%);box-shadow:0 5px 18px rgba(49,35,72,.045)}
+#invitationBlocks .invitation-event-form .f>span{display:block;margin:0 0 5px;color:#5c536b;font-size:10px;font-weight:700;letter-spacing:.015em}
+#invitationBlocks .invitation-event-form input,
+#invitationBlocks .invitation-event-form select,
+#invitationBlocks .invitation-event-form textarea,
+#invitationBlocks .invitation-rsvp-form input{min-height:38px;padding:9px 10px;border:1px solid #e7e0ec;border-radius:9px;background:#fff;font-size:12px;transition:border-color .16s,box-shadow .16s}
+#invitationBlocks .invitation-event-form input:focus,
+#invitationBlocks .invitation-event-form select:focus,
+#invitationBlocks .invitation-event-form textarea:focus,
+#invitationBlocks .invitation-rsvp-form input:focus{outline:none;border-color:#b69be8;box-shadow:0 0 0 3px rgba(108,92,231,.11)}
+#invitationBlocks .flyer-component-grid .flyer-component{min-height:68px;align-items:flex-start;padding:10px;border-radius:11px;border:1px solid #e9e2ef;background:#fff}
+#invitationBlocks .flyer-component-grid .flyer-component span{display:grid;gap:4px;text-align:left}
+#invitationBlocks .flyer-component-grid .flyer-component strong{font-size:11px}
+#invitationBlocks .flyer-component-grid .flyer-component small{font-size:9px;line-height:1.35;color:var(--muted);font-weight:400}
+#invitationBlocks .flyer-component-grid .flyer-component:hover{border-color:#cbb8eb;background:#fcfaff;transform:translateY(-1px)}

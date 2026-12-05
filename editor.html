@@ -92,6 +92,39 @@
             <button type="button" class="flyer-component" data-flyer-component="contact"><i data-lucide="contact"></i><span><strong>Contact footer</strong></span></button>
           </div>
           </div>
+          <div id="invitationBlocks" aria-label="Invitation-specific building blocks">
+            <h4>Invitation building blocks</h4>
+            <p class="invitation-block-intro">Choose an event style, add your details, and insert coordinated, fully editable invitation designs.</p>
+            <div class="invitation-event-form" aria-label="Invitation event information">
+              <label class="f full"><span>Event style</span><select id="invitationEventType"><option>Wedding</option><option>Birthday</option><option>Graduation</option><option>Engagement</option><option>Baby shower</option><option>Anniversary</option><option>Corporate event</option><option>Other event</option></select></label>
+              <label class="f full"><span>Event title</span><input id="invitationEventTitle" maxlength="100" placeholder="The celebration of a lifetime"></label>
+              <label class="f full"><span>Host / organizer</span><input id="invitationEventHost" maxlength="100" placeholder="Hosted by"></label>
+              <label class="f full"><span>Names</span><input id="invitationEventNames" maxlength="120" placeholder="Names of the guests of honour"></label>
+              <div class="fields">
+                <label class="f"><span>Date</span><input id="invitationEventDate" maxlength="60" placeholder="Saturday, 20 June 2027"></label>
+                <label class="f"><span>Time</span><input id="invitationEventTime" maxlength="60" placeholder="4:00 PM"></label>
+                <label class="f"><span>Venue</span><input id="invitationEventVenue" maxlength="100" placeholder="Venue name"></label>
+                <label class="f"><span>Dress code</span><input id="invitationEventDress" maxlength="60" placeholder="Formal"></label>
+              </div>
+              <label class="f full"><span>Address</span><input id="invitationEventAddress" maxlength="180" placeholder="Street, city"></label>
+              <label class="f full"><span>Additional information</span><textarea id="invitationEventAdditional" rows="2" maxlength="240" placeholder="Reception, parking, notes…"></textarea></label>
+            </div>
+            <div class="invitation-rsvp-form">
+              <label class="export-check"><input type="checkbox" id="invitationRsvpEnabled"><span><strong>Enable RSVP</strong><small>Optional. No guest responses are collected by FlowvaEditor.</small></span></label>
+              <label class="f full"><span>External RSVP URL</span><input type="url" id="invitationRsvpUrl" placeholder="https://…" disabled></label>
+              <small class="invitation-form-help">Use your own form or response service. You can leave RSVP disabled and still create a complete invitation.</small>
+            </div>
+            <div id="sharedQrTool" class="invitation-qr-entry shared-qr-entry" hidden>
+              <strong>QR code</strong>
+              <small>Generate a scannable link for RSVP, a map, an event website or another destination.</small>
+              <button type="button" class="ghost wide" id="openQrTool"><i data-lucide="qr-code"></i> Create QR code</button>
+            </div>
+            <div class="flyer-component-grid">
+              <button type="button" class="flyer-component" data-invitation-component="opening"><i data-lucide="mail-open"></i><span><strong>Invitation opening</strong><small>Elegant headline and names</small></span></button>
+              <button type="button" class="flyer-component" data-invitation-component="details"><i data-lucide="calendar-days"></i><span><strong>Event details</strong><small>Styled date, time and venue panel</small></span></button>
+              <button type="button" class="flyer-component" data-invitation-component="rsvp"><i data-lucide="send"></i><span><strong>RSVP details</strong><small>Clear response call-to-action</small></span></button>
+            </div>
+          </div>
           <div id="posterBlocks">
             <h4>Poster art directions</h4>
             <p class="poster-style-intro">Choose a visual system to start with. Each one is editable, not a flattened template.</p>
@@ -165,6 +198,7 @@
             <button type="button" class="flyer-decor-tile" data-flyer-tool="mini-stars"><i data-lucide="star"></i><span>Mini starbursts</span></button>
           </div>
         </div>
+        <div id="qrToolSlotGraphic" class="qr-tool-slot" hidden></div>
         <h4>Shapes &amp; vector elements</h4>
         <p class="hint shape-library-hint">Add an editable shape, then customize its fill, outline, corners and effects in Properties.</p>
         <div id="shapeGrid" class="grid3"></div>
@@ -198,8 +232,10 @@
           <input id="designIconSearch" type="search" placeholder="Find an icon…" aria-label="Search icons">
         </div>
         <div id="iconGrid" class="flyer-decor-grid" aria-label="Shared design icon library"></div>
+        <div id="qrToolSlotSocial" class="qr-tool-slot" hidden></div>
         <h4>Stickers</h4>
         <div id="emojiGrid" class="grid4"></div>
+        <div id="qrToolSlotDocuments" class="qr-tool-slot" hidden></div>
       </section>
 
       <section class="panel" data-panel="text">
@@ -252,10 +288,21 @@
           <span>3.5 × 2 in · 1050 × 600 px · 300 DPI</span>
         </div>
         <div class="business-card-side-tabs" role="group" aria-label="Choose which side to design">
-          <button type="button" class="business-card-side-tab is-active" id="businessCardFront" aria-pressed="true" data-business-card-side="front"><i data-lucide="credit-card"></i><span>Front</span></button>
-          <button type="button" class="business-card-side-tab" id="businessCardBack" aria-pressed="false" data-business-card-side="back"><i data-lucide="contact"></i><span>Back</span></button>
+          <button type="button" class="business-card-side-tab is-active" id="businessCardFront" aria-pressed="true" data-design-side="front"><i data-lucide="credit-card"></i><span>Front</span></button>
+          <button type="button" class="business-card-side-tab" id="businessCardBack" aria-pressed="false" data-design-side="back"><i data-lucide="contact"></i><span>Back</span></button>
         </div>
-        <p class="business-card-side-note" id="businessCardSideNote">Design the front of your card. Switch to Back to create the reverse side independently.</p>
+        <p class="business-card-side-note" data-side-note id="businessCardSideNote">Design the front of your card. Switch to Back to create the reverse side independently.</p>
+      </div>
+      <div id="invitationSides" class="business-card-sides invitation-sides" role="group" aria-label="Invitation sides" hidden>
+        <div class="business-card-side-heading">
+          <strong>Invitation sides</strong>
+          <span>Front and reverse · independent editable artwork</span>
+        </div>
+        <div class="business-card-side-tabs" role="group" aria-label="Choose which invitation side to design">
+          <button type="button" class="business-card-side-tab is-active" aria-pressed="true" data-design-side="front"><i data-lucide="mail-open"></i><span>Front</span></button>
+          <button type="button" class="business-card-side-tab" aria-pressed="false" data-design-side="back"><i data-lucide="mail"></i><span>Back</span></button>
+        </div>
+        <p class="business-card-side-note" data-side-note>Design the front. Switch to Back to create the reverse side independently.</p>
       </div>
       <div id="precisionToolbar" class="precision-toolbar" role="toolbar" aria-label="Canvas precision tools">
         <button type="button" class="precision-drag-handle" id="precisionDragHandle" aria-label="Collapse precision tools; hold and drag to move" title="Click to collapse; hold and drag to move"><i data-lucide="grip"></i></button>
@@ -305,7 +352,7 @@
   </footer>
 
   <!-- Professional Export Studio -->
-  <div id="exportStudio" class="export-studio-backdrop" hidden aria-hidden="true">
+  <div id="exportStudio" class="export-studio-backdrop" hidden inert aria-hidden="true">
     <section class="export-studio" role="dialog" aria-modal="true" aria-labelledby="exportStudioTitle">
       <header class="export-studio-head">
         <div><span class="export-kicker">FLOWVA EXPORT</span><h2 id="exportStudioTitle">Export your design</h2><p>Choose a format, review its settings and export.</p></div>
@@ -323,6 +370,7 @@
           <label class="export-check" id="transparentField"><input id="studioTransparent" type="checkbox"><span><strong>Transparent background</strong><small>PNG only. Removes the page background colour. A full-page rectangle, image or gradient object remains part of the artwork.</small></span></label>
           <label class="export-field" id="pdfDpiField"><span>PDF print resolution</span><select id="studioDpi"><option value="72">72 DPI · Draft</option><option value="150">150 DPI · Standard</option><option value="300" selected>300 DPI · High quality</option><option value="600">600 DPI · Very high quality</option></select></label>
           <label class="export-check" id="businessCardPdfField" hidden><input id="studioBusinessCardBothSides" type="checkbox" checked><span><strong>Export both sides</strong><small>Creates a two-page PDF: Front first, Back second. Turn off to export only the side currently selected.</small></span></label>
+          <label class="export-check" id="invitationPdfField" hidden><input id="studioInvitationBothSides" type="checkbox" checked><span><strong>Export front and back</strong><small>Creates a two-page invitation PDF: Front first, Back second. Turn off to export only the side currently selected.</small></span></label>
           <div class="flyer-print-fields" id="flyerPrintFields" hidden>
             <label class="export-check"><input id="studioFlyerBleed" type="checkbox" checked><span><strong>Add 3 mm bleed</strong><small>Extends edge pixels beyond the trim edge. Extend background photos and colours to the page edge before export for best results.</small></span></label>
             <label class="export-check"><input id="studioFlyerCropMarks" type="checkbox" checked><span><strong>Add crop marks</strong><small>Adds trim-position marks outside the bleed area.</small></span></label>
@@ -337,6 +385,22 @@
         </aside>
       </div>
       <footer class="export-studio-foot"><button type="button" class="ghost" id="cancelExportStudio">Cancel</button><button type="button" class="primary" id="runStudioExport"><i data-lucide="download"></i> Export file</button></footer>
+    </section>
+  </div>
+
+  <!-- Shared QR generator: QR is encoded in-browser and inserted as an editable Fabric vector group. -->
+  <div id="qrDialog" class="invitation-qr-backdrop" hidden inert aria-hidden="true">
+    <section class="invitation-qr-dialog" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
+      <header><div><span class="export-kicker">SHARED DESIGN TOOL</span><h2 id="qrTitle">Create a QR code</h2><p>Choose a destination, colours and error-correction level. Generation happens in this browser; the QR artwork is inserted as editable vector paths.</p></div><button type="button" class="icon-btn" id="closeQr" aria-label="Close QR generator"><i data-lucide="x"></i></button></header>
+      <div class="invitation-qr-fields">
+        <label class="f full"><span>Destination URL</span><input id="qrUrl" type="url" placeholder="https://example.com" maxlength="2000" autocomplete="url"></label>
+        <div class="fields"><label class="f"><span>Foreground</span><input id="qrForeground" type="color" value="#111111"></label><label class="f"><span>Background</span><input id="qrBackground" type="color" value="#ffffff"></label></div>
+        <label class="f full"><span>Error correction</span><select id="qrCorrection"><option value="L">Low · 7%</option><option value="M" selected>Medium · 15%</option><option value="Q">Quartile · 25%</option><option value="H">High · 30%</option></select></label>
+        <p id="qrStatus" class="invitation-qr-status" aria-live="polite">Use a dark foreground on a light background for reliable scanning.</p>
+        <div class="invitation-qr-preview-wrap"><div id="qrPreview" aria-label="QR code preview"></div></div>
+        <a id="qrTest" class="invitation-qr-test" href="#" target="_blank" rel="noopener noreferrer" hidden>Test destination in a new tab</a>
+      </div>
+      <footer><button type="button" class="ghost" id="cancelQr">Cancel</button><button type="button" class="primary" id="insertQr" disabled><i data-lucide="qr-code"></i> Insert editable QR</button></footer>
     </section>
   </div>
 
@@ -368,6 +432,8 @@
   <script src="vendor/lottie.min.js"></script>
   <script src="vendor/jspdf.umd.min.js"></script>
   <script src="vendor/ag-psd.js"></script>
+  <!-- QRCode.js 1.0.0 (MIT): browser-side QR encoding; the library is currently loaded from CDN and is not offline-ready. -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 
   <script src="editor.js"></script>
   <script src="mobile.js"></script>
