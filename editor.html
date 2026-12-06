@@ -9,7 +9,8 @@
   <!-- Typography is self-hosted in assets/fonts; no external font CDN is required. -->
   <link rel="preload" href="assets/fonts/Inter-Regular.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="vendor/toastify.css" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; connect-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; connect-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.png" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="responsive.css" />
@@ -53,7 +54,8 @@
       workspace</button>
 
     <button class="primary" id="exportBtn"><i data-lucide="download"></i> Export</button>
-    <button class="ghost" data-export="video" id="quickVideoExport" hidden><i data-lucide="film"></i> Export video</button>
+    <button class="ghost" data-export="video" id="quickVideoExport" hidden><i data-lucide="film"></i> Export
+      video</button>
   </header>
 
   <!-- ===================== MAIN ===================== -->
@@ -61,6 +63,8 @@
 
     <!-- Left icon rail -->
     <nav id="rail">
+      <button class="rail-btn brochure-only" data-panel="brochure"><i
+          data-lucide="book-open"></i><span>Brochure</span></button>
       <button class="rail-btn active" data-panel="templates"><i
           data-lucide="layout-template"></i><span>Templates</span></button>
       <button class="rail-btn" data-panel="elements"><i data-lucide="shapes"></i><span>Elements</span></button>
@@ -71,8 +75,95 @@
 
     <!-- Left fly-out panel -->
     <aside id="flyout">
+      <div id="brochureQuick" class="brochure-quick" role="group" aria-label="Brochure quick controls" hidden>
+        <div class="bq-faces" role="group" aria-label="Sheet face">
+          <button type="button" data-bq-face="outside" aria-pressed="true">Outside</button>
+          <button type="button" data-bq-face="inside" aria-pressed="false">Inside</button>
+        </div>
+        <select id="brochureQuickPanel" aria-label="Active panel"></select>
+        <button type="button" id="brochureQuickGuides" aria-pressed="true"
+          title="Show or hide guides (never exported)"><i data-lucide="layout-grid"></i><span>Guides</span></button>
+        <button type="button" id="brochureQuickPreview" title="Preview flat, folded and opened"><i
+            data-lucide="eye"></i><span>Preview</span></button>
+      </div>
+      <section class="panel brochure-only" data-panel="brochure">
+        <h3>Brochure</h3>
+        <p class="hint brochure-tab-hint">Faces, panels, guides and fold tools. Outside/Inside, the panel picker, Guides
+          and Preview are also at the top of the other tabs.</p>
+        <div id="brochureBar" class="brochure-bar" role="group" aria-label="Brochure faces and panels" hidden>
+          <div id="brochureGuideMenu" class="brochure-guide-menu" role="group"
+            aria-label="Guide options (editor only, never exported)" hidden>
+            <strong>Guides <small>editor only · never exported</small></strong>
+            <label><input type="checkbox" data-guide="bleed"><i class="sw sw-bleed"></i>Bleed area</label>
+            <label><input type="checkbox" data-guide="panels"><i class="sw sw-panel"></i>Panel boundaries &amp; active
+              panel</label>
+            <label><input type="checkbox" data-guide="folds"><i class="sw sw-fold"></i>Fold lines</label>
+            <label><input type="checkbox" data-guide="safe"><i class="sw sw-safe"></i>Safe margins</label>
+            <label><input type="checkbox" data-guide="labels"><i class="sw sw-label"></i>Panel names</label>
+            <label><input type="checkbox" data-guide="dim"><i class="sw sw-dim"></i>Dim other panels</label>
+            <small>Turn on <b>Snap</b> in the precision toolbar to snap objects to panel edges, folds, centres and safe
+              margins. Align buttons use the safe area of the object's panel.</small>
+          </div>
+          <div id="brochureLegacy" class="brochure-legacy" hidden>
+            <span>This brochure was created before fold-aware brochures, so it has no panels, folds or bleed yet. Your
+              artwork is kept.</span>
+            <button type="button" id="brochureLegacySetup" class="ghost"><i data-lucide="settings"></i><span>Set up
+                brochure format</span></button>
+          </div>
+          <div id="brochureMain">
+            <div class="brochure-row">
+              <div class="brochure-faces" role="group" aria-label="Sheet face">
+                <button type="button" class="is-active" data-brochure-face="outside" aria-pressed="true"><i
+                    data-lucide="book"></i><span>Outside</span></button>
+                <button type="button" data-brochure-face="inside" aria-pressed="false"><i
+                    data-lucide="book-open"></i><span>Inside</span></button>
+              </div>
+              <div class="brochure-panels" id="brochurePanels" role="group" aria-label="Panels on this face"></div>
+              <div class="brochure-top-actions">
+                <button type="button" id="brochureGuidesBtn" class="is-active" aria-pressed="true"
+                  aria-label="Guides: show or hide panel, fold, safe-area and bleed guides"
+                  title="Show or hide panel, fold, safe-area and bleed guides. Guides are never exported."><i
+                    data-lucide="layout-grid"></i><span>Guides</span></button>
+                <button type="button" id="brochureGuideOptions" aria-haspopup="true" aria-expanded="false"
+                  aria-controls="brochureGuideMenu" aria-label="Guide options" title="Choose which guides are shown"><i
+                    data-lucide="chevron-down"></i></button>
+                <button type="button" id="brochurePreviewBtn" aria-label="Preview the folded brochure"
+                  title="See your artwork flat, folded and opened"><i
+                    data-lucide="eye"></i><span>Preview</span></button>
+                <button type="button" id="brochureTemplatesBtn" aria-label="Brochure templates"
+                  title="Fill the brochure with a template built for this format"><i
+                    data-lucide="layout-template"></i><span>Templates</span></button>
+                <button type="button" id="brochureSetupBtn" aria-label="Brochure setup"
+                  title="Brochure format, paper size and bleed"><i
+                    data-lucide="settings"></i><span>Setup</span></button>
+              </div>
+            </div>
+            <div class="brochure-row brochure-row-info">
+              <div class="brochure-info" id="brochureInfo" aria-live="polite"></div>
+              <div class="brochure-panel-tools">
+                <button type="button" id="brochureFit" aria-label="Fit active panel"
+                  title="Zoom to the active panel (or double-click a panel tab)"><i data-lucide="zoom-in"></i><span>Fit
+                    panel</span></button>
+                <button type="button" id="brochureFitAll" aria-label="Show whole sheet" title="Show the whole sheet"><i
+                    data-lucide="maximize"></i><span>Sheet</span></button>
+                <button type="button" id="brochureSelectContent" aria-label="Select everything in the active panel"
+                  title="Select everything in the active panel"><i data-lucide="mouse-pointer-2"></i><span>Select
+                    content</span></button>
+                <select id="brochureCopyTarget" aria-label="Copy the active panel's content into"></select>
+                <button type="button" id="brochureCopyBtn" aria-label="Copy active panel content to the chosen panel"
+                  title="Copy the active panel's content into the chosen panel"><i data-lucide="copy"></i><span>Copy
+                    to</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="panel active" data-panel="templates">
         <h3>Templates</h3>
+        <button type="button" id="brochureTplEntry" class="brochure-tpl-entry"><i
+            data-lucide="layout-template"></i><span><strong>Brochure templates</strong><small>Built for your fold, paper
+              size and panels</small></span></button>
         <div id="tplGrid" class="tpl-grid" aria-live="polite"></div>
       </section>
 
@@ -80,75 +171,162 @@
         <h3>Elements</h3>
         <div class="design-toolkit" id="designToolkit" aria-label="Shared design toolkit">
           <div id="flyerBlocks">
-          <h4>Flyer building blocks</h4>
-          <div class="flyer-component-grid">
-            <button type="button" class="flyer-component" data-flyer-component="headline"><i data-lucide="type"></i><span><strong>Headline</strong></span></button>
-            <button type="button" class="flyer-component" data-flyer-component="event"><i data-lucide="calendar-days"></i><span><strong>Event details</strong></span></button>
-            <button type="button" class="flyer-component" data-flyer-component="product"><i data-lucide="package"></i><span><strong>Product spotlight</strong></span></button>
-            <button type="button" class="flyer-component" data-flyer-component="sale"><i data-lucide="tags"></i><span><strong>Sale / discount</strong></span></button>
-            <button type="button" class="flyer-component" data-flyer-component="menu"><i data-lucide="utensils"></i><span><strong>Food / menu special</strong></span></button>
-            <button type="button" class="flyer-component" data-flyer-component="property"><i data-lucide="house"></i><span><strong>Property listing</strong></span></button>
-            <button type="button" class="flyer-component" data-flyer-component="service"><i data-lucide="briefcase-business"></i><span><strong>Service promotion</strong></span></button>
-            <button type="button" class="flyer-component" data-flyer-component="contact"><i data-lucide="contact"></i><span><strong>Contact footer</strong></span></button>
+            <h4>Flyer building blocks</h4>
+            <div class="flyer-component-grid">
+              <button type="button" class="flyer-component" data-flyer-component="headline"><i
+                  data-lucide="type"></i><span><strong>Headline</strong></span></button>
+              <button type="button" class="flyer-component" data-flyer-component="event"><i
+                  data-lucide="calendar-days"></i><span><strong>Event details</strong></span></button>
+              <button type="button" class="flyer-component" data-flyer-component="product"><i
+                  data-lucide="package"></i><span><strong>Product spotlight</strong></span></button>
+              <button type="button" class="flyer-component" data-flyer-component="sale"><i
+                  data-lucide="tags"></i><span><strong>Sale / discount</strong></span></button>
+              <button type="button" class="flyer-component" data-flyer-component="menu"><i
+                  data-lucide="utensils"></i><span><strong>Food / menu special</strong></span></button>
+              <button type="button" class="flyer-component" data-flyer-component="property"><i
+                  data-lucide="house"></i><span><strong>Property listing</strong></span></button>
+              <button type="button" class="flyer-component" data-flyer-component="service"><i
+                  data-lucide="briefcase-business"></i><span><strong>Service promotion</strong></span></button>
+              <button type="button" class="flyer-component" data-flyer-component="contact"><i
+                  data-lucide="contact"></i><span><strong>Contact footer</strong></span></button>
+            </div>
           </div>
+          <div id="brochureBlocks" aria-label="Brochure content sections">
+            <h4>Brochure content</h4>
+            <p class="invitation-block-intro">Add an editable section to the panel you are working on. Everything is
+              ordinary text and shapes: double-click to edit, and fill the “Add photo” frames with your own images.</p>
+            <div class="brochure-block-style">
+              <label class="f"><span>Style</span><select id="brochureBlockCategory"></select></label>
+              <label class="f"><span>Look</span><select id="brochureBlockVariant">
+                  <option value="clean">Clean</option>
+                  <option value="bold">Bold</option>
+                </select></label>
+            </div>
+            <div class="flyer-component-grid">
+              <button type="button" class="flyer-component" data-brochure-section="intro"><i
+                  data-lucide="text"></i><span><strong>Introduction</strong></span></button>
+              <button type="button" class="flyer-component" data-brochure-section="about"><i
+                  data-lucide="building-2"></i><span><strong>About the company</strong></span></button>
+              <button type="button" class="flyer-component" data-brochure-section="services"><i
+                  data-lucide="briefcase-business"></i><span><strong>Services</strong></span></button>
+              <button type="button" class="flyer-component" data-brochure-section="products"><i
+                  data-lucide="package"></i><span><strong>Products</strong></span></button>
+              <button type="button" class="flyer-component" data-brochure-section="features"><i
+                  data-lucide="list-checks"></i><span><strong>Features &amp; benefits</strong></span></button>
+              <button type="button" class="flyer-component" data-brochure-section="pricing"><i
+                  data-lucide="tags"></i><span><strong>Pricing</strong></span></button>
+              <button type="button" class="flyer-component" data-brochure-section="testimonial"><i
+                  data-lucide="quote"></i><span><strong>Testimonial</strong></span></button>
+              <button type="button" class="flyer-component" data-brochure-section="contact"><i
+                  data-lucide="contact"></i><span><strong>Contact details</strong></span></button>
+              <button type="button" class="flyer-component" data-brochure-section="cta"><i
+                  data-lucide="megaphone"></i><span><strong>Call to action</strong></span></button>
+              <button type="button" class="flyer-component" data-brochure-section="gallery"><i
+                  data-lucide="image"></i><span><strong>Photo feature</strong></span></button>
+              <button type="button" class="flyer-component" data-brochure-section="cover"><i
+                  data-lucide="book"></i><span><strong>Cover design</strong></span></button>
+              <button type="button" class="flyer-component" data-brochure-section="back"><i
+                  data-lucide="book-open"></i><span><strong>Back cover</strong></span></button>
+            </div>
           </div>
           <div id="invitationBlocks" aria-label="Invitation-specific building blocks">
             <h4>Invitation building blocks</h4>
-            <p class="invitation-block-intro">Choose an event style, add your details, and insert coordinated, fully editable invitation designs.</p>
+            <p class="invitation-block-intro">Choose an event style, add your details, and insert coordinated, fully
+              editable invitation designs.</p>
             <div class="invitation-event-form" aria-label="Invitation event information">
-              <label class="f full"><span>Event style</span><select id="invitationEventType"><option>Wedding</option><option>Birthday</option><option>Graduation</option><option>Engagement</option><option>Baby shower</option><option>Anniversary</option><option>Corporate event</option><option>Other event</option></select></label>
-              <label class="f full"><span>Event title</span><input id="invitationEventTitle" maxlength="100" placeholder="The celebration of a lifetime"></label>
-              <label class="f full"><span>Host / organizer</span><input id="invitationEventHost" maxlength="100" placeholder="Hosted by"></label>
-              <label class="f full"><span>Names</span><input id="invitationEventNames" maxlength="120" placeholder="Names of the guests of honour"></label>
+              <label class="f full"><span>Event style</span><select id="invitationEventType">
+                  <option>Wedding</option>
+                  <option>Birthday</option>
+                  <option>Graduation</option>
+                  <option>Engagement</option>
+                  <option>Baby shower</option>
+                  <option>Anniversary</option>
+                  <option>Corporate event</option>
+                  <option>Other event</option>
+                </select></label>
+              <label class="f full"><span>Event title</span><input id="invitationEventTitle" maxlength="100"
+                  placeholder="The celebration of a lifetime"></label>
+              <label class="f full"><span>Host / organizer</span><input id="invitationEventHost" maxlength="100"
+                  placeholder="Hosted by"></label>
+              <label class="f full"><span>Names</span><input id="invitationEventNames" maxlength="120"
+                  placeholder="Names of the guests of honour"></label>
               <div class="fields">
-                <label class="f"><span>Date</span><input id="invitationEventDate" maxlength="60" placeholder="Saturday, 20 June 2027"></label>
-                <label class="f"><span>Time</span><input id="invitationEventTime" maxlength="60" placeholder="4:00 PM"></label>
-                <label class="f"><span>Venue</span><input id="invitationEventVenue" maxlength="100" placeholder="Venue name"></label>
-                <label class="f"><span>Dress code</span><input id="invitationEventDress" maxlength="60" placeholder="Formal"></label>
+                <label class="f"><span>Date</span><input id="invitationEventDate" maxlength="60"
+                    placeholder="Saturday, 20 June 2027"></label>
+                <label class="f"><span>Time</span><input id="invitationEventTime" maxlength="60"
+                    placeholder="4:00 PM"></label>
+                <label class="f"><span>Venue</span><input id="invitationEventVenue" maxlength="100"
+                    placeholder="Venue name"></label>
+                <label class="f"><span>Dress code</span><input id="invitationEventDress" maxlength="60"
+                    placeholder="Formal"></label>
               </div>
-              <label class="f full"><span>Address</span><input id="invitationEventAddress" maxlength="180" placeholder="Street, city"></label>
-              <label class="f full"><span>Additional information</span><textarea id="invitationEventAdditional" rows="2" maxlength="240" placeholder="Reception, parking, notes…"></textarea></label>
+              <label class="f full"><span>Address</span><input id="invitationEventAddress" maxlength="180"
+                  placeholder="Street, city"></label>
+              <label class="f full"><span>Additional information</span><textarea id="invitationEventAdditional" rows="2"
+                  maxlength="240" placeholder="Reception, parking, notes…"></textarea></label>
             </div>
             <div class="invitation-rsvp-form">
-              <label class="export-check"><input type="checkbox" id="invitationRsvpEnabled"><span><strong>Enable RSVP</strong><small>Optional. No guest responses are collected by FlowvaEditor.</small></span></label>
-              <label class="f full"><span>External RSVP URL</span><input type="url" id="invitationRsvpUrl" placeholder="https://…" disabled></label>
-              <small class="invitation-form-help">Use your own form or response service. You can leave RSVP disabled and still create a complete invitation.</small>
+              <label class="export-check"><input type="checkbox" id="invitationRsvpEnabled"><span><strong>Enable
+                    RSVP</strong><small>Optional. No guest responses are collected by
+                    FlowvaEditor.</small></span></label>
+              <label class="f full"><span>External RSVP URL</span><input type="url" id="invitationRsvpUrl"
+                  placeholder="https://…" disabled></label>
+              <small class="invitation-form-help">Use your own form or response service. You can leave RSVP disabled and
+                still create a complete invitation.</small>
             </div>
             <div id="sharedQrTool" class="invitation-qr-entry shared-qr-entry" hidden>
               <strong>QR code</strong>
               <small>Generate a scannable link for RSVP, a map, an event website or another destination.</small>
-              <button type="button" class="ghost wide" id="openQrTool"><i data-lucide="qr-code"></i> Create QR code</button>
+              <button type="button" class="ghost wide" id="openQrTool"><i data-lucide="qr-code"></i> Create QR
+                code</button>
             </div>
             <div class="flyer-component-grid">
-              <button type="button" class="flyer-component" data-invitation-component="opening"><i data-lucide="mail-open"></i><span><strong>Invitation opening</strong><small>Elegant headline and names</small></span></button>
-              <button type="button" class="flyer-component" data-invitation-component="details"><i data-lucide="calendar-days"></i><span><strong>Event details</strong><small>Styled date, time and venue panel</small></span></button>
-              <button type="button" class="flyer-component" data-invitation-component="rsvp"><i data-lucide="send"></i><span><strong>RSVP details</strong><small>Clear response call-to-action</small></span></button>
+              <button type="button" class="flyer-component" data-invitation-component="opening"><i
+                  data-lucide="mail-open"></i><span><strong>Invitation opening</strong><small>Elegant headline and
+                    names</small></span></button>
+              <button type="button" class="flyer-component" data-invitation-component="details"><i
+                  data-lucide="calendar-days"></i><span><strong>Event details</strong><small>Styled date, time and venue
+                    panel</small></span></button>
+              <button type="button" class="flyer-component" data-invitation-component="rsvp"><i
+                  data-lucide="send"></i><span><strong>RSVP details</strong><small>Clear response
+                    call-to-action</small></span></button>
             </div>
           </div>
           <div id="posterBlocks">
             <h4>Poster art directions</h4>
-            <p class="poster-style-intro">Choose a visual system to start with. Each one is editable, not a flattened template.</p>
+            <p class="poster-style-intro">Choose a visual system to start with. Each one is editable, not a flattened
+              template.</p>
             <div class="poster-style-grid">
               <button type="button" class="poster-style-card" data-poster-composition="atmospheric">
-                <span class="poster-style-preview poster-preview-atmospheric"><i data-lucide="sunset"></i><b>AFTER<br>NIGHT</b></span>
-                <span class="poster-style-copy"><strong>Full-bleed atmospheric</strong><small>Immersive gradient, dramatic vignette and high-impact overlay type</small></span>
+                <span class="poster-style-preview poster-preview-atmospheric"><i
+                    data-lucide="sunset"></i><b>AFTER<br>NIGHT</b></span>
+                <span class="poster-style-copy"><strong>Full-bleed atmospheric</strong><small>Immersive gradient,
+                    dramatic vignette and high-impact overlay type</small></span>
               </button>
               <button type="button" class="poster-style-card" data-poster-composition="swiss">
-                <span class="poster-style-preview poster-preview-swiss"><i data-lucide="grid-3x3"></i><b>TYPE<br>FIRST.</b></span>
-                <span class="poster-style-copy"><strong>Typography / Swiss grid</strong><small>Oversized display type, modular grid and bold geometric blocks</small></span>
+                <span class="poster-style-preview poster-preview-swiss"><i
+                    data-lucide="grid-3x3"></i><b>TYPE<br>FIRST.</b></span>
+                <span class="poster-style-copy"><strong>Typography / Swiss grid</strong><small>Oversized display type,
+                    modular grid and bold geometric blocks</small></span>
               </button>
               <button type="button" class="poster-style-card" data-poster-composition="layered">
-                <span class="poster-style-preview poster-preview-layered"><i data-lucide="layers-3"></i><b>BREAK<br>RULES</b><em></em></span>
-                <span class="poster-style-copy"><strong>Layered depth</strong><small>Headline behind a central cut-out subject, with details in front</small></span>
+                <span class="poster-style-preview poster-preview-layered"><i
+                    data-lucide="layers-3"></i><b>BREAK<br>RULES</b><em></em></span>
+                <span class="poster-style-copy"><strong>Layered depth</strong><small>Headline behind a central cut-out
+                    subject, with details in front</small></span>
               </button>
               <button type="button" class="poster-style-card" data-poster-composition="gallery">
-                <span class="poster-style-preview poster-preview-gallery"><i data-lucide="frame"></i><b>ART<br>STUDY</b></span>
-                <span class="poster-style-copy"><strong>Framed gallery / editorial</strong><small>Generous matte, framed artwork and refined caption hierarchy</small></span>
+                <span class="poster-style-preview poster-preview-gallery"><i
+                    data-lucide="frame"></i><b>ART<br>STUDY</b></span>
+                <span class="poster-style-copy"><strong>Framed gallery / editorial</strong><small>Generous matte, framed
+                    artwork and refined caption hierarchy</small></span>
               </button>
             </div>
             <div id="posterLayeredActions" class="poster-layered-actions" hidden>
-              <button type="button" class="ghost wide" id="posterAddSubject"><i data-lucide="user-round-plus"></i> Replace center image</button>
-              <small>Choose any portrait, product or artwork. FLOWVA fits the complete image in the center; its background stays intact unless you manually remove it.</small>
+              <button type="button" class="ghost wide" id="posterAddSubject"><i data-lucide="user-round-plus"></i>
+                Replace center image</button>
+              <small>Choose any portrait, product or artwork. FLOWVA fits the complete image in the center; its
+                background stays intact unless you manually remove it.</small>
               <input type="file" id="posterSubjectInput" accept="image/*" hidden>
             </div>
           </div>
@@ -156,58 +334,99 @@
           <div id="flyerDecorGrid" class="flyer-decor-grid" aria-label="Flyer decorative vector elements"></div>
           <h4 class="flyer-subhead">Photo frames</h4>
           <div id="flyerPhotoGrid" class="flyer-decor-grid" aria-label="Shared photo frames">
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-rounded"><i data-lucide="square"></i><span>Rounded</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-circle"><i data-lucide="circle"></i><span>Circle</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-pill"><i data-lucide="pill"></i><span>Pill</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-arch"><svg class="shape-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V11a8 8 0 0 1 16 0v10"/></svg><span>Arch</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-starburst"><i data-lucide="sun"></i><span>Starburst</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-blob"><svg class="shape-icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2.8c3.5-.6 5.3 1.2 6.2 3.8 3.4.4 5.2 2.6 4.3 5.7.7 3.1-1.1 5.5-4.2 6.1-1.4 2.6-4.3 3.6-6.9 2.1-3.2.6-5.6-1.3-5.5-4.4-2-2.4-1.3-5.4 1.5-7C6.6 5.4 8.1 3.1 11 2.8Z"/></svg><span>Organic blob</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-polaroid"><i data-lucide="image"></i><span>Polaroid</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-film"><i data-lucide="film"></i><span>Film strip</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-double"><i data-lucide="panels-top-left"></i><span>Double line</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-rounded"><i
+                data-lucide="square"></i><span>Rounded</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-circle"><i
+                data-lucide="circle"></i><span>Circle</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-pill"><i
+                data-lucide="pill"></i><span>Pill</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-arch"><svg class="shape-icon-svg"
+                viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 21V11a8 8 0 0 1 16 0v10" />
+              </svg><span>Arch</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-starburst"><i
+                data-lucide="sun"></i><span>Starburst</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-blob"><svg class="shape-icon-svg"
+                viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M11 2.8c3.5-.6 5.3 1.2 6.2 3.8 3.4.4 5.2 2.6 4.3 5.7.7 3.1-1.1 5.5-4.2 6.1-1.4 2.6-4.3 3.6-6.9 2.1-3.2.6-5.6-1.3-5.5-4.4-2-2.4-1.3-5.4 1.5-7C6.6 5.4 8.1 3.1 11 2.8Z" />
+              </svg><span>Organic blob</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-polaroid"><i
+                data-lucide="image"></i><span>Polaroid</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-film"><i
+                data-lucide="film"></i><span>Film strip</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="frame-double"><i
+                data-lucide="panels-top-left"></i><span>Double line</span></button>
           </div>
-          <div class="flyer-texture-controls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 12px">
-            <label class="f" style="flex:1;min-width:120px"><span>Texture colour</span><input id="flyerTextureColor" type="color" value="#6C5CE7" aria-label="Texture colour"></label>
-            <label class="f" style="flex:2;min-width:150px"><span>Strength <output id="flyerTextureOpacityValue">70%</output></span><input id="flyerTextureOpacity" type="range" min="10" max="100" value="70" aria-label="Texture strength"></label>
+          <div class="flyer-texture-controls"
+            style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 12px">
+            <label class="f" style="flex:1;min-width:120px"><span>Texture colour</span><input id="flyerTextureColor"
+                type="color" value="#6C5CE7" aria-label="Texture colour"></label>
+            <label class="f" style="flex:2;min-width:150px"><span>Strength <output
+                  id="flyerTextureOpacityValue">70%</output></span><input id="flyerTextureOpacity" type="range" min="10"
+                max="100" value="70" aria-label="Texture strength"></label>
           </div>
           <div id="flyerTextureGrid" class="flyer-decor-grid" aria-label="Flyer texture effects">
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="watercolor"><i data-lucide="paintbrush"></i><span>Watercolour wash</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="paper-grain"><i data-lucide="file-text"></i><span>Paper grain</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="halftone"><i data-lucide="circle-dot"></i><span>Halftone dots</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="dot-gradient"><i data-lucide="grid-3x3"></i><span>Dotted fade</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="ink-splatter"><i data-lucide="droplets"></i><span>Ink splatter</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="watercolor"><i
+                data-lucide="paintbrush"></i><span>Watercolour wash</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="paper-grain"><i
+                data-lucide="file-text"></i><span>Paper grain</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="halftone"><i
+                data-lucide="circle-dot"></i><span>Halftone dots</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="dot-gradient"><i
+                data-lucide="grid-3x3"></i><span>Dotted fade</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="ink-splatter"><i
+                data-lucide="droplets"></i><span>Ink splatter</span></button>
           </div>
           <h4 class="flyer-subhead">Typography</h4>
           <div class="flyer-decor-grid" aria-label="Flyer typography effects">
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="curved-text"><i data-lucide="type"></i><span>Curved text</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="outlined-text"><i data-lucide="type-outline"></i><span>Hollow display text</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="curved-text"><i
+                data-lucide="type"></i><span>Curved text</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="outlined-text"><i
+                data-lucide="type-outline"></i><span>Hollow display text</span></button>
           </div>
           <h4 class="flyer-subhead">Borders &amp; accents</h4>
           <div class="flyer-decor-grid" aria-label="Flyer borders and accents">
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="inset-frame"><i data-lucide="frame"></i><span>Inset line frame</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="glass-card"><i data-lucide="square-stack"></i><span>Frosted glass card</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="slashes"><i data-lucide="sliders-horizontal"></i><span>Angled slashes</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="micro-sparkles"><i data-lucide="sparkles"></i><span>Micro sparkles</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="micro-dots"><i data-lucide="ellipsis"></i><span>Dot clusters</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="corner-brackets"><i data-lucide="scan"></i><span>Corner brackets</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="accent-divider"><i data-lucide="minus"></i><span>Accent divider</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="burst-rays"><i data-lucide="sun"></i><span>Sunburst rays</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="plus-grid"><i data-lucide="plus"></i><span>Plus-sign grid</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="squiggle"><i data-lucide="waves"></i><span>Squiggle lines</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="botanical"><i data-lucide="sprout"></i><span>Botanical line art</span></button>
-            <button type="button" class="flyer-decor-tile" data-flyer-tool="mini-stars"><i data-lucide="star"></i><span>Mini starbursts</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="inset-frame"><i
+                data-lucide="frame"></i><span>Inset line frame</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="glass-card"><i
+                data-lucide="square-stack"></i><span>Frosted glass card</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="slashes"><i
+                data-lucide="sliders-horizontal"></i><span>Angled slashes</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="micro-sparkles"><i
+                data-lucide="sparkles"></i><span>Micro sparkles</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="micro-dots"><i
+                data-lucide="ellipsis"></i><span>Dot clusters</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="corner-brackets"><i
+                data-lucide="scan"></i><span>Corner brackets</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="accent-divider"><i
+                data-lucide="minus"></i><span>Accent divider</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="burst-rays"><i
+                data-lucide="sun"></i><span>Sunburst rays</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="plus-grid"><i
+                data-lucide="plus"></i><span>Plus-sign grid</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="squiggle"><i
+                data-lucide="waves"></i><span>Squiggle lines</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="botanical"><i
+                data-lucide="sprout"></i><span>Botanical line art</span></button>
+            <button type="button" class="flyer-decor-tile" data-flyer-tool="mini-stars"><i
+                data-lucide="star"></i><span>Mini starbursts</span></button>
           </div>
         </div>
         <div id="qrToolSlotGraphic" class="qr-tool-slot" hidden></div>
         <h4>Shapes &amp; vector elements</h4>
-        <p class="hint shape-library-hint">Add an editable shape, then customize its fill, outline, corners and effects in Properties.</p>
+        <p class="hint shape-library-hint">Add an editable shape, then customize its fill, outline, corners and effects
+          in Properties.</p>
         <div id="shapeGrid" class="grid3"></div>
         <h4>Gradient backgrounds</h4>
         <div id="gradGrid" class="grid3"></div>
         <div class="gradient-studio" id="gradientStudio">
           <div class="gradient-studio-head"><strong>Custom gradient</strong><span>Build your own fill</span></div>
           <label class="f full"><span>Gradient type</span>
-            <select id="customGradientType"><option value="linear">Linear</option><option value="radial">Radial</option></select>
+            <select id="customGradientType">
+              <option value="linear">Linear</option>
+              <option value="radial">Radial</option>
+            </select>
           </label>
           <label class="f full" id="gradientAngleWrap"><span>Angle <output id="gradientAngleValue">135°</output></span>
             <input id="customGradientAngle" type="range" min="0" max="360" step="1" value="135" />
@@ -217,7 +436,8 @@
             <button type="button" class="ghost" id="addGradientStop">+ Add stop</button>
             <button type="button" class="ghost" id="resetGradientStops">Reset</button>
           </div>
-          <button type="button" class="ghost wide" id="randomGradient"><i data-lucide="shuffle"></i> Generate a random gradient</button>
+          <button type="button" class="ghost wide" id="randomGradient"><i data-lucide="shuffle"></i> Generate a random
+            gradient</button>
           <div class="gradient-preview" id="customGradientPreview" aria-label="Custom gradient preview"></div>
           <div class="gradient-apply-actions">
             <button type="button" class="ghost wide" id="applyGradientToSelection">Apply to selection</button>
@@ -227,7 +447,11 @@
         </div>
         <h4>Icon library</h4>
         <div class="flyer-icon-controls">
-          <select id="designIconStyle" aria-label="Icon style"><option value="line">Outline</option><option value="duotone">Duotone</option><option value="badge">Badge</option></select>
+          <select id="designIconStyle" aria-label="Icon style">
+            <option value="line">Outline</option>
+            <option value="duotone">Duotone</option>
+            <option value="badge">Badge</option>
+          </select>
           <input id="designIconColor" type="color" value="#6C5CE7" aria-label="Icon accent colour">
           <input id="designIconSearch" type="search" placeholder="Find an icon…" aria-label="Search icons">
         </div>
@@ -245,7 +469,11 @@
         <button class="text-add h2" data-text="sub">Add a subheading</button>
         <button class="text-add h3" data-text="body">Add body text</button>
         <div id="textEffectPanel" class="text-effect-panel"></div>
-        <div class="font-upload-row"><input id="customFontInput" type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden><button type="button" class="ghost wide" id="uploadFontButton"><i data-lucide="upload"></i> Upload your font</button><small>TTF, OTF, WOFF or WOFF2 · up to 12 MB</small></div><div id="customFontLibrary" class="custom-font-library" hidden></div>
+        <div class="font-upload-row"><input id="customFontInput" type="file"
+            accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden><button type="button"
+            class="ghost wide" id="uploadFontButton"><i data-lucide="upload"></i> Upload your font</button><small>TTF,
+            OTF, WOFF or WOFF2 · up to 12 MB</small></div>
+        <div id="customFontLibrary" class="custom-font-library" hidden></div>
       </section>
 
       <section class="panel" data-panel="uploads">
@@ -288,32 +516,61 @@
           <span>3.5 × 2 in · 1050 × 600 px · 300 DPI</span>
         </div>
         <div class="business-card-side-tabs" role="group" aria-label="Choose which side to design">
-          <button type="button" class="business-card-side-tab is-active" id="businessCardFront" aria-pressed="true" data-design-side="front"><i data-lucide="credit-card"></i><span>Front</span></button>
-          <button type="button" class="business-card-side-tab" id="businessCardBack" aria-pressed="false" data-design-side="back"><i data-lucide="contact"></i><span>Back</span></button>
+          <button type="button" class="business-card-side-tab is-active" id="businessCardFront" aria-pressed="true"
+            data-design-side="front"><i data-lucide="credit-card"></i><span>Front</span></button>
+          <button type="button" class="business-card-side-tab" id="businessCardBack" aria-pressed="false"
+            data-design-side="back"><i data-lucide="contact"></i><span>Back</span></button>
         </div>
-        <p class="business-card-side-note" data-side-note id="businessCardSideNote">Design the front of your card. Switch to Back to create the reverse side independently.</p>
+        <p class="business-card-side-note" data-side-note id="businessCardSideNote">Design the front of your card.
+          Switch to Back to create the reverse side independently.</p>
       </div>
-      <div id="invitationSides" class="business-card-sides invitation-sides" role="group" aria-label="Invitation sides" hidden>
+      <div id="invitationSides" class="business-card-sides invitation-sides" role="group" aria-label="Invitation sides"
+        hidden>
         <div class="business-card-side-heading">
           <strong>Invitation sides</strong>
           <span>Front and reverse · independent editable artwork</span>
         </div>
         <div class="business-card-side-tabs" role="group" aria-label="Choose which invitation side to design">
-          <button type="button" class="business-card-side-tab is-active" aria-pressed="true" data-design-side="front"><i data-lucide="mail-open"></i><span>Front</span></button>
-          <button type="button" class="business-card-side-tab" aria-pressed="false" data-design-side="back"><i data-lucide="mail"></i><span>Back</span></button>
+          <button type="button" class="business-card-side-tab is-active" aria-pressed="true" data-design-side="front"><i
+              data-lucide="mail-open"></i><span>Front</span></button>
+          <button type="button" class="business-card-side-tab" aria-pressed="false" data-design-side="back"><i
+              data-lucide="mail"></i><span>Back</span></button>
         </div>
-        <p class="business-card-side-note" data-side-note>Design the front. Switch to Back to create the reverse side independently.</p>
+        <p class="business-card-side-note" data-side-note>Design the front. Switch to Back to create the reverse side
+          independently.</p>
       </div>
       <div id="precisionToolbar" class="precision-toolbar" role="toolbar" aria-label="Canvas precision tools">
-        <button type="button" class="precision-drag-handle" id="precisionDragHandle" aria-label="Collapse precision tools; hold and drag to move" title="Click to collapse; hold and drag to move"><i data-lucide="grip"></i></button>
-        <button type="button" class="precision-toggle" id="toggleGrid" aria-pressed="false" title="Show or hide the canvas grid"><i data-lucide="grid-3x3"></i><span>Grid</span></button>
-        <button type="button" class="precision-toggle" id="toggleSnap" aria-pressed="false" title="Snap objects to nearby edges and centres"><i data-lucide="magnet"></i><span>Snap</span></button>
-        <button type="button" class="precision-toggle" id="toggleRulers" aria-pressed="false" title="Show rulers and add guides"><i data-lucide="ruler"></i><span>Rulers</span></button>
-        <button type="button" class="precision-toggle" id="toggleSafeArea" aria-pressed="false" title="Show print-safe area"><i data-lucide="scan"></i><span>Safe area</span></button>
-        <button type="button" class="precision-toggle" id="toggleBleed" aria-pressed="false" title="Show a 3 mm print trim margin"><i data-lucide="frame"></i><span>3 mm margin</span></button>
+        <button type="button" class="precision-drag-handle" id="precisionDragHandle"
+          aria-label="Collapse precision tools; hold and drag to move"
+          title="Click to collapse; hold and drag to move"><i data-lucide="grip"></i></button>
+        <button type="button" class="precision-toggle" id="toggleGrid" aria-pressed="false"
+          title="Show or hide the canvas grid"><i data-lucide="grid-3x3"></i><span>Grid</span></button>
+        <button type="button" class="precision-toggle" id="toggleSnap" aria-pressed="false"
+          title="Snap objects to nearby edges and centres"><i data-lucide="magnet"></i><span>Snap</span></button>
+        <button type="button" class="precision-toggle" id="toggleRulers" aria-pressed="false"
+          title="Show rulers and add guides"><i data-lucide="ruler"></i><span>Rulers</span></button>
+        <button type="button" class="precision-toggle" id="toggleSafeArea" aria-pressed="false"
+          title="Show print-safe area"><i data-lucide="scan"></i><span>Safe area</span></button>
+        <button type="button" class="precision-toggle" id="toggleBleed" aria-pressed="false"
+          title="Show a 3 mm print trim margin"><i data-lucide="frame"></i><span>3 mm margin</span></button>
         <span class="precision-note">Smart guides appear while moving objects</span>
       </div>
-      <div id="canvasRulers" class="canvas-rulers" hidden><div class="ruler-corner"></div><div class="ruler-horizontal" id="rulerHorizontal" title="Drag down onto the canvas to add a horizontal guide"></div><div class="ruler-vertical" id="rulerVertical" title="Drag right onto the canvas to add a vertical guide"></div></div>
+      <div id="brochureFloat" class="brochure-float is-collapsed" role="group" aria-label="Brochure tools"
+        aria-expanded="false" hidden>
+        <div class="brochure-float-head">
+          <button type="button" id="brochureFloatGrip" class="brochure-float-grip"
+            aria-label="Open brochure tools; hold and drag to move"
+            title="Tap to open brochure tools; hold and drag to move"><i data-lucide="book-open"></i></button>
+          <span class="brochure-float-title">Brochure</span>
+        </div>
+        <div id="brochureFloatBody" class="brochure-float-body"></div>
+      </div>
+      <div id="canvasRulers" class="canvas-rulers" hidden>
+        <div class="ruler-corner"></div>
+        <div class="ruler-horizontal" id="rulerHorizontal" title="Drag down onto the canvas to add a horizontal guide">
+        </div>
+        <div class="ruler-vertical" id="rulerVertical" title="Drag right onto the canvas to add a vertical guide"></div>
+      </div>
       <div id="stageScroll">
         <div id="stage"><canvas id="c"></canvas></div>
       </div>
@@ -355,52 +612,261 @@
   <div id="exportStudio" class="export-studio-backdrop" hidden inert aria-hidden="true">
     <section class="export-studio" role="dialog" aria-modal="true" aria-labelledby="exportStudioTitle">
       <header class="export-studio-head">
-        <div><span class="export-kicker">FLOWVA EXPORT</span><h2 id="exportStudioTitle">Export your design</h2><p>Choose a format, review its settings and export.</p></div>
-        <button type="button" class="icon-btn" id="closeExportStudio" aria-label="Close export studio"><i data-lucide="x"></i></button>
+        <div><span class="export-kicker">FLOWVA EXPORT</span>
+          <h2 id="exportStudioTitle">Export your design</h2>
+          <p>Choose a format, review its settings and export.</p>
+        </div>
+        <button type="button" class="icon-btn" id="closeExportStudio" aria-label="Close export studio"><i
+            data-lucide="x"></i></button>
       </header>
       <div class="export-studio-body">
         <div class="export-studio-fields">
-          <label class="export-field"><span>File format</span><select id="studioFormat"><option value="png">PNG · Lossless / transparency</option><option value="jpg">JPEG · Photos / sharing</option><option value="webp">WebP · Web optimized</option><option value="svg">SVG · Scalable vector</option><option value="pdf">PDF · Print / document</option></select></label>
+          <label class="export-field"><span>File format</span><select id="studioFormat">
+              <option value="png">PNG · Lossless / transparency</option>
+              <option value="jpg">JPEG · Photos / sharing</option>
+              <option value="webp">WebP · Web optimized</option>
+              <option value="svg">SVG · Scalable vector</option>
+              <option value="pdf">PDF · Print / document</option>
+            </select></label>
           <div class="export-dimensions" id="rasterDimensions">
-            <label class="export-field"><span>Output width (px)</span><input id="studioWidth" type="number" min="1" max="8192" step="1"></label>
-            <label class="export-field"><span>Output height (px)</span><input id="studioHeight" type="number" readonly></label>
-            <p class="export-help">Height follows the canvas aspect ratio. Maximum output: 8192 px per side and 40 megapixels.</p>
+            <label class="export-field"><span>Output width (px)</span><input id="studioWidth" type="number" min="1"
+                max="8192" step="1"></label>
+            <label class="export-field"><span>Output height (px)</span><input id="studioHeight" type="number"
+                readonly></label>
+            <p class="export-help">Height follows the canvas aspect ratio. Maximum output: 8192 px per side and 40
+              megapixels.</p>
           </div>
-          <label class="export-field" id="jpgQualityField"><span>JPEG quality <output id="studioQualityValue">92%</output></span><input id="studioQuality" type="range" min="60" max="100" value="92"></label>
-          <label class="export-check" id="transparentField"><input id="studioTransparent" type="checkbox"><span><strong>Transparent background</strong><small>PNG only. Removes the page background colour. A full-page rectangle, image or gradient object remains part of the artwork.</small></span></label>
-          <label class="export-field" id="pdfDpiField"><span>PDF print resolution</span><select id="studioDpi"><option value="72">72 DPI · Draft</option><option value="150">150 DPI · Standard</option><option value="300" selected>300 DPI · High quality</option><option value="600">600 DPI · Very high quality</option></select></label>
-          <label class="export-check" id="businessCardPdfField" hidden><input id="studioBusinessCardBothSides" type="checkbox" checked><span><strong>Export both sides</strong><small>Creates a two-page PDF: Front first, Back second. Turn off to export only the side currently selected.</small></span></label>
-          <label class="export-check" id="invitationPdfField" hidden><input id="studioInvitationBothSides" type="checkbox" checked><span><strong>Export front and back</strong><small>Creates a two-page invitation PDF: Front first, Back second. Turn off to export only the side currently selected.</small></span></label>
+          <label class="export-field" id="jpgQualityField"><span>JPEG quality <output
+                id="studioQualityValue">92%</output></span><input id="studioQuality" type="range" min="60" max="100"
+              value="92"></label>
+          <label class="export-check" id="transparentField"><input id="studioTransparent"
+              type="checkbox"><span><strong>Transparent background</strong><small>PNG only. Removes the page background
+                colour. A full-page rectangle, image or gradient object remains part of the
+                artwork.</small></span></label>
+          <label class="export-field" id="pdfDpiField"><span>PDF print resolution</span><select id="studioDpi">
+              <option value="72">72 DPI · Draft</option>
+              <option value="150">150 DPI · Standard</option>
+              <option value="300" selected>300 DPI · High quality</option>
+              <option value="600">600 DPI · Very high quality</option>
+            </select></label>
+          <label class="export-check" id="businessCardPdfField" hidden><input id="studioBusinessCardBothSides"
+              type="checkbox" checked><span><strong>Export both sides</strong><small>Creates a two-page PDF: Front
+                first, Back second. Turn off to export only the side currently selected.</small></span></label>
+          <label class="export-check" id="invitationPdfField" hidden><input id="studioInvitationBothSides"
+              type="checkbox" checked><span><strong>Export front and back</strong><small>Creates a two-page invitation
+                PDF: Front first, Back second. Turn off to export only the side currently
+                selected.</small></span></label>
           <div class="flyer-print-fields" id="flyerPrintFields" hidden>
-            <label class="export-check"><input id="studioFlyerBleed" type="checkbox" checked><span><strong>Add 3 mm bleed</strong><small>Extends edge pixels beyond the trim edge. Extend background photos and colours to the page edge before export for best results.</small></span></label>
-            <label class="export-check"><input id="studioFlyerCropMarks" type="checkbox" checked><span><strong>Add crop marks</strong><small>Adds trim-position marks outside the bleed area.</small></span></label>
+            <label class="export-check"><input id="studioFlyerBleed" type="checkbox" checked><span><strong>Add 3 mm
+                  bleed</strong><small>Extends edge pixels beyond the trim edge. Extend background photos and colours to
+                  the page edge before export for best results.</small></span></label>
+            <label class="export-check"><input id="studioFlyerCropMarks" type="checkbox" checked><span><strong>Add crop
+                  marks</strong><small>Adds trim-position marks outside the bleed area.</small></span></label>
+          </div>
+          <div class="flyer-print-fields" id="brochureExportFields" hidden>
+            <label class="export-field"><span>Sides to export</span><select id="studioBrochureSides">
+                <option value="both">Outside + Inside</option>
+                <option value="outside">Outside only</option>
+                <option value="inside">Inside only</option>
+              </select></label>
+            <label class="export-check" id="studioBrochureBleedWrap"><input id="studioBrochureBleed" type="checkbox"
+                checked><span><strong>Include bleed</strong><small>Keeps the bleed margin set in Setup so artwork can
+                  run to the cut
+                  edge. Turn off to export the trimmed size only.</small></span></label>
+            <label class="export-check" id="studioBrochureMarksWrap"><input id="studioBrochureMarks" type="checkbox"
+                checked><span><strong>Crop marks and fold marks</strong><small>PDF only. Printer's marks sit outside the
+                  bleed, never over the
+                  artwork.</small></span></label>
+            <label class="export-check"><input id="studioBrochureGuideRef" type="checkbox"><span><strong>Also export a
+                  fold-guide reference</strong><small>A separate PDF with folds, safe margins and panel names drawn over
+                  the artwork. For checking
+                  only; do not print it.</small></span></label>
           </div>
           <div class="flyer-preflight" id="flyerPreflight" hidden aria-live="polite"></div>
         </div>
         <aside class="export-summary">
-          <div class="export-summary-icon" id="studioSummaryIcon" aria-hidden="true"><i data-lucide="file-image"></i></div>
+          <div class="export-summary-icon" id="studioSummaryIcon" aria-hidden="true"><i data-lucide="file-image"></i>
+          </div>
           <h3 id="studioSummaryTitle">PNG image summary</h3>
-          <dl><div><dt>Canvas</dt><dd id="studioCanvasSize">—</dd></div><div><dt>Output</dt><dd id="studioOutputSize">—</dd></div><div><dt>Print size</dt><dd id="studioPrintSize">—</dd></div><div><dt>Background</dt><dd id="studioBackground">Canvas</dd></div></dl>
-          <p class="export-summary-note" id="studioSummaryNote">Selection handles, rulers, grids, snap lines and print guides are not included in the exported artwork.</p>
+          <dl>
+            <div>
+              <dt>Canvas</dt>
+              <dd id="studioCanvasSize">—</dd>
+            </div>
+            <div>
+              <dt>Output</dt>
+              <dd id="studioOutputSize">—</dd>
+            </div>
+            <div>
+              <dt>Print size</dt>
+              <dd id="studioPrintSize">—</dd>
+            </div>
+            <div>
+              <dt>Background</dt>
+              <dd id="studioBackground">Canvas</dd>
+            </div>
+          </dl>
+          <p class="export-summary-note" id="studioSummaryNote">Selection handles, rulers, grids, snap lines and print
+            guides are not included in the exported artwork.</p>
         </aside>
       </div>
-      <footer class="export-studio-foot"><button type="button" class="ghost" id="cancelExportStudio">Cancel</button><button type="button" class="primary" id="runStudioExport"><i data-lucide="download"></i> Export file</button></footer>
+      <footer class="export-studio-foot"><button type="button" class="ghost"
+          id="cancelExportStudio">Cancel</button><button type="button" class="primary" id="runStudioExport"><i
+            data-lucide="download"></i> Export file</button></footer>
+    </section>
+  </div>
+
+  <!-- Brochure setup: format, paper, orientation, bleed. Applies to the one brochure document. -->
+  <div id="brochureSetup" class="brochure-setup-backdrop" hidden inert aria-hidden="true">
+    <section class="brochure-setup-dialog" role="dialog" aria-modal="true" aria-labelledby="brochureSetupTitle">
+      <header>
+        <div><span class="export-kicker">BROCHURE</span>
+          <h2 id="brochureSetupTitle">Brochure setup</h2>
+          <p>Pick the fold and the paper. Panel sizes, fold positions and bleed are calculated for you.</p>
+        </div>
+        <button type="button" class="icon-btn" id="brochureSetupClose" aria-label="Close brochure setup"><i
+            data-lucide="x"></i></button>
+      </header>
+      <div class="brochure-setup-body">
+        <div id="brochureFormatGrid" class="brochure-format-grid" role="radiogroup" aria-label="Brochure format"></div>
+        <div class="brochure-fields">
+          <label class="f" id="bsAccordionField" hidden><span>Panels per side</span><select id="bsPanelCount">
+              <option>4</option>
+              <option>5</option>
+              <option>6</option>
+              <option>7</option>
+              <option>8</option>
+            </select></label>
+          <label class="f"><span>Paper size</span><select id="bsPaper">
+              <option value="A4">A4</option>
+              <option value="A3">A3</option>
+              <option value="Letter">US Letter</option>
+              <option value="Legal">US Legal</option>
+              <option value="Custom">Custom</option>
+            </select></label>
+          <label class="f"><span>Sheet orientation</span><select id="bsOrientation">
+              <option value="landscape">Landscape (vertical folds)</option>
+              <option value="portrait">Portrait (horizontal folds)</option>
+            </select></label>
+          <label class="f"><span>Units</span><select id="bsUnit">
+              <option value="mm">Millimetres</option>
+              <option value="cm">Centimetres</option>
+              <option value="in">Inches</option>
+            </select></label>
+          <div id="bsCustomFields" class="brochure-custom" hidden>
+            <label class="f"><span>Width (<span class="bs-unit">mm</span>)</span><input id="bsCustomW" type="number"
+                step="any" min="0" inputmode="decimal"></label>
+            <label class="f"><span>Height (<span class="bs-unit">mm</span>)</span><input id="bsCustomH" type="number"
+                step="any" min="0" inputmode="decimal"></label>
+          </div>
+          <label class="f"><span>Bleed (<span class="bs-unit">mm</span>)</span><input id="bsBleed" type="number"
+              step="any" min="0" inputmode="decimal"></label>
+          <label class="f"><span>Safe margin (<span class="bs-unit">mm</span>)</span><input id="bsSafe" type="number"
+              step="any" min="0" inputmode="decimal"></label>
+          <label class="f" id="bsAllowanceField" hidden><span id="bsAllowanceLabel">Flap step</span><input
+              id="bsAllowance" type="number" step="any" min="0" inputmode="decimal" placeholder="Auto"></label>
+        </div>
+        <div id="brochureSummary" class="brochure-summary" aria-live="polite"></div>
+        <label class="export-check" id="bsScaleField" hidden><input id="bsScale" type="checkbox"><span><strong>Scale
+              existing artwork to the new sheet</strong><small>Off: artwork keeps its position relative to the trim
+              edge. On: it is scaled uniformly and centred.</small></span></label>
+      </div>
+      <footer><button type="button" class="ghost" id="brochureSetupCancel">Cancel</button><button type="button"
+          class="primary" id="brochureSetupApply">Apply</button></footer>
+    </section>
+  </div>
+
+  <div id="brochureTemplates" class="brochure-setup-backdrop" hidden inert aria-hidden="true">
+    <section class="brochure-setup-dialog brochure-tpl-dialog" role="dialog" aria-modal="true"
+      aria-labelledby="brochureTemplatesTitle">
+      <header>
+        <div><span class="export-kicker">BROCHURE</span>
+          <h2 id="brochureTemplatesTitle">Brochure templates</h2>
+          <p id="btFormat"></p>
+        </div>
+        <button type="button" class="icon-btn" id="brochureTemplatesClose" aria-label="Close brochure templates"><i
+            data-lucide="x"></i></button>
+      </header>
+      <div class="brochure-setup-body">
+        <div id="btCats" class="bt-cats" role="group" aria-label="Template category"></div>
+        <fieldset class="bt-scope">
+          <legend>Apply to</legend>
+          <label><input type="radio" name="btScope" value="all"> Replace everything (both faces)</label>
+          <label><input type="radio" name="btScope" value="empty"> Only panels that are empty</label>
+        </fieldset>
+        <div id="btGrid" class="bt-grid"></div>
+        <p class="bs-note">Sample text and “Add photo” frames are placeholders. Edit every word, replace every image,
+          then use Setup to change the format at any time.</p>
+      </div>
+      <footer><button type="button" class="ghost" id="brochureTemplatesClose2">Close</button></footer>
+    </section>
+  </div>
+
+  <!-- Brochure preview: flat Outside/Inside, folded and opened views built from the real artwork on both faces. -->
+  <div id="brochurePreview" class="brochure-setup-backdrop" hidden inert aria-hidden="true">
+    <section class="brochure-setup-dialog bp-dialog" role="dialog" aria-modal="true" aria-labelledby="bpTitle">
+      <header>
+        <div><span class="export-kicker">BROCHURE</span>
+          <h2 id="bpTitle">Brochure preview</h2>
+          <p id="bpSub"></p>
+        </div>
+        <button type="button" class="icon-btn" id="brochurePreviewClose" aria-label="Close brochure preview"><i
+            data-lucide="x"></i></button>
+      </header>
+      <div class="bp-toolbar">
+        <div class="bp-views" role="group" aria-label="Preview type">
+          <button type="button" data-bp-view="outside" aria-pressed="true">Outside</button>
+          <button type="button" data-bp-view="inside" aria-pressed="false">Inside</button>
+          <button type="button" data-bp-view="folded" aria-pressed="false">Folded</button>
+          <button type="button" data-bp-view="opened" aria-pressed="false">Opened</button>
+        </div>
+        <label class="bp-slider" id="bpFoldWrap" hidden><span>Fold <output id="bpFoldOut">100%</output></span><input
+            type="range" id="bpFold" min="0" max="100" value="100"></label>
+        <label class="bp-slider" id="bpYawWrap" hidden><span>Turn</span><input type="range" id="bpYaw" min="-80"
+            max="80" value="-24"></label>
+        <button type="button" id="bpFlip" class="ghost" hidden>Turn over</button>
+        <label class="bp-check" id="bpLinesWrap"><input type="checkbox" id="bpLines" checked> Fold lines</label>
+      </div>
+      <div class="bp-stage" id="bpStage"></div>
+      <p class="bp-caption" id="bpCaption" aria-live="polite"></p>
+      <footer><button type="button" class="ghost" id="brochurePreviewClose2">Close</button><button type="button"
+          class="primary" id="brochurePreviewExport"><i data-lucide="download"></i> Export…</button></footer>
     </section>
   </div>
 
   <!-- Shared QR generator: QR is encoded in-browser and inserted as an editable Fabric vector group. -->
   <div id="qrDialog" class="invitation-qr-backdrop" hidden inert aria-hidden="true">
     <section class="invitation-qr-dialog" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
-      <header><div><span class="export-kicker">SHARED DESIGN TOOL</span><h2 id="qrTitle">Create a QR code</h2><p>Choose a destination, colours and error-correction level. Generation happens in this browser; the QR artwork is inserted as editable vector paths.</p></div><button type="button" class="icon-btn" id="closeQr" aria-label="Close QR generator"><i data-lucide="x"></i></button></header>
+      <header>
+        <div><span class="export-kicker">SHARED DESIGN TOOL</span>
+          <h2 id="qrTitle">Create a QR code</h2>
+          <p>Choose a destination, colours and error-correction level. Generation happens in this browser; the QR
+            artwork is inserted as editable vector paths.</p>
+        </div><button type="button" class="icon-btn" id="closeQr" aria-label="Close QR generator"><i
+            data-lucide="x"></i></button>
+      </header>
       <div class="invitation-qr-fields">
-        <label class="f full"><span>Destination URL</span><input id="qrUrl" type="url" placeholder="https://example.com" maxlength="2000" autocomplete="url"></label>
-        <div class="fields"><label class="f"><span>Foreground</span><input id="qrForeground" type="color" value="#111111"></label><label class="f"><span>Background</span><input id="qrBackground" type="color" value="#ffffff"></label></div>
-        <label class="f full"><span>Error correction</span><select id="qrCorrection"><option value="L">Low · 7%</option><option value="M" selected>Medium · 15%</option><option value="Q">Quartile · 25%</option><option value="H">High · 30%</option></select></label>
-        <p id="qrStatus" class="invitation-qr-status" aria-live="polite">Use a dark foreground on a light background for reliable scanning.</p>
-        <div class="invitation-qr-preview-wrap"><div id="qrPreview" aria-label="QR code preview"></div></div>
-        <a id="qrTest" class="invitation-qr-test" href="#" target="_blank" rel="noopener noreferrer" hidden>Test destination in a new tab</a>
+        <label class="f full"><span>Destination URL</span><input id="qrUrl" type="url" placeholder="https://example.com"
+            maxlength="2000" autocomplete="url"></label>
+        <div class="fields"><label class="f"><span>Foreground</span><input id="qrForeground" type="color"
+              value="#111111"></label><label class="f"><span>Background</span><input id="qrBackground" type="color"
+              value="#ffffff"></label></div>
+        <label class="f full"><span>Error correction</span><select id="qrCorrection">
+            <option value="L">Low · 7%</option>
+            <option value="M" selected>Medium · 15%</option>
+            <option value="Q">Quartile · 25%</option>
+            <option value="H">High · 30%</option>
+          </select></label>
+        <p id="qrStatus" class="invitation-qr-status" aria-live="polite">Use a dark foreground on a light background for
+          reliable scanning.</p>
+        <div class="invitation-qr-preview-wrap">
+          <div id="qrPreview" aria-label="QR code preview"></div>
+        </div>
+        <a id="qrTest" class="invitation-qr-test" href="#" target="_blank" rel="noopener noreferrer" hidden>Test
+          destination in a new tab</a>
       </div>
-      <footer><button type="button" class="ghost" id="cancelQr">Cancel</button><button type="button" class="primary" id="insertQr" disabled><i data-lucide="qr-code"></i> Insert editable QR</button></footer>
+      <footer><button type="button" class="ghost" id="cancelQr">Cancel</button><button type="button" class="primary"
+          id="insertQr" disabled><i data-lucide="qr-code"></i> Insert editable QR</button></footer>
     </section>
   </div>
 

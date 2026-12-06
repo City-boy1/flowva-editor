@@ -392,3 +392,182 @@ Visual regression correction: restore the original Invitation QR dialog, event f
 - Improved Invitation form field hierarchy, focus styling and starter-button descriptions without changing other workspace toolkits.
 
 **Validation performed:** `node --check` for `editor.js` and `workspaces/registry.js`; static checks for all eight event theme variants, the three starter entry points, retained QR entry point, and unchanged event metadata field IDs. Browser visual review, text-edit interaction, front/back behaviour and save/reopen round-trip still require local testing.
+
+
+## Task 03.7.13 — Brochure Page: fold-aware document and panels (Stages 1–3 of 7)
+
+**Status:** Stages 1, 2 and 3 implemented in source and tested in a harness (see below). **Brochure Page is NOT complete.** Stages 4–7 are outstanding. Browser acceptance on the real app shell is pending.
+
+### Delivered so far
+- **Stage 1 — document structure and format selection.** The Brochure Page preset now owns a brochure document: format, paper, orientation, units, bleed, safe margin and fold allowance, saved in `.flowva` metadata (`flowva.brochure`) and in undo/redo snapshots. A *Brochure setup* dialog (opens automatically for a new brochure; also via **Setup**) previews each format from the real panel geometry.
+- **Formats:** bi-fold, tri-fold (letter/C-fold), Z-fold, gate-fold, accordion-fold (4–8 panels).
+- **Paper:** A4, A3, US Letter, US Legal, Custom (80–700 mm per side); landscape (vertical folds, panels side by side) and portrait (horizontal folds, panels stacked); millimetres, centimetres or inches.
+- **Panel calculation** (pure functions, unit-tested): tri-fold flap is narrower than the other panels (default step 3 mm metric / 1/16 in imperial → A4 97/100/100 mm, Letter 3⅝ / 3¹¹⁄₁₆ / 3¹¹⁄₁₆ in; editable); gate-fold doors are narrower than a quarter sheet (default 1.5 mm / 1/32 in); other formats are equal. Convention: the front cover is the last panel of the Outside face; turning the sheet over reverses positions, so each panel's back is its mirror (e.g. tri-fold Inside right is the back of the folding flap). Z-fold and odd accordions place the back cover on the Inside face; even zig-zag stacks place both covers on the Outside.
+- **Real bleed:** the canvas includes the bleed margin (default 3 mm) so artwork can extend past the trim. Working resolution is 150 DPI (A4 landscape + 3 mm bleed = 1789 × 1276 px).
+- **Stage 2 — Outside/Inside and panel management.** One Fabric document; Outside = side tag `front`, Inside = `back` (the existing `fvBusinessCardSide` tag shared with Business Card and Invitation). Panel membership is geometric (object centre). A docked bar provides Outside/Inside tabs, panel tabs with sizes, the active panel's name, size and "back of this panel", **Fit panel**, **Select content**, **Copy to** (any panel, either face), and a Guides toggle. Clicking the sheet chooses the active panel; switching face lands on the panel physically behind. Content is preserved across face/panel switches; copy and format changes are undoable.
+- **Interim guides (editor-only):** bleed tint, panel boundaries, fold lines (dashed orange), per-panel safe margins and active-panel highlight, drawn on the existing pointer-events:none precision overlay. They are never part of canvas exports. Granular toggles are Stage 3.
+- The generic Canvas Width/Height box, the preset size menu and the generic 5 % safe-area / 3 mm margin toggles are hidden for Brochure Page (they would break the panel geometry); Brochure setup replaces them.
+- Brochure projects saved before this task (no `flowva.brochure`) open unchanged, show a notice and can be converted via **Set up brochure format** (artwork stays on Outside, optionally scaled).
+
+### Not implemented yet
+- **Real millimetre rulers:** the existing rulers are decorative CSS ticks with no canvas scale; scaled rulers/guides in mm were not built (out of Stage 3 scope, not scheduled).
+- **Stage 4:** brochure templates and content structures (none exist yet).
+- **Stage 5:** folded / opened preview — **now implemented, see Task 03.7.14 below.**
+- **Stage 6:** brochure export — **now implemented, see Task 03.7.14 below.** (Historical note: before Stage 6, exporting a brochure output the whole sheet including bleed, and a PDF's page size is derived from canvas pixels and is not the physical size. The export dialog said so.)
+- **Stage 7:** (see Task 03.7.14)
+- (old Stage 7 text:) real-device responsive verification and final documentation.
+
+### Dependencies
+None added. No backend, no Market endpoint.
+
+### Known limitations
+- Panel membership uses an object's centre; an object spanning panels belongs to one.
+- Changing format does not reflow content; it keeps trim-relative positions (or scales uniformly if requested).
+- Canvas pixel dimensions are rounded to whole pixels (≤ 0.1 px error).
+- Duplex guidance ("flip on short edge") is advisory; confirm with your printer.
+- The precision toolbar, when expanded, overlays the left end of the brochure bar (collapse it with its grip).
+
+### Tests actually performed
+- `node --check` on `editor.js` and `workspaces/registry.js`; HTML duplicate-ID check.
+- Node unit tests of the geometry (extracted from `editor.js`): 10 groups, including 90 format × paper × orientation × panel-count configurations asserting that panels tile the sheet exactly, every panel's back is its exact mirror, covers are placed consistently, flaps/doors fit when folded.
+- Headless Chromium (Playwright) against the real `editor.html`/`editor.js` with Fabric 5.3.0, jsPDF, etc. from npm and **stubs** for files absent from the supplied archive (`config.js`, `capabilities.js`, `project-engine.js`, `api/client.js`, `mobile.js`, `responsive.css`, `vendor/*`): 33 brochure-behaviour checks and 41 regression checks, all passing (Graphic workspace, flyer/poster/square/certificate/social presets, Business Card and Invitation side switching and QR/event entry points, undo/redo, flyer PNG and PDF export, brochure save → reopen round trip, legacy project conversion). Original and modified code were compared for selector probes.
+- **Not verified:** the real `responsive.css`/`mobile.js` shell (the unmodified app also overflows horizontally in the harness at ≤ 820 px); below 900 px the bar was tested in an approximated single-column shell. Physical print, real PDF output for brochures, screen readers, other browsers and Safari were not tested.
+
+### Stage 3 — guides and precision (delivered)
+- **Guide options** (chevron beside **Guides**): bleed area, panel boundaries and active-panel highlight, fold lines, safe margins, panel names, dim other panels. Each has a distinct style and legend swatch; the master **Guides** button still hides everything. Choices are remembered in this browser (localStorage, guarded) and are not part of the project.
+- **Snapping:** with the existing **Snap** toggle on, objects also snap to every panel edge (trim edge and folds), panel centre and safe-margin edge of the face being edited. Inside and Outside use their own fold positions.
+- **Alignment:** the existing align buttons align within the **safe area of the panel the object is in** (centre = panel centre) for brochures; other presets are unchanged.
+- **Guides cannot interfere or leak:** guides are drawn on the existing pointer-events:none overlay canvas, outside Fabric's object model, so objects on a fold line stay selectable and no export path can contain them.
+- **Not changed:** existing rulers and ruler-dragged guides behave as before (px-based, decorative scale).
+
+**Tests actually performed (Stage 3, harness):** 33 browser checks — each guide type verified by sampling overlay pixels on and off (including full removal), persistence across reload, overlay click-through and selecting an object lying on a fold line, snapping to safe margin / fold / panel centre on Outside and to the different fold on Inside, no snapping with Snap off, align left/centre/right/top inside the panel safe area, and exports: PNG byte-identical with guides on and off, no guide colours in PNG pixels, SVG text or a rasterised PDF page. Stage 1–2 (33) and regression (41) suites re-run and passing. Same harness limits as above (stubbed project engine / responsive shell; no real print or screen-reader testing).
+
+Status: Stages 1–4 implemented. Stages 5–7 NOT started.
+
+Stage	Scope	Status
+1	Brochure document structure and format selection	Done (earlier session)
+2	Panel calculations, inside/outside management	Done (earlier session)
+3	Panel editing, fold guides, snapping	Done (earlier session)
+4	Brochure templates and content structures	Done (this session)
+5	Folded / opened preview (incl. 3D where feasible)	Not started
+6	Brochure-specific export and print preparation	Not started
+7	Responsive pass, full browser regression, final docs	Not started
+Supported brochure formats
+
+Bi-fold, tri-fold (narrow folding flap), Z-fold, gate-fold (narrow doors, wide centre), accordion (4–8 panels). Papers: A4, A3, US Letter, US Legal, Custom. Landscape (vertical folds) or portrait (horizontal folds). Units mm / cm / in. Bleed 0–10 mm, safe margin 0–25 mm, fold allowance editable for tri-fold and gate-fold.
+
+Panel management (Stages 2–3)
+
+Outside/Inside switch, one chip per panel in fold order, active-panel highlight, fit-to-panel, select panel content, copy panel content to any other panel, snapping to panel edges/folds/centres/safe margins. One document, one canvas; objects carry a face tag (fvBusinessCardSide: Outside = front, Inside = back).
+
+Fold guides (Stage 3)
+
+Bleed, panel boundaries, fold lines, safe margins, panel names, dim-other-panels. Individually toggleable, drawn on the existing non-interactive precision overlay, never part of the exported canvas.
+
+Templates and content structures (Stage 4 — this session)
+Entry points: Templates button in the brochure bar; Brochure templates card at the top of the left Templates panel; Elements → Brochure content (single sections into the active panel).
+9 categories × 2 looks (Clean / Bold): Business & corporate, Company profile, Travel & tourism, Education, Real estate, Restaurant & hospitality, Product & services, Healthcare, Events & promotions.
+Sections: front cover, back cover, folding-flap teaser, introduction, about the company, services, products, features & benefits, pricing, testimonial, contact details, call to action, photo feature.
+Format-aware plan (brochureTemplatePlan): every panel of the current layout gets content in correct fold order. Tri-fold: flap / back / front on the outside. Gate-fold: the front cover is split across the two doors, back cover in the centre. Odd-count zig-zag folds (Z-fold, 5/7-panel accordion) put the back cover on the inside face. Inside content is distributed over panels in proportion to their real width; accordion layouts with more panels than sections get photo-feature panels.
+Fully editable: all text is ordinary Fabric Textboxes grouped per section (double-click to edit, existing group-text editing applies). Photos are "Add photo" frames that reuse the existing frame-placeholder system (select the frame, then upload or drop an image). Backgrounds are per-panel rectangles extended into the bleed where a panel touches the sheet edge.
+Fitting: text is measured with real Fabric metrics, shrunk step by step to fit its panel, and font size is reduced when a long word would otherwise widen a box beyond the panel.
+Apply modes: Replace everything (asks for confirmation; undoable) or Only panels that are empty.
+No RSVP controls, no network, no backend, no new dependencies, no Market endpoints. The existing shared QR tool is untouched and can still be used on a brochure.
+New serialized object props: fvBrochureSection, fvBrochureTemplate, fvBrochureBg (added to PROPS).
+Dependencies
+
+None added. Fabric 5.3.0 and the existing editor systems only.
+
+Remaining work
+Stage 5: folded preview, opened preview, flat inside/outside views using real panel artwork and the panel order from brochureBuildLayout.
+Stage 6: brochure export (trim size, bleed, Outside/Inside pages in correct order, correct orientation, print PDF, image export, optional separate guide/reference export). Until then the export is the whole sheet including bleed, and the export dialog says so. No CMYK or PDF/X claim should be made.
+Stage 7: responsive review of the new dialog/panel on real devices, full in-browser regression, documentation pass.
+Optional: more template looks, template thumbnails with real artwork, per-project template memory.
+Known limitations
+Templates are generated vector layouts with placeholder copy; they contain no stock photography.
+Sample copy is English and uses GHS sample prices; it is placeholder text meant to be replaced.
+Gate-fold covers are split into a title door and a photo door, not one continuous picture across both doors.
+Sections hold up to three per panel; very small custom sheets or very narrow accordion panels shrink text to a minimum and may drop the lowest items of a section (the toast reports tight sections).
+Layout is measured with the fonts available when the template is applied; if Inter loads later than the first apply, line breaks can shift slightly.
+Testing actually performed (Stage 4 session)
+
+Run in Node against the real code extracted from editor.js and real Fabric 5.3.0 (no browser, because the vendor/, config.js and other supporting files were not part of the supplied zip):
+
+Panel-size maths: tri-fold A4 = 97/100/100 mm (outside) and 100/100/97 (inside); panel lengths sum to the sheet and each inside panel pairs with its outside back, for all 5 formats × 4 papers × 2 orientations; canvas = trim + 2 × bleed. Pass.
+Template plan: every panel of every format/paper/orientation (and accordion with 4–8 panels) receives known sections; exactly one back cover; one front cover (two door halves for gate-fold). Pass.
+Applying templates: 414 combinations (9 categories × 2 looks × 23 layouts incl. A3 8-panel accordion, 5-panel accordion, custom portrait with zero bleed). Checked ~42,600 conditions: backgrounds reach the bleed edge, each object lands in the intended panel with the right face tag, stays inside that panel's safe area, photo slots carry valid placeholder metadata, all text boxes have content. 0 failures (one overflow bug was found by this test and fixed).
+"Only empty panels" keeps the user's own object and does not paint over an occupied panel. Pass.
+Adding each of the 12 single sections to every panel of every format keeps it in that panel and on that face; a second section stacks below the first. Pass.
+Dialog / entry points against the real editor.html DOM (jsdom): all new element ids exist, no duplicate ids, dialog opens from the bar and the left panel, category and look selection, apply, declined confirmation changes nothing, Close and Escape close it, Elements buttons add sections. Pass.
+Diff review: in editor.js the only existing line modified is the PROPS list (three names appended); editor.html and style.css are additions only.
+
+NOT tested (do not treat as verified): opening the app in a real browser; the Graphic workspace and Invitation preset at runtime; undo/redo with a template; dropping a photo on an "Add photo" frame; real Inter/Georgia text metrics; export; touch devices and small screens; visual appearance of the templates.
+
+
+## Task 03.7.14 — Brochure Page: folded preview, print export, responsive and documentation (Stages 5–7 of 7)
+
+**Status:** Stages 1–7 are implemented in source. Browser testing was done in a headless-Chromium harness (see "Testing"), **not** on real phones/tablets or inside the real app shell. Print output has not been proofed on a physical printer.
+
+### Stage 5 — Preview (`brochurePreviewBtn` → `#brochurePreview`)
+- Four views: **Outside** (flat), **Inside** (flat), **Folded**, **Opened**. All use the user's real artwork: each face is rendered from the one Fabric canvas by temporarily applying that face's visibility (same Outside=`front` / Inside=`back` tag model), then restoring visibility/selection. No second canvas, no placeholder art. The editing canvas is untouched while the dialog is open.
+- Flat views show the exact trim area, optional fold lines (preview-only overlay) and panel labels in print order.
+- Folded/Opened are CSS 3D (no library): one element per inside panel, front = inside artwork, back = the outside panel behind it. Fold slider (0–100 %), Turn slider, drag-to-rotate, **Turn over** (shows the back cover). Folded shows the front cover on top.
+- `brochureFoldModel` / `brochureFoldPose` (pure, between `BROCHURE-FOLD-MODEL-BEGIN/END` markers) define the fold tree per format: bi-fold, tri-fold (flap tucks in, cover closes over it), gate-fold (both doors over the centre), Z-fold and accordion (alternating valley/mountain). Works for landscape (vertical folds) and portrait (horizontal folds).
+- Artwork is held as two blob URLs, revoked when the dialog closes. Nothing is rendered until Preview is opened.
+
+### Stage 6 — Export (existing Export Studio; no second export UI)
+When a fold-aware brochure is active, the Export Studio shows brochure options and `exportAs` routes to `exportBrochure`:
+- **PDF** (real physical page size): page 1 Outside, page 2 Inside (or one side). Page = trim + bleed (+ 5 mm slug when marks are on); orientation follows the sheet. Optional crop marks (existing helper) and **fold marks** (ticks outside the bleed at each fold of that face), plus a small slug label. Print resolution 72–600 DPI (default 300; very large sheets are capped at ~100 MP / 16000 px and the dialog says so).
+- **PNG / JPEG / WebP:** one file per side, cropped to trim or trim + bleed, at the chosen DPI. **SVG:** one file per side with physical mm width/height and a viewBox of the trim/bleed area.
+- Options: sides (both/outside/inside), include bleed, crop+fold marks, and **"Also export a fold-guide reference"** — a separate, clearly labelled "NOT FOR PRINT" PDF with folds, safe margins, panel names and bleed tint drawn over the artwork.
+- Guides are drawn only on the editor overlay and are never in exports (verified byte-identical PNG with guides on/off).
+- Print checks shown in the dialog: blank face, objects past the bleed, large objects stopping at the trim edge, text/objects crossing a fold, objects outside a panel's safe margin, low-resolution images, small QR codes, no bleed, DPI cap. Duplex advice: flip on the short edge.
+- Opening the dialog resets the brochure options to their defaults.
+- Brochures without a fold-aware setup (legacy projects) keep the old flat export and a note telling the user to run Setup first.
+
+### Stage 7 — Responsive and docs
+- Preview dialog and the brochure export options reuse the existing dialog shell; at ≤700 px the tabs, sliders and stage reflow (full-width tabs, 46 vh stage) and nothing overflows the viewport (measured at 390, 820, 1280 px).
+
+### Dependencies
+None added (Fabric 5.3.0, jsPDF already used by export). No backend, no Market endpoint, no online storage.
+
+### Files changed in this task
+`editor.js`, `editor.html`, `style.css`, `docs/IMPLEMENTATION_ROADMAP.md`.
+
+### Testing actually performed (harness: real editor.js/editor.html/style.css in headless Chromium with Fabric 5.3.0, jsPDF 2.5.1; project-engine/config/mobile/responsive/api stubs; fonts and CDN QR script unavailable)
+- Fold model unit test (Node): 5 formats × 4 papers × 2 orientations (+ accordion 4–8 panels), 72 configurations, 2,160 assertions: flat pose equals panel positions; folded stack stays within the root panel; stacking order; gate doors don't overlap; cover above flap; the top panel's visible face is the Front cover; bottom face is correct for odd/even counts. All pass.
+- Export (browser): PNG both sides = 2 files at 3578×2552 px (A4 tri-fold, 3 mm bleed, 300 DPI); trim-only 150 DPI ≈ 1754×1240; JPEG; PDF page size = 313×226 mm with marks (and 297×210 without, A3 portrait bi-fold 313×436) and 2 pages; SVG sized 303×216 mm; a red object on Outside only and blue on Inside only appears only on the correct side in PNG and SVG; guides on/off give identical PNG; editor side, visibility and selection are identical before/after export and after preview; reference PDF produced. Pages were rendered and inspected visually (crop marks, fold ticks, panel order).
+- Regression (browser): Flyer PNG/PDF, Invitation two-page PDF, Business Card PNG still export and show no brochure options; brochure template apply, undo and redo; Preview open/close, Escape, view switching, fold slider = flat at 0, Turn over; portrait preview. No page errors in any run.
+- Responsive: dialogs measured and screenshotted at 390×780, 820×1100, 1280×720; no horizontal overflow.
+
+### Not tested / limitations
+- Not run on real phones/tablets, Safari or Firefox; not run inside the real app shell (real mobile.js/responsive.css were not provided). The existing mobile navigation and precision toolbar were not re-verified.
+- No physical print proof. Output is **RGB raster**; not CMYK, not PDF/X, no ICC profile, text is not vector in the PDF.
+- 3D preview is a CSS approximation: paper has exaggerated thickness for depth sorting, no shading by light, and a very large sheet's preview uses a 1× (150 DPI) face image. Chrome-based engines are the tested path.
+- Exporting both sides as images triggers two downloads; a browser may ask to allow multiple downloads. WebP needs browser encoder support.
+- Real mm rulers and a "copy panel" drag between faces beyond Stages 2–3 behaviour are unchanged.
+- Fold-aware preview/export require a brochure set up with the new format document.
+
+### Update — Brochure controls moved into a "Brochure" tab
+- The docked bar that sat over the canvas is now the **Brochure** tab in the left rail (Outside/Inside, panel chips, Guides + options, Preview, Templates, Setup, Fit panel, Sheet, Select content, Copy to). The canvas no longer reserves space for it (`--brochure-bar-h` removed; the stage starts at the top of the workspace). The Brochure tab opens by default for the preset.
+- On every other left tab a compact sticky strip (`#brochureQuick`) offers Outside/Inside, the active-panel picker, Guides and Preview; it is hidden on the Brochure tab.
+- Scope: both the rail tab and the strip are hidden (`display:none`) unless `body.brochure-active`; leaving the brochure preset never leaves the brochure tab active. Verified Flyer, Invitation, Business Card and Poster show no brochure tab/strip and keep their stage offsets.
+- Tested (harness): tab default, quick face/panel/guides/preview actions, focus return after preview, export/preview regression suites. **Not verified:** the real mobile.js/responsive.css were not provided, so the extra rail item on phones is untested.
+
+### Update — phones (≤ 760 px): floating Brochure toolbar instead of the tab
+- At ≤ 760 px the Brochure rail tab and the quick strip are hidden. The same `#brochureBar` element (same IDs and listeners) moves into `#brochureFloat`, a floating toolbar in the workspace that starts collapsed, opens/closes by tapping its grip and moves by press-and-drag of the grip (same gesture model as the precision toolbar, 7 px drag threshold, kept inside the workspace). It crosses back to the tab when the viewport is widened.
+- Brochure preset only: `body:not(.brochure-active) #brochureFloat{display:none}`; other presets verified to show no brochure UI on a 390 px viewport.
+- Tested in the harness with the flyout/side panel hidden to imitate closed mobile panels (tap to open, face switch from inside the float, drag without toggling, close, resize across the breakpoint both ways). **Not verified** against the real `mobile.js`/`responsive.css` (not provided); its breakpoint may differ from 760 px.
+
+### Update — phone breakpoint 900 px; canvas "zoomed into a corner" fix
+- The phone breakpoint for the floating Brochure toolbar is now **≤ 900 px** (matches the app's own `window.innerWidth <= 900` fit logic); the Brochure tab is used above 900 px. (Earlier notes here that say 760 px describe the first version.)
+- Canvas zoom robustness (shared code, but it only changes behaviour while the view is still the automatic fit):
+  - `fitZoom()` ignores a workspace that is not laid out yet (< 80 px) instead of computing a wrong zoom, and resets the stage scroll to the top-left after fitting.
+  - A `ResizeObserver` on the stage scroller re-fits an auto-fitted view whenever the workspace changes size without a window resize (side panels closing, orientation change, project finishing layout); a zoom the user chose is never overridden. A project opened from file re-fits again at 60 ms and 350 ms.
+  - On touch screens, double-tapping a panel chip no longer runs "Fit panel" (3× zoom onto one panel, which looks like the canvas jumping into a corner); the Fit panel button still does. Brochure controls and rail buttons use `touch-action: manipulation` to stop the browser's own double-tap page zoom.
+- Tested (harness): refit after the container grows, user zoom preserved across a resize, Fit resets scroll, breakpoint at 900/901 px, touch vs mouse double-click. The exact original glitch could not be reproduced here; these address its most likely causes and a real-device check is still needed.
+
+### Update — root cause of the "canvas zooms into one corner" glitch (fixed)
+- **Cause (reproduced):** Fabric also fires `after:render` while drawing offscreen copies (the 5-second auto-save thumbnail from `makeThumbnail()`, exports, previews) with a temporarily different canvas size. The precision overlay's `after:render` handler resized the on-screen overlay canvas to that temporary size (e.g. 480 px instead of 1789 px) and the brochure guide handler then drew the guides into it. The overlay is stretched by CSS, so the fold lines, panel highlight and labels appeared ~3.7× magnified (the zoom label still said 25%) until the next real render, i.e. the next tap.
+- **Fix:** both `after:render` handlers now ignore renders whose context is not the visible canvas' context (`isOffscreenRender`). Verified: overlay size/pixels unchanged after thumbnail, PNG-style and SVG renders, across real auto-save ticks and after Preview; guides still draw on normal renders. The shared overlay handler is used by every preset, so this also removes the same latent glitch for grid/snap/rulers elsewhere.
+- The earlier zoom hardening (fit guard, ResizeObserver, touch double-tap) is kept as defence in depth, but this overlay resize was the actual cause of what the screenshots show.
