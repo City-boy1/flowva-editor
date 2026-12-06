@@ -324,11 +324,54 @@
     const icon = formatId === 'business-card' ? 'contact-round' : formatId === 'flyer' ? 'file-image' : formatId === 'poster' ? 'image' : formatId === 'invitation' ? 'mail' : formatId === 'brochure-page' ? 'book-open' : formatId === 'letterhead' ? 'file-signature' : formatId === 'menu' ? 'utensils' : formatId === 'certificate' ? 'award' : formatId === 'pdf-page' || formatId === 'letter-page' || formatId === 'resume-page' || formatId === 'report-page' ? 'file-text' : formatId === 'logo' ? 'shapes' : formatId === 'icon' ? 'app-window' : formatId.startsWith('video') || formatId === 'animated-post' ? 'clapperboard' : fallbackIcon;
     return `<span class="format-artwork ${categoryId} ${formatId}"><i data-lucide="${icon}"></i></span>`;
   }
+  /* ---- Search inside the New design modal: finds formats across every category ---- */
+  let createQuery = '';
+  const CREATE_SEARCH_ALIASES = { ig: 'instagram', insta: 'instagram', fb: 'facebook', yt: 'youtube', li: 'linkedin', ppt: 'presentation', cv: 'resume', tri: 'tri-fold', trifold: 'tri-fold', bifold: 'bi-fold', zfold: 'z-fold', gatefold: 'gate-fold', namecard: 'business card', card: 'business card' };
+  const searchText = (item, category) => `${item.label} ${item.description || ''} ${item.dimensions || ''} ${category.label} ${item.id.replace(/-/g, ' ')} ${item.keywords || ''}`.toLowerCase();
+  function createSearchMatches(query) {
+    const terms = query.toLowerCase().split(/\s+/).filter(Boolean).map(t => CREATE_SEARCH_ALIASES[t] || t);
+    if (!terms.length) return [];
+    const out = [];
+    CREATE_CATEGORIES.forEach(category => (category.presets || []).forEach(preset => {
+      const item = CREATE_PRESETS[preset.id] || preset, hay = searchText(item, category);
+      if (!terms.every(t => hay.includes(t))) return;
+      const label = item.label.toLowerCase();
+      out.push({ item, category, score: terms.reduce((s, t) => s + (label.startsWith(t) ? 3 : label.includes(t) ? 2 : 0), 0) });
+    }));
+    return out.sort((x, y) => y.score - x.score);
+  }
+  function ensureCreateSearch() {
+    if ($('#createFormatSearch')) return;
+    const area = $('.create-format-area'), heading = area?.querySelector('.create-format-heading'); if (!area || !heading) return;
+    const wrap = document.createElement('div'); wrap.className = 'create-search'; wrap.setAttribute('role', 'search');
+    wrap.innerHTML = '<i data-lucide="search"></i><input id="createFormatSearch" type="search" placeholder="Search formats: flyer, brochure, Instagram, A4…" autocomplete="off" spellcheck="false" aria-label="Search all formats"><button type="button" class="create-search-clear" id="createSearchClear" aria-label="Clear search" hidden><i data-lucide="x"></i></button>';
+    area.insertBefore(wrap, heading);
+    const input = $('#createFormatSearch'), clear = $('#createSearchClear');
+    input.addEventListener('input', () => { createQuery = input.value.trim(); clear.hidden = !input.value; renderCreatePicker(); });
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && input.value) { e.stopPropagation(); setCreateSearch(''); }
+      else if (e.key === 'Enter') { e.preventDefault(); const first = createSearchMatches(createQuery)[0]; if (first) { pendingPreset = CREATE_PRESETS[first.item.id] || first.item; selectedCreateCategory = first.category.id; renderCreatePicker(); } }
+    });
+    clear.addEventListener('click', () => { setCreateSearch(''); input.focus(); });
+  }
+  function setCreateSearch(value) {
+    createQuery = value.trim(); const input = $('#createFormatSearch'), clear = $('#createSearchClear');
+    if (input) input.value = value; if (clear) clear.hidden = !value; if ($('#createModal').classList.contains('open')) renderCreatePicker();
+  }
   function renderCreatePicker() {
+    ensureCreateSearch();
     const category = CREATE_CATEGORIES.find(item => item.id === selectedCreateCategory) || CREATE_CATEGORIES[0];
     $('#createCategoryList').innerHTML = CREATE_CATEGORIES.filter(item => item.presets.length).map(item => `<button type="button" class="create-category-option ${item.id === category.id ? 'active' : ''}" data-create-category="${item.id}" aria-pressed="${item.id === category.id}"><span class="create-category-icon ${item.id}"><i data-lucide="${item.icon}"></i></span><span>${escapeHTML(item.label)}</span><i class="category-chevron" data-lucide="chevron-right"></i></button>`).join('');
-    $('#createFormatTitle').textContent = category.label;
-    $('#createFormatDescription').textContent = category.description;
+    const searching = !!createQuery, found = searching ? createSearchMatches(createQuery) : [];
+    $('#createFormatTitle').textContent = searching ? 'Search results' : category.label;
+    $('#createFormatDescription').textContent = searching ? `${found.length} format${found.length === 1 ? '' : 's'} match “${createQuery}” across all categories.` : category.description;
+    $$('#createCategoryList .create-category-option').forEach(b => { if (searching) { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); } });
+    if (searching) {
+      $('#createPresetList').innerHTML = found.length ? found.map(({ item, category: cat }) => {
+        const active = pendingPreset?.id === item.id, fallbackIcon = item.icon || 'palette';
+        return `<button type="button" class="create-format-card ${active ? 'active' : ''}" data-create-format="${item.id}" aria-pressed="${active}"><span class="create-format-art">${formatArtwork(item.id, cat.id, fallbackIcon)}</span><span class="create-format-copy"><b>${escapeHTML(item.label)}</b><small>${escapeHTML(item.description)}</small><em class="create-format-cat">${escapeHTML(cat.label)}</em></span><span class="create-format-dimensions">${escapeHTML(item.dimensions)}</span><i class="create-format-check" data-lucide="check-circle-2"></i></button>`;
+      }).join('') : `<div class="create-search-empty"><strong>No formats match “${escapeHTML(createQuery)}”</strong><p>Try a shorter word such as flyer, card, poster, video, Instagram or A4.</p></div>`;
+    } else
     $('#createPresetList').innerHTML = category.presets.length ? category.presets.map(item => {
       const active = pendingPreset?.id === item.id;
       const fallbackIcon = item.icon || (category.id === 'video' ? 'film' : category.id === 'documents' ? 'file-text' : category.id === 'social' ? 'share-2' : category.id === 'branding' ? 'shapes' : 'palette');
@@ -350,6 +393,7 @@
     selectedCreateCategory = categoryId || presetInfo?.category || selectedCreateCategory || 'social';
     const category = CREATE_CATEGORIES.find(item => item.id === selectedCreateCategory) || CREATE_CATEGORIES[0];
     pendingPreset = presetInfo || CREATE_PRESETS[category.presets[0].id];
+    createQuery = ''; ensureCreateSearch(); { const i = $('#createFormatSearch'); if (i) i.value = ''; const c = $('#createSearchClear'); if (c) c.hidden = true; }
     $('#createModal').classList.add('open'); $('#createModal').setAttribute('aria-hidden','false');
     renderCreatePicker(); $('#newProjectName').focus(); $('#newProjectName').select();
   };
@@ -388,13 +432,13 @@
     }
     const createCategory = t.closest('[data-create-category]');
     if (createCategory) {
-      selectedCreateCategory = createCategory.dataset.createCategory;
+      selectedCreateCategory = createCategory.dataset.createCategory; if (createQuery) setCreateSearch('');
       const category = CREATE_CATEGORIES.find(item => item.id === selectedCreateCategory);
       pendingPreset = category?.presets?.length ? CREATE_PRESETS[category.presets[0].id] : null;
       renderCreatePicker();
     }
     const createFormat = t.closest('[data-create-format]');
-    if (createFormat && CREATE_PRESETS[createFormat.dataset.createFormat]) { pendingPreset = CREATE_PRESETS[createFormat.dataset.createFormat]; renderCreatePicker(); }
+    if (createFormat && CREATE_PRESETS[createFormat.dataset.createFormat]) { pendingPreset = CREATE_PRESETS[createFormat.dataset.createFormat]; if (createQuery && pendingPreset.category) selectedCreateCategory = pendingPreset.category; renderCreatePicker(); }
     const workspaceCard = t.closest('[data-workspace-card]');
     if (workspaceCard) {
       const workspaceId = workspaceCard.dataset.workspaceCard;

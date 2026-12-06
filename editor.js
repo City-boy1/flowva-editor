@@ -3427,7 +3427,7 @@ bindPrecisionToggle('toggleBleed', () => bleedVisible, value => { bleedVisible =
     e.preventDefault();
   });
   grip.addEventListener('pointermove', e => {
-    if (!gesture || e.pointerId !== gesture.id) return;
+    if (!gesture || e.pointerId !== gesture.id || !float.classList.contains('is-collapsed')) return;
     const dx=e.clientX-gesture.startX, dy=e.clientY-gesture.startY;
     if (!gesture.moved && Math.hypot(dx,dy) < 7) return;
     if (!gesture.moved) {
@@ -4369,7 +4369,11 @@ function renderBrochureBar() {
   const bar = $('#brochureBar'); if (!bar) return;
   const on = isBrochureActive(), quick = $('#brochureQuick');
   bar.hidden = !on; if (quick) quick.hidden = !on;
-  const float = $('#brochureFloat'); if (float) float.hidden = !(on && window.matchMedia('(max-width:900px)').matches);
+  const float = $('#brochureFloat'); if (float) {
+    const show = on && window.matchMedia('(max-width:900px)').matches; float.hidden = !show;
+    if (show && !float.dataset.shown) { float.dataset.shown = '1'; float.dispatchEvent(new CustomEvent('brochure-first-show')); }
+    else if (!on) delete float.dataset.shown;
+  }
   if (!on) {   // never leave a non-brochure preset sitting on the brochure-only tab
     const tab = $('.rail-btn[data-panel="brochure"]');
     if (tab?.classList.contains('active')) $('.rail-btn[data-panel="templates"]')?.click();
@@ -4412,18 +4416,39 @@ function syncBrochureBarOffset() {   // the bar now lives in the Brochure tab, s
   let gesture = null;
   const keepInside = () => {
     const w = workspace.getBoundingClientRect(), r = float.getBoundingClientRect();
-    float.style.left = Math.max(0, Math.min(Math.max(0, w.width - r.width), r.left - w.left)) + 'px';
+    if (float.classList.contains('is-collapsed')) float.style.left = Math.max(0, Math.min(Math.max(0, w.width - r.width), r.left - w.left)) + 'px';
     float.style.top = Math.max(0, Math.min(Math.max(0, w.height - r.height), r.top - w.top)) + 'px';
   };
   const setCollapsed = collapsed => {
+    if (collapsed) setMore(false);
     float.classList.toggle('is-collapsed', collapsed); float.setAttribute('aria-expanded', String(!collapsed));
     grip.setAttribute('aria-label', collapsed ? 'Open brochure tools; hold and drag to move' : 'Close brochure tools; hold and drag to move');
-    grip.title = collapsed ? 'Tap to open brochure tools; hold and drag to move' : 'Tap to close; hold and drag to move';
+    grip.title = collapsed ? 'Tap to open brochure tools; hold and drag to move' : 'Close brochure tools';
+    if (!collapsed) grip.setAttribute('aria-label', 'Close brochure tools');
+    grip.innerHTML = `<i data-lucide="${collapsed ? 'book-open' : 'chevron-down'}"></i>`; try { icons(); } catch { /* ignore */ }
     if (!collapsed) requestAnimationFrame(keepInside);
   };
+  // "More" popover: lives INSIDE the bar so the bar's delegated click/change listeners keep working for every moved button.
+  const pop = document.createElement('div'); pop.id = 'brochureMorePop'; pop.className = 'brochure-more-pop'; pop.hidden = true; pop.setAttribute('role', 'group'); pop.setAttribute('aria-label', 'More brochure tools');
+  bar.appendChild(pop);
+  const moreBtn = document.createElement('button'); moreBtn.type = 'button'; moreBtn.id = 'brochureMoreBtn'; moreBtn.className = 'brochure-more-btn';
+  moreBtn.setAttribute('aria-label', 'More brochure tools'); moreBtn.setAttribute('aria-haspopup', 'true'); moreBtn.setAttribute('aria-expanded', 'false'); moreBtn.setAttribute('aria-controls', 'brochureMorePop'); moreBtn.title = 'More: guides, templates, setup, fit, copy';
+  moreBtn.innerHTML = '<i data-lucide="more-horizontal"></i>';
+  const actions = bar.querySelector('.brochure-top-actions'); if (actions) actions.appendChild(moreBtn);
+  const MOVE = ['brochureInfo', 'brochureGuidesBtn', 'brochureGuideOptions', 'brochureTemplatesBtn', 'brochureSetupBtn', 'brochureFit', 'brochureFitAll', 'brochureSelectContent', 'brochureCopyTarget', 'brochureCopyBtn', 'brochureGuideMenu'];
+  const markers = new Map();
+  const arrange = phone => {
+    if (phone && !markers.size) MOVE.forEach(id => { const n = document.getElementById(id); if (!n) return; const m = document.createComment(id); n.parentNode.insertBefore(m, n); markers.set(id, m); pop.appendChild(n); });
+    else if (!phone && markers.size) { markers.forEach((m, id) => { const n = document.getElementById(id); if (n && m.parentNode) m.parentNode.insertBefore(n, m); m.remove(); }); markers.clear(); setMore(false); }
+    try { icons(); } catch { /* ignore */ }
+  };
+  const setMore = open => { pop.hidden = !open; moreBtn.setAttribute('aria-expanded', String(open)); };
+  moreBtn.addEventListener('click', e => { e.stopPropagation(); setMore(pop.hidden); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) { setMore(false); moreBtn.focus(); } });
   const place = () => {
     const phone = mq.matches;
     (phone ? body : tab).appendChild(bar);            // same element, same listeners
+    arrange(phone);
     float.hidden = !(phone && isBrochureActive());
     if (phone && $('.rail-btn[data-panel="brochure"]')?.classList.contains('active')) $('.rail-btn[data-panel="templates"]')?.click();
   };
@@ -4434,7 +4459,7 @@ function syncBrochureBarOffset() {   // the bar now lives in the Brochure tab, s
     grip.setPointerCapture(e.pointerId); e.preventDefault();
   });
   grip.addEventListener('pointermove', e => {
-    if (!gesture || e.pointerId !== gesture.id) return;
+    if (!gesture || e.pointerId !== gesture.id || !float.classList.contains('is-collapsed')) return;
     if (!gesture.moved && Math.hypot(e.clientX - gesture.sx, e.clientY - gesture.sy) < 7) return;
     gesture.moved = true;
     const r = float.getBoundingClientRect();
@@ -4445,6 +4470,10 @@ function syncBrochureBarOffset() {   // the bar now lives in the Brochure tab, s
   grip.addEventListener('pointercancel', () => { gesture = null; });
   grip.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCollapsed(!float.classList.contains('is-collapsed')); } });
   window.addEventListener('resize', () => { if (!float.hidden) keepInside(); });
+  // Keep the canvas visible: tapping the canvas, or starting a dialog/zoom action from the toolbar, folds the toolbar back to its grip.
+  // The dock only closes with its own close button (the handle). The More popover closes after an action.
+  float.addEventListener('click', e => { if (e.target.closest('#brochureMorePop button:not(#brochureGuidesBtn):not(#brochureGuideOptions)')) setMore(false); });
+  float.addEventListener('brochure-first-show', () => { if (mq.matches) setCollapsed(false); });   // starts open
   mq.addEventListener('change', () => { place(); renderBrochureBar(); }); place();
 })();
 (() => {
@@ -4828,6 +4857,7 @@ const brochureCategory = id => BROCHURE_CATEGORIES.find(c => c.id === id) || BRO
 /* ---- flow context: stacks text/shapes down a rectangle and measures real text heights ---- */
 function brochureFlow(rect, cat, dark, shrink, base, slots) {
   const P = cat.palette, F = cat.fonts, scale = base * shrink, pt = n => n * BROCHURE_PT * scale;
+  const legible = n => n < 14 ? n * 1.32 : n * 1.12;   // sample copy is set larger so it stays readable on screen and in the preview
   const c = { rect, cat, P, F, dark, shrink, scale, pt, objs: [], slots, y: rect.y, ix: 0 };
   c.ink = dark ? '#FFFFFF' : P.ink; c.muted = dark ? '#CBD3E4' : P.muted; c.hi = dark ? P.hi : P.accent;
   c.width = () => rect.w - 2 * c.ix;
@@ -4836,7 +4866,7 @@ function brochureFlow(rect, cat, dark, shrink, base, slots) {
     const x = rect.x + c.ix + (o.x || 0), w = Math.max(10, o.w ?? (c.width() - (o.x || 0)));
     const make = fs => new fabric.Textbox(String(str), { left: x, top: c.y, width: w, fontFamily: o.font || F.body, fontSize: fs, fill: o.fill || c.ink,
       fontWeight: o.weight || 'normal', fontStyle: o.italic ? 'italic' : 'normal', textAlign: o.align || 'left', lineHeight: o.lh || 1.25, charSpacing: o.spacing || 0, splitByGrapheme: false, objectCaching: false });
-    let fs = pt(size), t = make(fs);
+    let fs = pt(legible(size)), t = make(fs);
     // Fabric widens a Textbox to fit its longest word; shrink the type instead so nothing leaves the panel.
     for (let k = 0; k < 12 && t.width > w + 1 && fs > 6; k++) { fs *= .9; t = make(fs); }
     c.objs.push(t);
@@ -4994,7 +5024,7 @@ function brochureBuildSection(kind, rect, cat, variant, panel) {
   const dark = variant === 'bold' && ['cover', 'coverL', 'coverR', 'back', 'flap'].includes(kind);
   const base = Math.min(1.25, Math.max(.6, rect.w / (82 * BROCHURE_PX_PER_MM)));
   let built = null;
-  for (const shrink of [1, .92, .84, .76, .68, .6, .52]) {
+  for (const shrink of [1, .94, .88, .82, .76, .7, .64, .58]) {
     const slots = [], c = brochureFlow(rect, cat, dark, shrink, base, slots);
     BROCHURE_SECTIONS[kind](c, cat.d);
     built = { c, slots, fits: c.used() <= rect.h + 2 };
@@ -5191,6 +5221,7 @@ function brochureFaceCanvas(face, { multiplier = 1, area = 'trim' } = {}) {
   try { return canvas.toCanvasElement(multiplier, region); }
   finally { objects.forEach((o, i) => { o.visible = saved[i]; }); canvas.requestRenderAll(); }
 }
+const brochurePreviewMultiplier = layout => clamp(4096 / Math.max(layout.trimPx.w, layout.trimPx.h), 1, 2.5);   // sharper preview artwork, capped so big sheets stay light
 const brochureBlobUrl = c => new Promise(resolve => c.toBlob(b => resolve(b ? URL.createObjectURL(b) : ''), 'image/png'));
 
 /* ---- Stage 5: preview dialog ---- */
@@ -5228,7 +5259,7 @@ async function openBrochurePreview(invoker, view) {
   $('#brochurePreviewClose').focus({ preventScroll: true });
   await sleep(30);
   try {
-    const urls = {}; for (const face of ['outside', 'inside']) urls[face] = await brochureBlobUrl(brochureFaceCanvas(face, { multiplier: 1, area: 'trim' }));
+    const urls = {}; for (const face of ['outside', 'inside']) urls[face] = await brochureBlobUrl(brochureFaceCanvas(face, { multiplier: brochurePreviewMultiplier(layout), area: 'trim' }));
     if (token !== brochurePV.token) { Object.values(urls).forEach(u => URL.revokeObjectURL(u)); return; }
     brochurePV.urls = urls; renderBrochurePreview();
   } catch (e) { console.error(e); $('#bpStage').innerHTML = '<p class="bp-wait">The preview could not be drawn. Close this and try again.</p>'; }
@@ -5381,7 +5412,6 @@ function brochurePreflight(layout, plan) {
   else if (!plan.bleedMm) out.push('Bleed is switched off for this export; the artwork is cut exactly at the trim edge.');
   if (plan.scale.capped) out.push(`This sheet is very large, so the export is limited to about ${plan.scale.dpi} DPI.`);
   else if (plan.dpi < 300) out.push(`Exporting at ${plan.dpi} DPI; 300 DPI is recommended for print.`);
-  out.push('Output is RGB raster artwork. It is not CMYK, not PDF/X and carries no ICC profile; ask your printer whether they need conversion.');
   return out;
 }
 const BROCHURE_DUPLEX_ADVICE = 'Print double-sided, flipping on the short edge';
@@ -5452,6 +5482,26 @@ function brochureSvgFor(layout, face, plan) {
   try { return canvas.toSVG({ viewBox: region, width: plan.artW.toFixed(2) + 'mm', height: plan.artH.toFixed(2) + 'mm' }); }
   finally { objects.forEach((o, i) => { o.visible = saved[i][0]; if (saved[i][1] === undefined) delete o.excludeFromExport; else o.excludeFromExport = saved[i][1]; }); canvas.requestRenderAll(); }
 }
+
+/* Minimal store-only ZIP writer (no dependency): bundles a brochure's several files into ONE download. */
+const ZIP_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const zipCrc32 = u8 => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = ZIP_CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+async function buildZipBlob(files) {   // files: [{ filename, blob }]
+  const enc = new TextEncoder(), parts = [], central = []; let offset = 0;
+  const d = new Date(), dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  for (const f of files) {
+    const data = new Uint8Array(await f.blob.arrayBuffer()), name = enc.encode(f.filename), crc = zipCrc32(data);
+    const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh.buffer, name, data);
+    const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, offset, true);
+    central.push(ch.buffer, name); offset += 30 + name.length + data.length;
+  }
+  const cdSize = central.reduce((a, b) => a + (b.byteLength ?? b.length), 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+}
 async function exportBrochure(fmtName, options = {}) {
   const layout = getBrochureLayout(); if (!layout) throw new Error('Set up the brochure format before exporting.');
   const plan = brochureExportPlan(layout, { ...options, format: fmtName }), name = safeName(), files = [];
@@ -5476,9 +5526,14 @@ async function exportBrochure(fmtName, options = {}) {
       }
     }
     if (options.guideRef) { showBusy('Building fold-guide reference…', 85); files.push({ blob: await brochureBuildReferencePdf(layout, plan), mime: 'application/pdf', filename: `${name}-fold-guide-reference.pdf` }); }
+    if (files.length > 1) {   // one download instead of several: no "allow multiple downloads" prompt
+      showBusy('Packaging files…', 92);
+      const zip = await buildZipBlob(files);
+      files.length = 0; files.push({ blob: zip, mime: 'application/zip', filename: `${name}-brochure-print-files.zip` });
+    }
     hideBusy();
-    for (let i = 0; i < files.length; i++) { download(files[i].blob, files[i].filename); if (i < files.length - 1) await sleep(450); }
-    toast(files.length > 1 ? `Exported ${files.length} files (${files.map(f => f.filename).join(', ')}). If your browser asks, allow multiple downloads.` : `Exported ${files[0].filename}`, 'ok');
+    download(files[0].blob, files[0].filename);
+    toast(`Exported ${files[0].filename}`, 'ok');
     if (S.embedded) for (const f of files) await sendToMarketplace(f.blob, f.mime, f.filename, fmtName);
   } catch (e) {
     console.error(e); hideBusy(); canvas.requestRenderAll();
@@ -5501,7 +5556,10 @@ function updateBrochureStudio(format) {
   $('#studioBrochureMarksWrap').hidden = !isPdf; $('#studioBrochureBleedWrap').hidden = layout.bleedMm <= 0;
   const plan = brochureExportPlan(layout, { format, sides: $('#studioBrochureSides').value, bleed: $('#studioBrochureBleed').checked, dpi: Number($('#studioDpi').value) || 300, marks: $('#studioBrochureMarks').checked });
   const pre = $('#flyerPreflight'); pre.hidden = false;
-  pre.innerHTML = `<strong>Brochure print checks</strong><ul>${brochurePreflight(layout, plan).map(item => `<li>${esc(item)}</li>`).join('')}</ul>`;
+  const checks = brochurePreflight(layout, plan);   // advice only: never blocks the export, collapsed by default
+  pre.innerHTML = checks.length
+    ? `<details class="export-checks"><summary>Print tips (${checks.length}) — optional</summary><ul>${checks.map(item => `<li>${esc(item)}</li>`).join('')}</ul></details>`
+    : '<p class="export-checks-ok">Ready to print.</p>';
   const n = plan.sides.length, mm = v => v.toFixed(1);
   $('#studioCanvasSize').textContent = `${layout.canvas.w} × ${layout.canvas.h} px (sheet + bleed)`;
   $('#studioOutputSize').textContent = isPdf ? `${mm(plan.pageW)} × ${mm(plan.pageH)} mm page · ${n} page${n > 1 ? 's' : ''} (Outside first)`
@@ -5509,7 +5567,7 @@ function updateBrochureStudio(format) {
   $('#studioPrintSize').textContent = `${brochureFmtLen(layout.sheet.w, unit)} × ${brochureFmtLen(layout.sheet.h, unit)} trim${plan.bleedMm ? ` + ${plan.bleedMm} mm bleed` : ''}${isSvg ? '' : ` · ${plan.scale.dpi} DPI`}`;
   $('#studioBackground').textContent = 'Paper colour and artwork backgrounds included';
   note.textContent = (isPdf ? `Print PDF at the real physical size: page 1 is the Outside, page 2 the Inside${plan.marks ? ', with crop marks and fold marks outside the bleed' : ''}. ` : isSvg ? 'One SVG per side at the real physical size. ' : 'One image per side, cropped to the trim' + (plan.bleedMm ? ' plus bleed' : '') + '. ')
-    + `${BROCHURE_DUPLEX_ADVICE}. Fold lines, safe margins and other guides are never included` + ($('#studioBrochureGuideRef').checked ? ', except in the separate reference file you asked for.' : '.');
+    + (plan.sides.length > 1 && !isPdf || $('#studioBrochureGuideRef').checked ? 'Several files are packed into one ZIP. ' : '') + `${BROCHURE_DUPLEX_ADVICE}. Fold lines, safe margins and other guides are never included` + ($('#studioBrochureGuideRef').checked ? ', except in the separate reference file you asked for.' : '.');
   void raster;
 }
 

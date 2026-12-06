@@ -18,8 +18,6 @@
   // Keep identical to the query in responsive.css.
   const MQ = window.matchMedia('(max-width:900px), (max-height:520px) and (pointer:coarse)');
   const COARSE = window.matchMedia('(pointer:coarse)');
-  // Keep undo/redo in the header on tablet-sized mobile layouts.
-  const COMPACT_HEADER = window.matchMedia('(max-width:560px)');
 
   /* 1. Bottom navigation and sheets. */
   let open = null;
@@ -157,7 +155,6 @@
   const moves = [
     ['#projectName', '#mmName'], ['#sizeSelect', '#mmSize'],
     ['#btnZoomOut', '#mmZoom'], ['#zoomLabel', '#mmZoom'], ['#btnZoomIn', '#mmZoom'], ['#btnFit', '#mmZoom'],
-    ['#btnUndo', '#mmFiles', 'Undo'], ['#btnRedo', '#mmFiles', 'Redo'],
     ['#btnNew', '#mmFiles', 'New design'], ['#btnDownloadProject', '#mmFiles', 'Download project']
   ].map(([sel, target, label]) => {
     const el = $(sel);
@@ -172,9 +169,8 @@
     moves.forEach(({ el, ph, target }) => {
       const destination = $(target);
       if (!destination) return;
-      const isHistoryAction = el.id === 'btnUndo' || el.id === 'btnRedo';
-      const moveToMore = MQ.matches && (!isHistoryAction || COMPACT_HEADER.matches);
-      if (moveToMore) destination.appendChild(el);
+      // Undo and Redo are not in `moves`: they always stay in the top bar on every screen size.
+      if (MQ.matches) destination.appendChild(el);
       else if (ph.parentNode) ph.parentNode.insertBefore(el, ph.nextSibling);
     });
   }
@@ -204,9 +200,6 @@
     scheduleFit();
   }
   MQ.addEventListener ? MQ.addEventListener('change', onBreakpoint) : MQ.addListener(onBreakpoint);
-  // MQ remains true from phone through tablet; this second breakpoint moves
-  // undo/redo back into the top bar when there is enough horizontal room.
-  COMPACT_HEADER.addEventListener ? COMPACT_HEADER.addEventListener('change', onBreakpoint) : COMPACT_HEADER.addListener(onBreakpoint);
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && (open || more.classList.contains('open'))) {
       setSheet(null);

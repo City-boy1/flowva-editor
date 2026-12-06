@@ -235,18 +235,14 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
   #workspaceContextName { font-size:9px; line-height:1.2; }
   #workspaceContextPreset { font-size:8px; line-height:1.2; }
 
-  /* Phone: history actions live in More. Tablet portrait: show them inline. */
-  #topbar > #btnUndo, #topbar > #btnRedo { display:none; }
-  @media (min-width:561px) and (max-width:900px) {
-    #topbar > #btnUndo, #topbar > #btnRedo {
-      display:inline-flex; flex:0 0 36px; width:36px; min-width:36px;
-      height:36px; padding:0; align-items:center; justify-content:center;
-    }
-    #topbar .workspace-context { flex:0 1 124px; margin-right:auto; }
-    #topbar > #btnSave { margin-left:0; }
+  /* Undo and Redo stay in the top bar on every phone and tablet width; they are the most-used actions. */
+  #topbar > #btnUndo, #topbar > #btnRedo {
+    display:inline-flex; flex:0 0 36px; width:36px; min-width:36px;
+    height:36px; padding:0; align-items:center; justify-content:center;
   }
+  #topbar .workspace-context { flex:0 1 124px; margin-right:auto; }
 
-  #topbar > #btnSave { flex:0 0 36px; width:36px; min-width:36px; height:36px; margin-left:auto; }
+  #topbar > #btnSave { flex:0 0 36px; width:36px; min-width:36px; height:36px; margin-left:0; }
   #topbar > #moreBtn {
     flex:0 0 36px; width:36px; min-width:36px; height:36px;
   }
@@ -287,7 +283,31 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
     #topbar .workspace-context { flex-basis:72px; max-width:96px; }
     #topbar .workspace-context span { font-size:7px; }
     #topbar { gap:2px; }
+    #topbar > #btnUndo, #topbar > #btnRedo { flex-basis:33px; width:33px; min-width:33px; }
   }
+}
+
+/* More menu, tidied now that Undo/Redo live in the top bar: labelled sections, tile buttons for project actions. */
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  #moreMenu #mmName::before, #moreMenu #mmSize::before, #moreMenu .mm-files::before {
+    display:block; margin:0 0 5px 2px; font-size:11px; font-weight:700; letter-spacing:.04em;
+    text-transform:uppercase; color:var(--muted,#858195);
+  }
+  #moreMenu #mmName::before { content:'Design name'; }
+  #moreMenu #mmSize::before { content:'Canvas size'; }
+  #moreMenu .mm-zoom { flex-wrap:wrap; }
+  #moreMenu .mm-zoom::before {
+    content:'Zoom'; flex:0 0 100%; margin:0 0 1px 2px; font-size:11px; font-weight:700;
+    letter-spacing:.04em; text-transform:uppercase; color:var(--muted,#858195);
+  }
+  #moreMenu .mm-files { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  #moreMenu .mm-files::before { content:'Project'; grid-column:1 / -1; margin-bottom:0; }
+  #moreMenu .mm-files .icon-btn {
+    flex-direction:column; justify-content:center; gap:5px; height:auto; min-height:64px;
+    padding:10px 6px; border:1px solid var(--line); border-radius:12px; text-align:center;
+  }
+  #moreMenu .mm-files .icon-btn::after { font-size:12px; font-weight:600; line-height:1.15; }
+  #moreMenu .mm-files .icon-btn svg { width:20px; height:20px; }
 }
 
 /* Keep the cloud-save label compact on narrow screens. */

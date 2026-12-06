@@ -796,7 +796,7 @@ body:not(.brochure-active) .brochure-only,body:not(.brochure-active) #brochureQu
 .brochure-quick button:focus-visible,.brochure-quick select:focus-visible,.bq-faces button:focus-visible{outline:2px solid #6c5ce7;outline-offset:2px}
 
 /* ---- Phones (<=760px): no Brochure tab; the same controls float, collapse and drag like the precision toolbar ---- */
-.brochure-float{position:absolute;z-index:1000;top:10px;left:56px;display:flex;flex-direction:column;width:min(340px,calc(100% - 12px));max-height:calc(100% - 20px);background:rgba(255,255,255,.97);border:1px solid rgba(45,52,54,.12);border-radius:12px;box-shadow:0 6px 22px rgba(30,30,50,.16);overflow:hidden;touch-action:pan-y}
+.brochure-float{position:absolute;z-index:1000;top:10px;left:56px;display:flex;flex-direction:column;width:min(300px,calc(100% - 12px));max-height:min(46%,330px);background:rgba(255,255,255,.97);border:1px solid rgba(45,52,54,.12);border-radius:12px;box-shadow:0 6px 22px rgba(30,30,50,.16);overflow:hidden;touch-action:pan-y}
 .brochure-float[hidden]{display:none!important}
 .brochure-float-head{display:flex;align-items:center;gap:8px;padding:5px;flex:none}
 .brochure-float-grip{display:grid;place-items:center;width:28px;height:30px;flex:none;border:0;border-radius:7px;background:#efecff;color:#4c3adc;cursor:grab;touch-action:none}
@@ -813,3 +813,55 @@ body:not(.brochure-active) #brochureFloat{display:none!important}
 /* Quick repeated taps on brochure controls must not trigger the browser's double-tap page zoom */
 #brochureBar,#brochureBar *,#brochureFloat button,#brochureFloat select,#brochureQuick,#brochureQuick *,.rail-btn{touch-action:manipulation}
 #brochureFloat .brochure-float-grip{touch-action:none}
+/* Brochure: roomier stage for the preview so artwork text is readable; compact floating toolbar on phones */
+.bp-stage{height:min(64vh,680px)}
+@media(max-width:700px){.bp-stage{height:min(52vh,460px)}}
+
+.export-checks{font-size:12px;color:#4b4763}.export-checks summary{cursor:pointer;font-weight:600;color:#5a4fd6;padding:4px 0}
+.export-checks ul{margin:6px 0 0;padding-left:18px}.export-checks li{margin:3px 0}
+.export-checks-ok{margin:0;font-size:12px;color:#2e7d4f;font-weight:600}
+
+/* Phones (<= 900px): professional floating Brochure dock.
+   One slim row: [handle] [Outside|Inside] [panel chips] [Preview] [More]. Everything else lives in the More popover.
+   Same #brochureBar element and listeners; the secondary buttons are moved into #brochureMorePop by JS. */
+.brochure-more-btn,.brochure-more-pop{display:none}
+@media(max-width:900px){
+  .brochure-float:not(.is-collapsed){left:8px!important;right:8px;top:auto!important;bottom:8px;width:auto;max-height:none;flex-direction:row;align-items:center;overflow:visible;border-radius:16px;background:rgba(255,255,255,.98);backdrop-filter:blur(8px);box-shadow:0 8px 28px rgba(30,25,70,.2),0 0 0 1px rgba(108,92,231,.14)}
+  .brochure-float.is-collapsed{top:auto;bottom:8px;left:8px;width:44px;height:44px;max-height:44px;border-radius:14px;box-shadow:0 6px 18px rgba(30,25,70,.22)}
+  .brochure-float.is-collapsed .brochure-float-head{padding:7px}
+  .brochure-float-head{padding:6px 2px 6px 6px}.brochure-float-title{display:none}
+  .brochure-float-grip{width:32px;height:36px;border-radius:10px}
+  #brochureFloat .brochure-float-body{flex:1 1 auto;min-width:0;padding:6px 6px 6px 2px;overflow:visible}
+  #brochureFloat .brochure-bar{display:block;position:static;gap:0}
+  #brochureFloat #brochureMain:not([hidden]){display:block}
+  #brochureFloat .brochure-row:not(.brochure-row-info){display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0}
+  #brochureFloat .brochure-row-info{display:none}
+  #brochureFloat .brochure-faces{flex:none;width:auto;padding:2px;gap:2px;background:#f1effc;border:0;border-radius:11px}
+  #brochureFloat .brochure-faces button{flex:none;min-height:32px;padding:4px 10px;border:0;border-radius:9px;background:transparent;font-size:12px;font-weight:600;color:#4b4763}
+  #brochureFloat .brochure-faces button.is-active{background:#6c5ce7;color:#fff;box-shadow:0 1px 4px rgba(108,92,231,.4)}
+  #brochureFloat .brochure-panels{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:5px;padding:2px;scrollbar-width:none;scroll-snap-type:x proximity;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 8px,#000 calc(100% - 14px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 8px,#000 calc(100% - 14px),transparent 100%)}
+  #brochureFloat .brochure-panels::-webkit-scrollbar{display:none}
+  #brochureFloat .brochure-chip{flex:none;min-width:0;white-space:nowrap;min-height:32px;padding:4px 11px;font-size:12px;font-weight:600;border-radius:16px;scroll-snap-align:center}
+  #brochureFloat .brochure-chip>:not(:first-child){display:none}
+  #brochureFloat .brochure-top-actions{flex:none;flex-wrap:nowrap;gap:4px}
+  #brochureFloat .brochure-top-actions>button{flex:none}
+  #brochureFloat #brochurePreviewBtn,#brochureFloat .brochure-more-btn{width:38px;height:38px;min-height:38px;padding:0;justify-content:center;border-radius:11px}
+  #brochureFloat #brochurePreviewBtn span{display:none}
+  #brochureFloat #brochurePreviewBtn{background:#6c5ce7;border-color:#6c5ce7;color:#fff}
+  #brochureFloat .brochure-more-btn{display:inline-flex;align-items:center;border:1px solid var(--line);background:#fff;color:#39334f}
+  #brochureFloat .brochure-more-btn[aria-expanded="true"]{background:#efecff;border-color:#6c5ce7;color:#4c3adc}
+  #brochureFloat .brochure-more-btn svg{width:18px;height:18px}
+  #brochureFloat #brochurePreviewBtn svg{width:18px;height:18px}
+  /* More popover: a card under the dock with a tidy tile grid */
+  #brochureFloat .brochure-more-pop:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;position:absolute;bottom:calc(100% + 8px);top:auto;left:0;right:0;max-height:min(52vh,340px);overflow-y:auto;padding:10px;background:rgba(255,255,255,.98);border-radius:16px;box-shadow:0 10px 30px rgba(30,25,70,.22),0 0 0 1px rgba(108,92,231,.14);overscroll-behavior:contain}
+  #brochureFloat .brochure-more-pop>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:6px 2px;width:100%;max-width:none;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:11px;font-weight:600;line-height:1.15;text-align:center;color:#39334f}
+  #brochureFloat .brochure-more-pop>button.is-active{background:#efecff;border-color:#6c5ce7;color:#4c3adc}
+  #brochureFloat .brochure-more-pop>button svg{width:18px;height:18px}
+  #brochureFloat .brochure-more-pop #brochureGuideOptions::after{content:"Guide options";font-size:11px}
+  #brochureFloat .brochure-more-pop #brochureInfo{grid-column:1/-1;font-size:12px;color:#4b4763;padding:0 2px 4px;border-bottom:1px solid var(--line)}
+  #brochureFloat .brochure-more-pop #brochureCopyTarget{grid-column:span 3;min-height:40px;width:100%;max-width:none;border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:12px}
+  #brochureFloat .brochure-more-pop #brochureCopyBtn{min-height:40px;flex-direction:row;gap:5px}
+  #brochureFloat .brochure-more-pop #brochureGuideMenu:not([hidden]){grid-column:1/-1;position:static;width:auto;margin:2px 0 0;max-height:none;box-shadow:none}
+  #brochureFloat .brochure-legacy:not([hidden]){display:flex;align-items:center;gap:8px;font-size:11px;padding:2px 4px}
+}
+@media(max-width:380px){#brochureFloat .brochure-faces button i,#brochureFloat .brochure-faces button svg{display:none}#brochureFloat .brochure-faces button{padding:4px 8px}}
