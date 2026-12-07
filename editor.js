@@ -46,7 +46,7 @@ const COLORS = { purple: '#6C5CE7', dark: '#2D3436', light: '#F8F9FA' };
 const BLANK_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 // Custom properties we add to every object (saved in JSON, used by timeline/layers)
 const PROPS = ['fvCredit','fvId','fvName','fvType','fvStart','fvEnd','fvAnim','fvLocked','fvFontData','fvShadowPreset',
-               'fvBusinessCardSide','fvLayerVisible','fvOriginalImageWidth','fvOriginalImageHeight','fvCropScaleX','fvCropScaleY','fvCropAppliedScaleX','fvCropAppliedScaleY','fvImageMask','fvImageAdjustments','fvTextEffectPreset','fvTextEffectOriginalFill','fvTextEffectOriginalStroke','fvTextEffectOriginalStrokeWidth','fvTextEffectOriginalShadow','fvIsCanvasBackground','fvFramePlaceholder','fvBrochureSection','fvBrochureTemplate','fvBrochureBg','fvFrameMask','fvFrameWidth','fvFrameHeight','fvPhotoFrameGroup','fvPhotoFrameKind','fvDuotone','fvFlyerBlock','fvPosterBlock','fvPosterLayeredSubject','fvPosterSubjectPlaceholder','fvQrConfig','fvQrVector','fvQrModuleCount','fvInvitationField',
+               'fvBusinessCardSide','fvLayerVisible','fvOriginalImageWidth','fvOriginalImageHeight','fvCropScaleX','fvCropScaleY','fvCropAppliedScaleX','fvCropAppliedScaleY','fvImageMask','fvImageAdjustments','fvTextEffectPreset','fvTextEffectOriginalFill','fvTextEffectOriginalStroke','fvTextEffectOriginalStrokeWidth','fvTextEffectOriginalShadow','fvIsCanvasBackground','fvFramePlaceholder','fvBrochureSection','fvBrochureTemplate','fvBrochureBg','fvFrameMask','fvFrameWidth','fvFrameHeight','fvPhotoFrameGroup','fvPhotoFrameKind','fvDuotone','fvFlyerBlock','fvPosterBlock','fvPosterLayeredSubject','fvPosterSubjectPlaceholder','fvQrConfig','fvQrVector','fvQrModuleCount','fvInvitationField','fvLhRole','fvLhPage','fvLhField','fvLhSep','fvLhHidden','fvLhBrandField','fvLhBrandRole','fvLhBrandProp','fvLhLogo','fvLhPageNum','fvLhTpl','fvLhJoin','fvLhStart','fvLhWm','fvLhPat','fvLhZoneFill',
                'lockMovementX','lockMovementY','lockRotation','lockScalingX','lockScalingY','hasControls'];
 
 const $  = (s, r = document) => r.querySelector(s);
@@ -97,6 +97,10 @@ const BROCHURE_GUIDE_DEFAULTS = { bleed: true, panels: true, folds: true, safe: 
 let brochureGuideOpts = { ...BROCHURE_GUIDE_DEFAULTS };
 try { const saved = JSON.parse(localStorage.getItem('flowva_brochure_guides_v1') || 'null'); if (saved && typeof saved === 'object') Object.keys(BROCHURE_GUIDE_DEFAULTS).forEach(k => { if (typeof saved[k] === 'boolean') brochureGuideOpts[k] = saved[k]; }); } catch { /* storage unavailable: defaults */ }
 let brochureLayoutCache = null;
+// Letterhead (section 15): null outside the Letterhead preset. Declared here so history/restore code that runs early can read it.
+let letterDoc = null;
+let lhView = { page: 1, mode: 'letter', zone: 'hdr1' };       // page shown; mode = letter | stationery
+let lhBusy = false, lhLastSig = '', lhCheckTimer = 0;
 let qrDialogReturnFocus = null;
 let exportStudioReturnFocus = null;
 let invitationEventData = { type: 'Wedding', title: '', host: '', names: '', date: '', time: '', venue: '', address: '', dressCode: '', additional: '', rsvpEnabled: false, rsvpUrl: '' };
@@ -177,7 +181,8 @@ function fitZoom() {
   // produces a wrong zoom that stays until the next tap. The ResizeObserver below re-fits once it has a real size.
   if (scroller.clientWidth < 80 || scroller.clientHeight < 80) return;
   const pad = window.innerWidth <= 900 ? 24 : 90;      // less empty margin on phones
-  const aw = scroller.clientWidth - pad, ah = scroller.clientHeight - pad;
+  const reserve = isLetterheadActive() && letterDoc ? 68 : 0;   // room under the page for the Letterhead page bar, so it never covers the footer
+  const aw = scroller.clientWidth - pad, ah = scroller.clientHeight - pad - reserve;
   setZoom(Math.min(aw / canvas.getWidth(), ah / canvas.getHeight(), 1.5));
   S.fitZoom = S.zoom;                                  // remember what "fitted" looked like
   scroller.scrollLeft = 0; scroller.scrollTop = 0;     // a fitted sheet is fully visible; never leave it scrolled to a corner
@@ -370,6 +375,7 @@ canvas.on('object:added', e => {
     else if (!o.fvBusinessCardSide) o.fvBusinessCardSide = 'front';
     if (o.fvLayerVisible == null) o.fvLayerVisible = true;
   }
+  if (isLetterheadActive()) lhTagNewObject(o);
   o.fvName = defaultName(o);
   commit();
 });
@@ -419,6 +425,7 @@ function snapshot() {
     ...(activeCreatePreset?.id === 'business-card' ? { businessCardActiveSide: activeBusinessCardSide } : {}),
     ...(activeCreatePreset?.id === 'invitation' ? { invitationActiveSide: activeInvitationSide, invitationEventData: { ...invitationEventData } } : {}),
     ...(activeCreatePreset?.id === 'brochure-page' && brochureDoc ? { brochure: { ...brochureDoc, activeSide: activeBrochureSide, activePanel: activeBrochurePanelId } } : {}),
+    ...(isLetterheadActive() && letterDoc ? { letterhead: { doc: JSON.parse(JSON.stringify(letterDoc)), view: { ...lhView } } } : {}),
     removedCustomFonts: [...removedCustomFonts],
   };
   return json;
@@ -427,6 +434,7 @@ function snapshot() {
 function setSaveStatus() {}
 function commit() {
   if (S.restoring) return;
+  if (letterDoc) lhScheduleCheck();
   S.dirty = true;
   if (editorReadyForEdits && !S.restoring) hasUserChanges = true;
   setSaveStatus('Unsaved changes', 'pending');
@@ -484,6 +492,10 @@ function restore(json, done) {
   brochureLayoutCache = null;
   activeBrochureSide = savedBrochure?.activeSide === 'inside' ? 'inside' : 'outside';
   activeBrochurePanelId = typeof savedBrochure?.activePanel === 'string' ? savedBrochure.activePanel : null;
+  // Letterhead document (stationery, margins, fields, brand, body text): absent in other presets and in plain legacy projects.
+  const savedLetter = json?.flowva?.letterhead;
+  letterDoc = savedLetter?.doc && typeof savedLetter.doc === 'object' ? lhNormalizeDoc(savedLetter.doc) : null;
+  lhView = letterDoc ? { page: Math.max(1, Number(savedLetter?.view?.page) || 1), mode: savedLetter?.view?.mode === 'stationery' ? 'stationery' : 'letter', zone: ['hdr1','hdrN','ftr','bg'].includes(savedLetter?.view?.zone) ? savedLetter.view.zone : 'hdr1' } : { page: 1, mode: 'letter', zone: 'hdr1' };
   S.restoring = true;
   canvas.discardActiveObject();
   canvas.loadFromJSON(json, async () => {
@@ -513,6 +525,7 @@ function restore(json, done) {
     if (json.size && (json.size.w !== canvas.getWidth() || json.size.h !== canvas.getHeight())) resizeCanvas(json.size.w, json.size.h);
     if (json.duration) { tl.duration = json.duration; $('#durInput').value = json.duration; }
     S.restoring = false;
+    if (letterDoc) lhAfterRestore();
     applyBusinessCardSideVisibility();
     canvas.requestRenderAll(); refreshUI(); renderProps(); renderBusinessCardSideControls(); done && done();
   }, (o, obj) => {
@@ -2698,7 +2711,7 @@ function paste() {
 function align(kind) {
   const o = canvas.getActiveObject(); if (!o) return; const r = o.getBoundingRect(true, true), W = canvas.getWidth(), H = canvas.getHeight();
   // Brochure: align within the safe area of the panel the object is in, not the whole sheet.
-  const frame = brochureAlignFrame(o) || { x: 0, y: 0, w: W, h: H };
+  const frame = brochureAlignFrame(o) || lhAlignFrame(o) || { x: 0, y: 0, w: W, h: H };
   const d = { left: [frame.x - r.left, 0], center: [frame.x + frame.w / 2 - (r.left + r.width / 2), 0], right: [frame.x + frame.w - (r.left + r.width), 0],
               top: [0, frame.y - r.top], middle: [0, frame.y + frame.h / 2 - (r.top + r.height / 2)], bottom: [0, frame.y + frame.h - (r.top + r.height)] }[kind];
   o.set({ left: o.left + d[0], top: o.top + d[1] }); o.setCoords(); canvas.requestRenderAll(); canvas.fire('object:modified', { target: o }); syncFields();
@@ -3103,6 +3116,7 @@ function resetDuotoneOnImage(obj){
 function renderProps() {
   renderTextEffectPanel();
   const el = $('#propsPanel'), o = canvas.getActiveObject();
+  if (!o && isLetterheadActive() && letterDoc) { el.innerHTML = lhPropsSummary(); return icons(); }
   if (!o && isBrochureActive() && brochureDoc) {
     // The sheet size comes from the brochure setup; a free Width/Height box would break the panel geometry.
     const l = getBrochureLayout();
@@ -3328,7 +3342,7 @@ $('#sizeSelect').onchange = e => { if (e.target.value === 'custom') return; cons
 let layerItems = [];
 function renderLayers() {
   const list = $('#layersList'), allObjects = canvas.getObjects();
-  const objs = (currentTwoSidedPreset() ? allObjects.filter(o => (o.fvBusinessCardSide || 'front') === currentDesignSide()) : allObjects).slice().reverse();
+  const objs = (letterDoc && isLetterheadActive() ? allObjects.filter(lhObjectInEditSet) : currentTwoSidedPreset() ? allObjects.filter(o => (o.fvBusinessCardSide || 'front') === currentDesignSide()) : allObjects).slice().reverse();
   const act = canvas.getActiveObjects();
   layerItems = objs;
   list.innerHTML = objs.length ? objs.map((o, i) => `<li class="layer ${act.includes(o) ? 'active' : ''}" data-i="${i}"><i data-lucide="${typeIcon(o)}"></i>
@@ -3826,6 +3840,8 @@ function flyerPreflightWarnings(dpi) {
 }
 
 async function exportAs(fmtName, options = {}) {
+  // Letterhead: every page is exported (or the current one), with stationery, watermark and page numbers for that page.
+  if (isLetterheadActive() && letterDoc && ['png', 'jpg', 'webp', 'svg', 'pdf'].includes(fmtName)) return exportLetterhead(fmtName, options);
   // Fold-aware brochures have their own print-aware export (trim + bleed, Outside/Inside pages, marks).
   if (isBrochureActive() && brochureDoc && ['png', 'jpg', 'webp', 'svg', 'pdf'].includes(fmtName)) return exportBrochure(fmtName, options);
   try {
@@ -3965,6 +3981,8 @@ function updateStudioSummary() {
     $('#studioOutputSize').textContent += ' · 2 pages';
     $('#studioPrintSize').textContent += ' per side';
   }
+  if (isLetterheadActive() && letterDoc) updateLetterheadStudio(format);
+  else { const lf = $('#letterExportFields'); if (lf) lf.hidden = true; }
   if (isBrochureActive()) updateBrochureStudio(format);
   else { const bf = $('#brochureExportFields'); if (bf) bf.hidden = true; const dl = $('#pdfDpiField span'); if (dl) dl.textContent = 'PDF print resolution'; }
   icons();
@@ -4001,10 +4019,13 @@ $('#closeExportStudio').onclick = closeExportStudio;
 $('#cancelExportStudio').onclick = closeExportStudio;
 exportStudio.addEventListener('click', e => { if (e.target === exportStudio) closeExportStudio(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !exportStudio.hidden) closeExportStudio(); });
-['studioFormat','studioWidth','studioQuality','studioTransparent','studioDpi','studioBusinessCardBothSides','studioInvitationBothSides','studioFlyerBleed','studioFlyerCropMarks','studioBrochureSides','studioBrochureBleed','studioBrochureMarks','studioBrochureGuideRef'].forEach(id => { const node = $('#'+id); if (node) node.addEventListener('input', updateStudioSummary); });
+['studioLetterPages','studioFormat','studioWidth','studioQuality','studioTransparent','studioDpi','studioBusinessCardBothSides','studioInvitationBothSides','studioFlyerBleed','studioFlyerCropMarks','studioBrochureSides','studioBrochureBleed','studioBrochureMarks','studioBrochureGuideRef'].forEach(id => { const node = $('#'+id); if (node) node.addEventListener('input', updateStudioSummary); });
 $('#studioDpi').addEventListener('change', updateStudioSummary);
 $('#runStudioExport').onclick = async () => {
   const format = $('#studioFormat').value;
+  if (isLetterheadActive() && letterDoc && format !== 'video') {
+    closeExportStudio(); await exportLetterhead(format, { dpi: Number($('#studioDpi').value) || 300, pages: $('#studioLetterPages')?.value || 'all', quality: Number($('#studioQuality').value) }); return;
+  }
   if (isBrochureActive() && brochureDoc && format !== 'video') {
     const opts = { dpi: Number($('#studioDpi').value) || 300, sides: $('#studioBrochureSides').value, bleed: !!$('#studioBrochureBleed').checked, marks: !!$('#studioBrochureMarks').checked,
       guideRef: !!$('#studioBrochureGuideRef').checked, quality: Number($('#studioQuality').value) };
@@ -4051,6 +4072,10 @@ const CREATE_CANVAS_PRESETS = Object.fromEntries(
     exportHint: preset.exportHint || '',
   }])
 );
+// Letterhead is registered here too, so the editor still works if workspaces/registry.js does not list it yet (the registry entry wins when present).
+if (workspaceRegistry?.get?.('graphic-design') && !CREATE_CANVAS_PRESETS.letterhead) CREATE_CANVAS_PRESETS.letterhead = {
+  id: 'letterhead', title: 'Letterhead', label: 'Letterhead', dimensions: 'A4 · 210 × 297 mm', width: 1240, height: 1754, timeline: false,
+  category: 'graphic-design', designProfile: 'print', recommendedExport: 'pdf', exportHint: 'Multi-page PDF, one page per sheet' };
 function resolveWorkspaceContext(workspaceId, presetId) {
   const defaultWorkspace = workspaceRegistry?.get('graphic-design') || null;
   const knownPreset = presetId ? CREATE_CANVAS_PRESETS[presetId] : null;
@@ -4080,7 +4105,7 @@ function refreshWorkspaceContextLabel() {
   const presetName = activeCreatePreset?.label || 'Custom canvas';
   const actualDimensions = `${canvas.getWidth()} × ${canvas.getHeight()} px`;
   const matchesPreset = activeCreatePreset && activeCreatePreset.width === canvas.getWidth() && activeCreatePreset.height === canvas.getHeight();
-  const dimensions = brochureContextLabel() || (matchesPreset ? activeCreatePreset.dimensions : `${actualDimensions}${activeCreatePreset ? ' · custom size' : ''}`);
+  const dimensions = brochureContextLabel() || lhContextLabel() || (matchesPreset ? activeCreatePreset.dimensions : `${actualDimensions}${activeCreatePreset ? ' · custom size' : ''}`);
   const nameNode = $('#workspaceContextName');
   const presetNode = $('#workspaceContextPreset');
   if (nameNode) nameNode.textContent = workspaceName;
@@ -5583,6 +5608,7 @@ function setCurrentDesignSide(side) {
   else activeBusinessCardSide = side;
 }
 function applyBusinessCardSideVisibility() {
+  if (isLetterheadActive() && letterDoc) { lhApplyView(); lhRenderPanel(); lhRenderDock(); return; }   // Letterhead pages use their own visibility rules
   const enabled = currentTwoSidedPreset();
   const side = currentDesignSide();
   canvas.getObjects().forEach(obj => {
@@ -5675,6 +5701,8 @@ function applyWorkspaceContext(workspaceId, presetId) {
   document.body.classList.toggle('flyer-active', activeCreatePreset?.id === 'flyer');
   document.body.classList.toggle('invitation-active', activeCreatePreset?.id === 'invitation');
   document.body.classList.toggle('brochure-active', activeCreatePreset?.id === 'brochure-page');
+  document.body.classList.toggle('letterhead-active', activeCreatePreset?.id === 'letterhead');
+  lhOnWorkspaceContext();
   if (activeCreatePreset?.id === 'brochure-page' && $('.rail-btn.active')?.dataset.panel === 'templates' && !window.__brochureTabShown && !window.matchMedia('(max-width:900px)').matches) { window.__brochureTabShown = true; $('.rail-btn[data-panel="brochure"]')?.click(); }
   document.body.classList.toggle('poster-active', activeCreatePreset?.id === 'poster');
   applyBusinessCardSideVisibility();
@@ -5778,6 +5806,1009 @@ document.addEventListener('keydown', e => {
   }
 });
 
+/* LETTERHEAD-BEGIN */
+/* ---------------------------------------------------------------
+   15. LETTERHEAD — master stationery + correspondence + multi-page flow
+   Architecture (no second editor, no second canvas):
+   • ONE Fabric canvas shows ONE page of the letter at a time. The page size comes from the Letterhead document.
+   • MASTER stationery objects (role bg / hdr1 / hdrN / ftr / wm) exist ONCE and are shown or hidden per page
+     (first-page header on page 1, continuation header on pages 2+, footer + watermark on every page). They are never copied per page.
+   • LETTER objects: correspondence fields (role "field"), the letter body (role "body": one real text box per page)
+     and anything else the user adds in Letter mode (role "content", belongs to the page it was added on).
+   • The body is stored once (letterDoc.body). A pagination pass measures the wrapped text with Fabric itself and
+     carries it onto continuation pages; the closing block follows the last line. Nothing is clipped.
+   • Mode "letter" locks every master object; mode "stationery" unlocks them and locks the letter instead.
+---------------------------------------------------------------- */
+const LH_PPM = 150 / 25.4, LH_PT = 150 / 72;     // canvas pixels per mm / per typographic point (150 DPI working resolution)
+const LH_PAPERS = {
+  A4: { label: 'A4', w: 210, h: 297 }, A5: { label: 'A5', w: 148, h: 210 },
+  Letter: { label: 'US Letter', w: 215.9, h: 279.4 }, Legal: { label: 'US Legal', w: 215.9, h: 355.6 }, Custom: { label: 'Custom' },
+};
+const LH_LIMITS = { minMm: 100, maxMm: 500 };
+const LH_MASTER = ['bg', 'hdr1', 'hdrN', 'ftr', 'wm'];
+const LH_ZONES = [
+  { id: 'hdr1', label: 'First-page header', page: 1, note: 'The top of page 1 only: usually the logo, business name and contact details. Shows page 1.' },
+  { id: 'hdrN', label: 'Continuation header', page: 2, note: 'The top of page 2 and every later page: usually something smaller, like the name and a thin line. Shows a sample page 2.' },
+  { id: 'ftr', label: 'Footer (every page)', page: null, note: 'The bottom of every page: address, website, page number.' },
+  { id: 'bg', label: 'Background (every page)', page: null, note: 'Shapes and colour bands behind everything, repeated on every page. Watermarks have their own section below.' },
+];
+function lhToday() { try { return new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } }
+const LH_FIELD_DEFS = [
+  { ph: 'Your name\nYour address\nCity, postcode', key: 'sender', label: 'Sender details', where: 'open', align: 'right', text: 'Alex Morgan\n24 Harbour Road\nCape Town, 8001' },
+  { ph: lhToday(), key: 'date', label: 'Date', where: 'open', text: '6 December 2026' },
+  { ph: 'Our ref: ', key: 'reference', label: 'Reference number', where: 'open', text: 'Our ref: AM/2026/014' },
+  { ph: 'Recipient name\nPosition', key: 'recipient', label: 'Recipient name', where: 'open', text: 'Ms. Jordan Lee\nOperations Director', gapAfter: 0 },
+  { ph: 'Company name\nStreet address\nCity, postcode', key: 'address', label: 'Recipient address', where: 'open', text: 'Brightwater Holdings\n118 Market Street\nJohannesburg, 2001', gapAfter: 7 },
+  { ph: 'Subject', key: 'subject', label: 'Subject', where: 'open', text: 'Proposal for partnership services', weight: 'bold' },
+  { ph: 'Dear …,', key: 'greeting', label: 'Greeting', where: 'open', text: 'Dear Ms. Lee,' },
+  { ph: 'Yours sincerely,', key: 'closing', label: 'Closing', where: 'close', text: 'Yours sincerely,' },
+  { key: 'signature', label: 'Signature space', where: 'close', kind: 'line' },
+  { ph: 'Your name', key: 'name', label: "Sender's name", where: 'close', text: 'Alex Morgan', weight: 'bold', gapAfter: 0 },
+  { ph: 'Your position', key: 'position', label: "Sender's position", where: 'close', text: 'Managing Director', gapAfter: 7 },
+  { ph: 'Enclosures: ', key: 'enclosures', label: 'Enclosures', where: 'close', text: 'Enclosures: Service overview; Fee schedule', gapAfter: 1.5 },
+  { ph: 'CC: ', key: 'cc', label: 'CC recipients', where: 'close', text: 'CC: Finance Department' },
+];
+const LH_SAMPLE_BODY = 'Thank you for taking the time to meet with us last week. It was a pleasure to learn more about your plans for the coming year and about the priorities your team has set.\n\nAs discussed, we would be glad to support you with a clear, practical programme of work. In summary, our proposal covers three areas: a short discovery phase, a delivery plan agreed with your team, and regular progress reviews so that everyone stays informed.\n\nThe enclosed documents set out the scope, the timeline and the fees in more detail. Please read them at your convenience and let me know if you would like to adjust anything. I am happy to arrange a call to answer questions.';
+const LH_SAMPLE_MORE = '\n\nWe would also like to explain how we normally work with new clients. Every engagement starts with a short conversation to confirm goals, constraints and the people who will be involved. We then agree a plan with clear milestones, so that you always know what is happening and what comes next.\n\nCommunication matters to us. You will have a single point of contact, a short written update at the end of each week and access to the team whenever a decision is needed. If circumstances change, we will say so early and propose options.\n\nQuality is checked at each milestone before anything is shared with you. Where the work depends on information from your side, we will list exactly what is needed and by when, so that nothing waits unnecessarily.\n\nFinally, we would be delighted to continue the conversation in person. Our offices are open Monday to Friday, and we can also visit you on site if that is easier.\n\nThank you again for your time and for considering us.';
+
+const lhChunkMem = new WeakMap();                             // body chunk -> the text it had when last laid out
+const LH_FONT_STACKS = ['Inter', 'Lato', 'Open Sans', 'Cabin', 'Roboto Slab', 'EB Garamond', 'Liberation Serif', 'DejaVu Serif'];
+
+function isLetterheadActive() { return activeCreatePreset?.id === 'letterhead'; }
+function lhDefaultDoc() {
+  return {
+    v: 1, paper: 'A4', orientation: 'portrait', custom: { w: 210, h: 297 },
+    margins: { top: 15, right: 22, bottom: 12, left: 22 },
+    headerFirstMm: 46, headerContMm: 24, contHeader: true, footerMm: 22, gapMm: 8,
+    fieldGapMm: 4.5, signatureMm: 16,
+    pageNum: { on: true, fmt: 'Page {n} of {N}', skipFirst: true },
+    fields: Object.fromEntries(LH_FIELD_DEFS.map(f => [f.key, !['sender', 'enclosures', 'cc'].includes(f.key)])),
+    body: LH_SAMPLE_BODY,
+    type: { fontFamily: 'Inter', fontSize: round(10.5 * LH_PT, 2), lineHeight: 1.5, fill: '#1f2430', textAlign: 'left', fontWeight: 'normal', fontStyle: 'normal', charSpacing: 0 },
+    brand: { primary: '#1e3a8a', secondary: '#64748b', accent: '#c9a227' },
+    info: { name: 'Northwind & Partners', slogan: 'Clear advice. Steady progress.', address: '24 Harbour Road, Cape Town, 8001', phone: '+27 21 555 0142', email: 'hello@northwind.example', website: 'www.northwind.example', social: '@northwindpartners' },
+    wm: { on: false, kind: 'text', text: 'CONFIDENTIAL', opacity: 0.07, size: 70, angle: -30, place: 'diagonal', firstOnly: false },
+    pattern: { kind: 'none', color: '#94a3b8', opacity: 0.18 },
+    template: null, guides: true,
+  };
+}
+function lhNormalizeDoc(raw) {
+  const base = lhDefaultDoc(), d = { ...base, ...(raw || {}) };
+  ['custom', 'margins', 'pageNum', 'fields', 'type', 'brand', 'info', 'wm', 'pattern'].forEach(k => { d[k] = { ...base[k], ...((raw && raw[k]) || {}) }; });
+  if (!LH_PAPERS[d.paper]) d.paper = 'A4';
+  if (d.orientation !== 'landscape') d.orientation = 'portrait';
+  d.custom.w = clamp(Number(d.custom.w) || 210, LH_LIMITS.minMm, LH_LIMITS.maxMm); d.custom.h = clamp(Number(d.custom.h) || 297, LH_LIMITS.minMm, LH_LIMITS.maxMm);
+  ['top', 'right', 'bottom', 'left'].forEach(k => { d.margins[k] = clamp(Number(d.margins[k]) || 0, 5, 60); });
+  d.headerFirstMm = clamp(Number(d.headerFirstMm) || 0, 0, 120); d.headerContMm = clamp(Number(d.headerContMm) || 0, 0, 80);
+  d.footerMm = clamp(Number(d.footerMm) || 0, 0, 80); d.gapMm = clamp(Number(d.gapMm) || 0, 0, 30);
+  d.fieldGapMm = clamp(Number(d.fieldGapMm) || 0, 0, 20); d.signatureMm = clamp(Number(d.signatureMm) || 0, 0, 60);
+  d.contHeader = d.contHeader !== false; d.body = typeof d.body === 'string' ? d.body : '';
+  return d;
+}
+/* ---- geometry (pure: unit-testable) ---- */
+function lhPageMm(d) {
+  const p = d.paper === 'Custom' ? d.custom : LH_PAPERS[d.paper];
+  return d.orientation === 'landscape' ? { w: Math.max(p.w, p.h), h: Math.min(p.w, p.h) } : { w: Math.min(p.w, p.h), h: Math.max(p.w, p.h) };
+}
+function lhGeometry(d) {
+  const mm = lhPageMm(d), W = Math.round(mm.w * LH_PPM), H = Math.round(mm.h * LH_PPM), m = d.margins, g = d.gapMm * LH_PPM;
+  const ml = m.left * LH_PPM, mr = m.right * LH_PPM, mt = m.top * LH_PPM, mb = m.bottom * LH_PPM;
+  const bottom = H - Math.max(mb, d.footerMm > 0 ? d.footerMm * LH_PPM + g : 0);
+  return {
+    mm, W, H, x: ml, w: Math.max(40, W - ml - mr), bottom,
+    top1: Math.max(mt, d.headerFirstMm > 0 ? d.headerFirstMm * LH_PPM + g : 0),
+    topN: Math.max(mt, d.contHeader && d.headerContMm > 0 ? d.headerContMm * LH_PPM + g : 0),
+    print: 5 * LH_PPM,                                   // 5 mm: typical unprintable edge of an office printer
+  };
+}
+/* Wrapped-line offsets inside the original text. Fabric drops the single space / newline at each wrap point. */
+function lhLineOffsets(text, lines) {
+  const out = []; let pos = 0;
+  for (const ln of lines) {
+    let s = pos; if (!text.startsWith(ln, pos)) { const k = text.indexOf(ln, pos); if (k >= 0) s = k; }
+    const e = s + ln.length; out.push([s, e]); pos = e;
+    if (pos < text.length && (text[pos] === ' ' || text[pos] === '\n')) pos++;
+  }
+  return out;
+}
+/* Greedy page filling. heights[i] = height of wrapped line i; mult = the font's lineHeight (the last line of a block has no leading).
+   caps[p] = usable height of page p+1. Returns [{from,to}] (to exclusive); pages never get more lines than fit. */
+function lhFillPages(heights, mult, caps, isBlank) {
+  const n = heights.length, pre = [0]; heights.forEach(h => pre.push(pre[pre.length - 1] + h));
+  const span = (i, j) => pre[j] - pre[i] + heights[j] / mult;          // lines i..j inclusive
+  const pages = []; let i = 0;
+  while (i < n) {
+    if (pages.length) while (i < n - 1 && isBlank(i)) i++;                  // never start a continuation page with an empty line
+    const cap = caps(pages.length); let j = i;
+    while (j + 1 < n && span(i, j + 1) <= cap) j++;
+    if (n - (j + 1) === 1 && j - i >= 2) j--;                              // no single widow line alone on the next page
+    pages.push({ from: i, to: j + 1, h: span(i, j) }); i = j + 1;
+  }
+  return pages;
+}
+function lhBodyProps(d) { const t = d.type; return { fontFamily: t.fontFamily, fontSize: t.fontSize, lineHeight: t.lineHeight, fontWeight: t.fontWeight, fontStyle: t.fontStyle, charSpacing: t.charSpacing, textAlign: t.textAlign, fill: t.fill }; }
+let lhMeasurer = null;
+function lhMeasure(text, width, props) {
+  if (!lhMeasurer) lhMeasurer = new fabric.Textbox('x', { objectCaching: false, splitByGrapheme: false });
+  lhMeasurer.set({ ...props, text, width }); lhMeasurer.initDimensions();
+  return lhMeasurer;
+}
+/* ---- objects ---- */
+function lhFieldDef(key) { return LH_FIELD_DEFS.find(f => f.key === key); }
+function lhObjectsByRole(role) { return canvas.getObjects().filter(o => o.fvLhRole === role); }
+function lhField(key) { return canvas.getObjects().find(o => o.fvLhRole === 'field' && o.fvLhField === key); }
+function lhBodyChunks() { return canvas.getObjects().filter(o => o.fvLhRole === 'body').sort((a, b) => (a.fvLhPage || 1) - (b.fvLhPage || 1)); }
+function lhNewField(def) {
+  const d = letterDoc, tp = d.type;
+  let o;
+  if (def.kind === 'line') o = new fabric.Rect({ width: 60 * LH_PPM, height: Math.max(1.5, 0.3 * LH_PPM), fill: '#8b93a3', objectCaching: false });
+  else o = new fabric.Textbox((d.blank ? (def.ph ?? def.text) : def.text) || '', { width: 100, fontFamily: tp.fontFamily, fontSize: tp.fontSize, lineHeight: tp.lineHeight < 1.3 ? tp.lineHeight : 1.35,
+    fill: tp.fill, fontWeight: def.weight || 'normal', textAlign: def.align || 'left', splitByGrapheme: false, objectCaching: false });
+  Object.assign(o, { fvLhRole: 'field', fvLhField: def.key, fvName: def.label, fvLhPage: def.where === 'open' ? 1 : 1 });
+  return o;
+}
+function lhNewChunk(page) {
+  const o = new fabric.Textbox('', { width: 100, splitByGrapheme: false, objectCaching: false, ...lhBodyProps(letterDoc) });
+  Object.assign(o, { fvLhRole: 'body', fvLhPage: page, fvName: 'Letter body', fvLhSep: '' });
+  return o;
+}
+function lhEnsureObjects() {
+  LH_FIELD_DEFS.forEach(def => { if (!lhField(def.key)) canvas.add(lhNewField(def)); });
+  if (!lhBodyChunks().length) canvas.add(lhNewChunk(1));
+}
+function lhFieldVisible(key) { const o = lhField(key); return !!o && letterDoc.fields[key] !== false; }
+/* ---- the layout engine ---- */
+function lhRelayout(opts = {}) {
+  if (!letterDoc || lhBusy || !isLetterheadActive()) return false;
+  lhBusy = true; const d = letterDoc, editing = opts.editing === false ? null : (canvas.getActiveObject()?.isEditing ? canvas.getActiveObject() : null);
+  let result = null;
+  try {
+    lhEnsureObjects();
+    const geo = lhGeometry(d), ppm = LH_PPM;
+    // 0. body text: if the user typed in a page's text box, the chunks (text + stored separators) are the truth.
+    let chunks = lhBodyChunks(), globalPos = null;
+    const changed = chunks.find(c => lhChunkMem.has(c) && lhChunkMem.get(c) !== c.text);
+    if (changed) {
+      const startOfChanged = chunks.slice(0, chunks.indexOf(changed)).reduce((s, c) => s + (lhChunkMem.get(c) ?? c.text).length + (c.fvLhSep || '').length, 0);
+      d.body = chunks.map(c => c.text + (c.fvLhSep || '')).join('');
+      if (editing === changed) globalPos = startOfChanged + (changed.selectionStart ?? changed.text.length);
+    }
+    if (opts.captureFrom) { const c = opts.captureFrom, t = d.type; ['fontFamily', 'fontSize', 'lineHeight', 'fontWeight', 'fontStyle', 'charSpacing', 'textAlign', 'fill'].forEach(k => { if (c[k] != null) t[k] = c[k]; }); }
+    // 1. fields: width, order, positions on page 1 (opening block)
+    const gap = d.fieldGapMm * ppm, openDefs = LH_FIELD_DEFS.filter(f => f.where === 'open'), closeDefs = LH_FIELD_DEFS.filter(f => f.where === 'close');
+    LH_FIELD_DEFS.forEach(def => {
+      const o = lhField(def.key); o.fvLhHidden = d.fields[def.key] === false;
+      if (def.kind === 'line') return;
+      o.set({ width: geo.w, left: geo.x }); o.initDimensions();
+    });
+    let y = geo.top1; const placed = [];
+    openDefs.forEach(def => { if (!lhFieldVisible(def.key)) return; const o = lhField(def.key); o.set({ left: geo.x, top: y, fvLhPage: 1 }); o.setCoords(); y += o.getScaledHeight() + (def.gapAfter != null ? def.gapAfter * ppm : gap); placed.push(o); });
+    const bodyTop1 = y;
+    // closing block height (positions are set after the body is laid out)
+    const closeItems = closeDefs.filter(f => lhFieldVisible(f.key));
+    const closeH = closeItems.reduce((s, def, i) => {
+      const o = lhField(def.key); let h = def.kind === 'line' ? d.signatureMm * ppm : o.getScaledHeight();
+      return s + h + (i < closeItems.length - 1 ? (def.kind === 'line' ? 1.5 * ppm : (def.gapAfter != null ? def.gapAfter * ppm : gap)) : 0);
+    }, 0);
+    // 2. paginate the body
+    const props = lhBodyProps(d), mt = lhMeasure(d.body, geo.w, props), lines = mt.textLines.slice();
+    const offs = lhLineOffsets(d.body, lines), heights = lines.map((_, i) => mt.getHeightOfLine(i));
+    const cap1 = Math.max(10, geo.bottom - bodyTop1), capN = Math.max(10, geo.bottom - geo.topN), blank = i => lines[i] === '' ;
+    let pages = d.body.length ? lhFillPages(heights, d.type.lineHeight || 1, p => p === 0 ? cap1 : capN, blank) : [];
+    let closePage = 1, closeTop = bodyTop1;
+    const closeGap = 6 * ppm;
+    if (pages.length) {
+      const last = pages[pages.length - 1], capLast = pages.length === 1 ? cap1 : capN, hasClose = closeItems.length > 0;
+      if (hasClose && last.h + closeGap + closeH > capLast) {
+        // keep the sign-off with the last lines of the letter: move up to 2 lines to a new page, never leave a single line behind
+        const move = last.to - last.from >= 5 ? 2 : last.to - last.from >= 4 ? 1 : 0;
+        const spanH = (a, b) => heights.slice(a, b).reduce((s, h) => s + h, 0) - heights[b - 1] + heights[b - 1] / (d.type.lineHeight || 1);
+        if (move) { const nl = { from: last.to - move, to: last.to }; last.to -= move; last.h = spanH(last.from, last.to); nl.h = spanH(nl.from, nl.to); pages.push(nl); }
+        else pages.push({ from: lines.length, to: lines.length, h: 0, closingOnly: true });
+      }
+      const lp = pages[pages.length - 1]; closePage = pages.length; closeTop = (closePage === 1 ? bodyTop1 : geo.topN) + (lp.closingOnly ? 0 : lp.h + closeGap);
+    }
+    // 3. body chunks: one text box per page
+    const pageCount = Math.max(1, pages.length);
+    chunks = lhBodyChunks(); chunks.slice(Math.max(1, pages.filter(p => !p.closingOnly).length)).forEach(c => canvas.remove(c));
+    const bodyPages = pages.filter(p => !p.closingOnly);
+    bodyPages.forEach((pg, k) => {
+      const c = chunks[k] || lhNewChunk(k + 1); if (!chunks[k]) canvas.add(c);
+      const start = offs[pg.from][0], end = offs[pg.to - 1][1], nextStart = bodyPages[k + 1] ? offs[bodyPages[k + 1].from][0] : d.body.length;
+      c.set({ ...props, text: d.body.slice(start, end), fvLhSep: d.body.slice(end, nextStart), fvLhPage: k + 1, fvLhStart: start, width: geo.w, left: geo.x, top: k === 0 ? bodyTop1 : geo.topN, fvName: 'Letter body · page ' + (k + 1) });
+      c.initDimensions(); c.setCoords(); lhChunkMem.set(c, c.text);
+    });
+    if (!bodyPages.length) { const c = chunks[0] || lhNewChunk(1); if (!chunks[0]) canvas.add(c); c.set({ ...props, text: '', fvLhSep: '', fvLhPage: 1, width: geo.w, left: geo.x, top: bodyTop1, fvName: 'Letter body · page 1' }); c.initDimensions(); lhChunkMem.set(c, ''); chunks.slice(1).forEach(x => canvas.remove(x)); }
+    // 4. closing block on the last page
+    let cy = closeTop;
+    closeItems.forEach((def, i) => {
+      const o = lhField(def.key); o.set({ left: geo.x, top: cy, fvLhPage: closePage }); o.setCoords();
+      const h = def.kind === 'line' ? d.signatureMm * ppm : o.getScaledHeight();
+      if (def.kind === 'line') o.set({ top: cy + h - o.getScaledHeight() });
+      cy += h + (def.kind === 'line' ? 1.5 * ppm : (def.gapAfter != null ? def.gapAfter * ppm : gap));
+    });
+    LH_FIELD_DEFS.forEach(def => { const o = lhField(def.key); if (!lhFieldVisible(def.key)) o.fvLhPage = def.where === 'open' ? 1 : closePage; });
+    d.pageCount = pageCount; d.closePage = closePage;
+    result = { pageCount, closePage, globalPos };
+    // 5. caret follows the text when it flows onto another page while typing
+    if (editing && globalPos != null) lhPlaceCaret(editing, globalPos);
+  } finally { lhBusy = false; }
+  lhView.page = clamp(lhView.page, 1, lhMaxPage());
+  lhApplyView(); lhLastSig = lhSignature();
+  canvas.requestRenderAll();
+  if (!opts.quiet) { renderLayers(); lhRenderPanel(); }
+  if (!opts.noCommit) commit();
+  return result;
+}
+function lhPlaceCaret(prev, globalPos) {
+  const chunks = lhBodyChunks(); let acc = 0, target = chunks[chunks.length - 1], local = target.text.length;
+  for (const c of chunks) { const len = c.text.length, sep = (c.fvLhSep || '').length; if (globalPos <= acc + len) { target = c; local = Math.max(0, globalPos - acc); break; } if (globalPos < acc + len + sep) { const nx = chunks[chunks.indexOf(c) + 1]; target = nx || c; local = nx ? 0 : len; break; } acc += len + sep; }
+  if (target === prev) { prev.hiddenTextarea && (prev.hiddenTextarea.value = prev.text); prev.selectionStart = prev.selectionEnd = Math.min(local, prev.text.length); prev.dirty = true; return; }
+  const page = target.fvLhPage || 1;
+  canvas.discardActiveObject(); lhView.page = page; lhApplyView();
+  canvas.setActiveObject(target); target.enterEditing(); target.selectionStart = target.selectionEnd = Math.min(local, target.text.length);
+  if (target.hiddenTextarea) { target.hiddenTextarea.value = target.text; target.hiddenTextarea.selectionStart = target.hiddenTextarea.selectionEnd = Math.min(local, target.text.length); }
+}
+function lhMaxPage() { return Math.max(1, letterDoc?.pageCount || 1, lhView.mode === 'stationery' ? 2 : 1); }
+function lhSignature() {
+  if (!letterDoc) return '';
+  const d = letterDoc, o = canvas.getObjects().filter(x => x.fvLhRole === 'field' || x.fvLhRole === 'body').map(x => [x.fvLhRole, x.fvLhField || x.fvLhPage, x.text, x.fontSize, x.fontFamily, x.lineHeight, x.fontWeight, x.fontStyle, x.charSpacing, x.textAlign, Math.round(x.getScaledHeight())].join('~'));
+  return [d.margins.top, d.margins.right, d.margins.bottom, d.margins.left, d.headerFirstMm, d.headerContMm, d.contHeader, d.footerMm, d.gapMm, d.fieldGapMm, d.signatureMm, d.paper, d.orientation, d.custom.w, d.custom.h, JSON.stringify(d.fields), JSON.stringify(d.type)].join('|') + '#' + o.join('¦');
+}
+function lhScheduleCheck() {
+  if (!letterDoc || lhBusy || S.restoring || !isLetterheadActive()) return;
+  clearTimeout(lhCheckTimer);
+  lhCheckTimer = setTimeout(() => { if (lhSignature() !== lhLastSig) lhRelayout({ captureFrom: lhStyleSource() }); }, 320);
+}
+/* The body text box whose style the user just changed (selected body chunk) becomes the style of every page. */
+function lhStyleSource() { const a = canvas.getActiveObject(); return a && a.fvLhRole === 'body' && !a.isEditing ? a : null; }
+/* ---- visibility, locking and page numbers ---- */
+function lhRuleVisible(o, page) {
+  const d = letterDoc, role = o.fvLhRole || 'content';
+  switch (role) {
+    case 'bg': return true;
+    case 'wm': return d.wm.on && !(d.wm.firstOnly && page > 1);
+    case 'hdr1': return page === 1;
+    case 'hdrN': return page > 1 && d.contHeader;
+    case 'ftr': return o.fvLhPageNum ? d.pageNum.on && !(d.pageNum.skipFirst && page === 1) : true;
+    case 'field': return !o.fvLhHidden && (o.fvLhPage || 1) === page;
+    default: return (o.fvLhPage || 1) === page;
+  }
+}
+function lhPageText(tpl, page) { return String(tpl || 'Page {n} of {N}').replace(/\{n\}/g, page).replace(/\{N\}/g, Math.max(letterDoc?.pageCount || 1, page)); }
+function lhApplyView(page = lhView.page) {
+  if (!letterDoc) return;
+  const stationery = lhView.mode === 'stationery';
+  canvas.getObjects().forEach(o => {
+    const master = LH_MASTER.includes(o.fvLhRole);
+    const vis = lhRuleVisible(o, page) && o.fvLayerVisible !== false;
+    o.visible = vis;
+    const editable = vis && (stationery ? master : !master) && !(o.fvLhRole === 'field' && o.fvLhHidden);
+    o.selectable = editable; o.evented = editable; o.hoverCursor = editable ? 'move' : 'default';
+    if (o.fvLhPageNum && vis) { const t = lhPageText(o.fvLhTpl, page); if (o.text !== t) { o.set('text', t); o.initDimensions?.(); o.dirty = true; } }
+  });
+  const a = canvas.getActiveObject(); if (a && (!a.visible || !a.selectable)) canvas.discardActiveObject();
+}
+function lhObjectInEditSet(o) {
+  if (!o || !letterDoc) return false;
+  const master = LH_MASTER.includes(o.fvLhRole), vis = lhRuleVisible(o, lhView.page);
+  return vis && (lhView.mode === 'stationery' ? master : !master) && !(o.fvLhRole === 'field' && o.fvLhHidden);
+}
+function lhGoto(page, { keepSelection = false } = {}) {
+  if (!letterDoc) return;
+  page = clamp(Math.round(page), 1, lhMaxPage()); if (!keepSelection) canvas.discardActiveObject();
+  lhView.page = page;
+  if (lhView.mode === 'stationery') lhView.zone = page > 1 && lhView.zone === 'hdr1' ? 'hdrN' : page === 1 && lhView.zone === 'hdrN' ? 'hdr1' : lhView.zone;
+  lhApplyView(); canvas.requestRenderAll(); renderLayers(); renderProps(); lhRenderPanel();
+}
+function lhSetMode(mode, zone) {
+  if (!letterDoc || !['letter', 'stationery'].includes(mode)) return;
+  canvas.discardActiveObject(); lhView.mode = mode;
+  if (mode === 'stationery') { lhView.zone = zone || lhView.zone || 'hdr1'; lhView.page = lhView.zone === 'hdrN' ? 2 : Math.min(lhView.page, lhMaxPage()); if (lhView.zone === 'hdr1') lhView.page = 1; }
+  else lhView.page = clamp(lhView.page, 1, lhMaxPage());
+  if (mode === 'stationery') { const el = document.querySelector('details[data-sec="elements"]'); if (el) el.open = true; }
+  lhApplyView(); canvas.requestRenderAll(); renderLayers(); renderProps(); lhRenderPanel(); lhRenderDock();
+}
+function lhSetZone(zone) { lhSetMode('stationery', zone); }
+/* A new object belongs to the zone being edited (stationery mode) or to the page being written (letter mode). */
+function lhTagNewObject(o) {
+  if (!letterDoc || S.restoring || o.fvLhRole) return;
+  if (lhView.mode === 'stationery') o.fvLhRole = lhView.zone || 'hdr1';
+  else { o.fvLhRole = 'content'; o.fvLhPage = lhView.page; }
+  if (o.fvLayerVisible == null) o.fvLayerVisible = true;
+}
+/* ---- document application, brand data, logo, watermark, pattern, stacking ---- */
+const lhFileToDataUrl = file => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read that file.')); r.readAsDataURL(file); });
+const lhImageFrom = url => new Promise((res, rej) => fabric.Image.fromURL(url, img => img && img.width ? res(img) : rej(new Error('That image could not be opened.'))));
+function lhContextLabel() {
+  if (!isLetterheadActive() || !letterDoc) return null;
+  const d = letterDoc, mm = lhPageMm(d), n = d.pageCount || 1;
+  return `${d.paper === 'Custom' ? 'Custom' : LH_PAPERS[d.paper].label} ${d.orientation} · ${round(mm.w, 1)} × ${round(mm.h, 1)} mm · ${n} page${n > 1 ? 's' : ''}`;
+}
+function lhAlignFrame(o) {
+  if (!isLetterheadActive() || !letterDoc || !o) return null;
+  const d = letterDoc, g = lhGeometry(d), role = o.fvLhRole || 'content', ppm = LH_PPM;
+  if (role === 'hdr1') return { x: g.x, y: 0, w: g.w, h: d.headerFirstMm * ppm };
+  if (role === 'hdrN') return { x: g.x, y: 0, w: g.w, h: d.headerContMm * ppm };
+  if (role === 'ftr') return { x: g.x, y: g.H - d.footerMm * ppm, w: g.w, h: d.footerMm * ppm };
+  if (LH_MASTER.includes(role)) return { x: g.x, y: 0, w: g.w, h: g.H };
+  const top = (o.fvLhPage || 1) === 1 ? g.top1 : g.topN;
+  return { x: g.x, y: top, w: g.w, h: g.bottom - top };
+}
+/* brand text */
+function lhBrandText(key, o) {
+  const i = letterDoc.info, v = f => (i[f] || '').trim();
+  let t;
+  switch (key) {
+    case 'contact': t = [v('address'), v('phone'), v('email'), v('website'), v('social')].filter(Boolean).join('\n'); break;
+    case 'contactLine': t = [v('phone'), v('email'), v('website')].filter(Boolean).join('   •   '); break;
+    case 'addressLine': t = [v('address'), v('phone')].filter(Boolean).join('   •   '); break;
+    case 'phoneEmail': t = [v('phone'), v('email')].filter(Boolean).join('\n'); break;
+    case 'webSocial': t = [v('website'), v('social')].filter(Boolean).join('\n'); break;
+    default: t = v(key);
+  }
+  return o?.fvLhJoin === 'upper' ? t.toUpperCase() : t;
+}
+const LH_BRAND_COMPOSITE = ['contact', 'contactLine', 'addressLine', 'phoneEmail', 'webSocial'];
+function lhEachObject(fn) { canvas.getObjects().forEach(o => { fn(o); if (o.type === 'group') o.getObjects().forEach(fn); }); }
+function lhApplyBrandInfo() {
+  if (!letterDoc) return;
+  canvas.getObjects().forEach(o => {
+    if (!o.fvLhBrandField || !LH_MASTER.includes(o.fvLhRole)) return;
+    const t = lhBrandText(o.fvLhBrandField, o); if (o.text !== t) { o.set('text', t); o.initDimensions?.(); o.dirty = true; o.setCoords(); }
+  });
+  canvas.requestRenderAll();
+}
+function lhApplyBrandColors() {
+  if (!letterDoc) return;
+  lhEachObject(o => {
+    if (!o.fvLhBrandRole) return; const c = letterDoc.brand[o.fvLhBrandRole]; if (!c) return;
+    o.set(o.fvLhBrandProp === 'stroke' ? 'stroke' : 'fill', c); o.dirty = true;
+  });
+  canvas.requestRenderAll();
+}
+function lhSetInfo(key, value) { letterDoc.info[key] = value; lhApplyBrandInfo(); lhRenderLogoNote(); commit(); }
+function lhSetBrandColor(role, value) { if (!/^#[0-9a-f]{6}$/i.test(value)) return; letterDoc.brand[role] = value; lhApplyBrandColors(); commit(); }
+function lhRenderLogoNote() { /* placeholder: panel re-renders on demand */ }
+/* typing in a brand-linked master text keeps the Business details in sync (composite blocks simply detach) */
+canvas.on('text:editing:exited', e => {
+  const o = e.target; if (!letterDoc || !o || !o.fvLhBrandField || !LH_MASTER.includes(o.fvLhRole)) return;
+  if (LH_BRAND_COMPOSITE.includes(o.fvLhBrandField)) { if (o.text !== lhBrandText(o.fvLhBrandField, o)) o.fvLhBrandField = null; return; }
+  letterDoc.info[o.fvLhBrandField] = o.fvLhJoin === 'upper' ? o.text : o.text; lhApplyBrandInfo(); lhRenderPanel();
+});
+/* stacking: background shapes < pattern < watermark < other stationery < letter */
+function lhRestack() {
+  const rank = o => o.fvLhRole === 'bg' ? (o.fvLhPat ? 1 : 0) : o.fvLhRole === 'wm' ? 2 : LH_MASTER.includes(o.fvLhRole) ? 3 : 4;
+  const objs = canvas._objects, before = objs.slice(); objs.sort((a, b) => rank(a) - rank(b));
+  if (objs.some((o, i) => o !== before[i])) canvas.requestRenderAll();
+}
+/* ---- creating objects from specs (used by templates, the element palette and thumbnails) ---- */
+const lhTok = (d, t) => t == null ? null : d.brand[t] ? d.brand[t] : t === 'white' ? '#ffffff' : t === 'ink' ? '#1f2430' : t;
+function lhSpecObject(sp, d, role) {
+  const mm = LH_PPM, tag = (o, extra) => Object.assign(o, { fvLhRole: role, fvName: sp.name || o.fvName }, extra || {});
+  const brandTags = (o, prop, tokenRaw) => (d.brand[tokenRaw] ? { fvLhBrandRole: tokenRaw, fvLhBrandProp: prop } : {});
+  if (sp.k === 'rect' || sp.k === 'circle') {
+    const common = { fill: sp.fill ? lhTok(d, sp.fill) : 'rgba(0,0,0,0)', stroke: sp.stroke ? lhTok(d, sp.stroke) : null, strokeWidth: sp.stroke ? (sp.sw || 0.3) * mm : 0, strokeUniform: true, opacity: sp.op ?? 1, objectCaching: false, strokeDashArray: sp.dash ? sp.dash.map(v => v * mm) : null };
+    const o = sp.k === 'rect' ? new fabric.Rect({ ...common, left: sp.x * mm, top: sp.y * mm, width: sp.w * mm, height: Math.max(1, sp.h * mm), rx: (sp.rx || 0) * mm, ry: (sp.rx || 0) * mm })
+      : new fabric.Circle({ ...common, left: (sp.x - sp.r) * mm, top: (sp.y - sp.r) * mm, radius: sp.r * mm });
+    return tag(o, { fvName: sp.name || (sp.k === 'rect' ? 'Shape' : 'Circle'), ...(sp.fill ? brandTags(o, 'fill', sp.fill) : sp.stroke ? brandTags(o, 'stroke', sp.stroke) : {}) });
+  }
+  if (sp.k === 'text') {
+    const t = sp.brand ? lhBrandText(sp.brand, { fvLhJoin: sp.upper ? 'upper' : '' }) : (sp.upper ? sp.t.toUpperCase() : sp.t);
+    const o = new fabric.Textbox(t, { left: sp.x * mm, top: sp.y * mm, width: sp.w * mm, fontFamily: sp.font || d.type.fontFamily, fontSize: (sp.pt || 9) * LH_PT, fontWeight: sp.bold ? 'bold' : 'normal', fontStyle: sp.italic ? 'italic' : 'normal',
+      fill: lhTok(d, sp.color || 'ink'), textAlign: sp.align || 'left', charSpacing: sp.ls || 0, lineHeight: sp.lh || 1.3, splitByGrapheme: false, objectCaching: false, opacity: sp.op ?? 1 });
+    return tag(o, { fvName: sp.name || (sp.brand ? 'Brand · ' + sp.brand : String(t).slice(0, 24)), fvLhBrandField: sp.brand || null, fvLhJoin: sp.upper ? 'upper' : null, ...brandTags(o, 'fill', sp.color) });
+  }
+  if (sp.k === 'logo') {                                 // vector monogram placeholder: replace it with the real logo (Business tab)
+    const s = sp.s * mm, shape = sp.shape || 'circle', ini = (d.info.name || 'L').trim().charAt(0).toUpperCase() || 'L';
+    const base = shape === 'circle' ? new fabric.Circle({ radius: s / 2, fill: lhTok(d, sp.fill || 'primary'), originX: 'center', originY: 'center', fvLhBrandRole: d.brand[sp.fill || 'primary'] ? (sp.fill || 'primary') : null, fvLhBrandProp: 'fill' })
+      : new fabric.Rect({ width: s, height: s, rx: shape === 'round' ? s * 0.28 : 0, ry: shape === 'round' ? s * 0.28 : 0, fill: lhTok(d, sp.fill || 'primary'), originX: 'center', originY: 'center', fvLhBrandRole: d.brand[sp.fill || 'primary'] ? (sp.fill || 'primary') : null, fvLhBrandProp: 'fill' });
+    if (sp.stroke) { base.set({ fill: 'rgba(0,0,0,0)', stroke: lhTok(d, sp.stroke), strokeWidth: 0.5 * mm, fvLhBrandRole: sp.stroke, fvLhBrandProp: 'stroke' }); }
+    const letter = new fabric.Text(ini, { fontFamily: sp.font || d.type.fontFamily, fontWeight: 'bold', fontSize: s * 0.52, fill: sp.stroke ? lhTok(d, sp.stroke) : '#ffffff', originX: 'center', originY: 'center', objectCaching: false });
+    const g = new fabric.Group([base, letter], { left: sp.x * mm, top: sp.y * mm, objectCaching: false });
+    return tag(g, { fvName: 'Logo (placeholder)', fvLhLogo: true });
+  }
+  if (sp.k === 'num') {
+    const o = new fabric.Textbox(lhPageText(d.pageNum.fmt, 1), { left: sp.x * mm, top: sp.y * mm, width: sp.w * mm, fontFamily: sp.font || d.type.fontFamily, fontSize: (sp.pt || 8) * LH_PT, fill: lhTok(d, sp.color || 'secondary'), textAlign: sp.align || 'right', splitByGrapheme: false, objectCaching: false });
+    return tag(o, { fvName: 'Page number', fvLhPageNum: true, fvLhTpl: d.pageNum.fmt, ...brandTags(o, 'fill', sp.color || 'secondary') });
+  }
+  return null;
+}
+function lhAddSpecs(list, role) {
+  list.forEach(sp => { const o = lhSpecObject(sp, letterDoc, role); if (o) { o.fvLayerVisible = true; canvas.add(o); } });
+}
+/* Moves stationery when the sheet size changes: left/right scale with the width, the footer stays glued to the bottom edge. */
+function lhReflowMaster(old, now) {
+  if (!old || (old.W === now.W && old.H === now.H)) return;
+  const sx = now.W / old.W, sy = now.H / old.H;
+  canvas.getObjects().filter(o => LH_MASTER.includes(o.fvLhRole)).forEach(o => {
+    const wide = o.getScaledWidth() >= old.W * 0.82, tall = o.getScaledHeight() >= old.H * 0.82;
+    o.set({ left: o.left * sx }); if (wide) o.set({ scaleX: o.scaleX * sx });
+    if (o.fvLhRole === 'ftr') o.set({ top: o.top + (now.H - old.H) }); else if (o.fvLhRole === 'wm') o.set({ top: o.top * sy }); else if (tall) o.set({ top: o.top * sy, scaleY: o.scaleY * sy });
+    o.setCoords(); o.dirty = true;
+  });
+}
+/* ---- applying the document: size, geometry, layout ---- */
+function lhApplyDoc(raw, { reflow = true, noCommit = false } = {}) {
+  const prev = letterDoc ? lhGeometry(letterDoc) : null, d = lhNormalizeDoc(raw), g = lhGeometry(d);
+  const keep = { top: d.margins.top, bottom: d.margins.bottom };
+  if (g.w < 60 || g.bottom - g.top1 < 40 * LH_PPM) { toast('Those margins leave too little room for the letter. Reduce a margin or header/footer height.', 'error'); return false; }
+  letterDoc = d; void keep;
+  if (canvas.getWidth() !== g.W || canvas.getHeight() !== g.H) { canvas.discardActiveObject(); resizeCanvas(g.W, g.H); if (reflow) lhReflowMaster(prev, g); }
+  lhRelayout({ noCommit });
+  return true;
+}
+function lhUpdate(fn, opts) { if (!letterDoc) return false; const next = JSON.parse(JSON.stringify(letterDoc)); fn(next); return lhApplyDoc(next, opts); }
+function lhInitFresh() {
+  /* A new letterhead is a plain white page: guides only, no sample text, logo, header or footer.
+     Clicking a stationery template (or ticking fields and typing) is what fills it. */
+  const none = { name: '', slogan: '', address: '', phone: '', email: '', website: '', social: '' };
+  letterDoc = lhNormalizeDoc({ ...lhDefaultDoc(), blank: true, body: '', template: null, info: none, fields: Object.fromEntries(LH_FIELD_DEFS.map(f => [f.key, false])) });
+  lhView = { page: 1, mode: 'letter', zone: 'hdr1' };
+  const g = lhGeometry(letterDoc); resizeCanvas(g.W, g.H); canvas.backgroundColor = '#ffffff';
+  lhRelayout({ noCommit: true, quiet: true });
+  lhRenderPanel(); lhRenderDock(); renderProps();
+  document.querySelector('#letterPanelBody [data-sec="tpl"]')?.setAttribute('open', '');
+}
+function lhAfterRestore() {
+  canvas.getObjects().forEach(o => { if (!o.fvLhRole) { o.fvLhRole = 'content'; o.fvLhPage = 1; } });
+  lhBodyChunks().forEach(c => lhChunkMem.set(c, c.text));
+  lhView.page = clamp(lhView.page, 1, lhMaxPage()); lhLastSig = lhSignature();
+  lhApplyView();
+}
+/* ---- logo ---- */
+async function lhReplaceLogo(file) {
+  if (!letterDoc || !file) return;
+  try {
+    const url = await lhFileToDataUrl(file), img = await lhImageFrom(url), olds = canvas.getObjects().filter(o => o.fvLhLogo);
+    const place = (old, im) => {
+      const r = old ? old.getBoundingRect(true, true) : { left: lhGeometry(letterDoc).x, top: 10 * LH_PPM, width: 24 * LH_PPM, height: 24 * LH_PPM };
+      const k = Math.min(r.width / im.width, r.height / im.height); im.set({ scaleX: k, scaleY: k, left: r.left + (r.width - im.width * k) / 2, top: r.top + (r.height - im.height * k) / 2, objectCaching: true });
+      Object.assign(im, { fvLhRole: old?.fvLhRole || 'hdr1', fvLhLogo: true, fvName: 'Logo', fvLayerVisible: true });
+      if (old) { const idx = canvas.getObjects().indexOf(old); canvas.remove(old); canvas.insertAt(im, idx, false); } else canvas.add(im);
+    };
+    if (!olds.length) place(null, img);
+    else for (let i = 0; i < olds.length; i++) place(olds[i], i === 0 ? img : await lhImageFrom(url));
+    lhApplyView(); canvas.requestRenderAll(); renderLayers(); commit(); toast('Logo replaced everywhere it is used.', 'ok');
+  } catch (e) { toast(e.message || 'Could not use that logo.', 'error'); }
+}
+/* ---- watermark & pattern (master objects, always behind the letter) ---- */
+function lhWmObject() { return canvas.getObjects().find(o => o.fvLhRole === 'wm'); }
+async function lhSyncWatermark({ fresh = false } = {}) {
+  const d = letterDoc, w = d.wm, g = lhGeometry(d); let o = lhWmObject();
+  if (w.kind === 'text' && (!o || o.fvLhWm !== 'text')) {
+    if (o) canvas.remove(o);
+    o = new fabric.Text(w.text || 'CONFIDENTIAL', { originX: 'center', originY: 'center', fontFamily: d.type.fontFamily, fontWeight: 'bold', fill: w.color || '#1f2937', objectCaching: false });
+    Object.assign(o, { fvLhRole: 'wm', fvLhWm: 'text', fvName: 'Watermark', fvLayerVisible: true }); canvas.add(o); fresh = true;
+  }
+  if (!o) return;
+  o.set({ opacity: clamp(w.opacity, 0.01, 1) });
+  if (o.fvLhWm === 'text') {
+    if (o.text !== (w.text || ' ')) o.set('text', w.text || ' '); if (w.color) o.set('fill', w.color);
+    o.set({ fontSize: 100 }); o.initDimensions(); const k = (g.W * w.size / 100) / Math.max(1, o.width); o.set({ fontSize: Math.max(8, 100 * k) });
+  } else { const k = (g.W * w.size / 100) / o.width; o.set({ scaleX: k, scaleY: k, originX: 'center', originY: 'center' }); }
+  if (fresh) lhPlaceWatermark(w.place, false);
+  o.set({ angle: w.angle }); o.setCoords(); o.dirty = true; lhRestack(); lhApplyView(); canvas.requestRenderAll();
+}
+function lhPlaceWatermark(place, apply = true) {
+  const o = lhWmObject(), g = lhGeometry(letterDoc), w = letterDoc.wm; if (!o) return;
+  const pos = { center: [.5, .5], diagonal: [.5, .5], top: [.5, .2], bottom: [.5, .82], corner: [.7, .84] }[place] || [.5, .5];
+  w.place = place; w.angle = place === 'diagonal' ? -30 : 0;
+  o.set({ left: g.W * pos[0], top: g.H * pos[1], angle: w.angle }); o.setCoords(); if (apply) canvas.requestRenderAll();
+}
+async function lhSetWatermarkImage(file) {
+  if (!letterDoc || !file) return;
+  try {
+    const img = await lhImageFrom(await lhFileToDataUrl(file)), old = lhWmObject(); if (old) canvas.remove(old);
+    img.set({ originX: 'center', originY: 'center', objectCaching: true }); Object.assign(img, { fvLhRole: 'wm', fvLhWm: 'image', fvName: 'Watermark (logo)', fvLayerVisible: true });
+    letterDoc.wm.kind = 'image'; letterDoc.wm.on = true; canvas.add(img); await lhSyncWatermark({ fresh: true }); lhRenderPanel(); commit();
+  } catch (e) { toast(e.message || 'Could not use that image.', 'error'); }
+}
+function lhPatternTile(kind, color) {
+  const mmT = 7, s = Math.round(mmT * LH_PPM * 3), c = document.createElement('canvas'); c.width = c.height = s;
+  const x = c.getContext('2d'); x.strokeStyle = x.fillStyle = color; x.lineWidth = s * 0.035;
+  if (kind === 'dots') { x.beginPath(); x.arc(s / 2, s / 2, s * 0.06, 0, 7); x.fill(); }
+  else if (kind === 'lines') { x.beginPath(); x.moveTo(0, s - 1); x.lineTo(s, s - 1); x.stroke(); }
+  else if (kind === 'grid') { x.beginPath(); x.moveTo(0, 0); x.lineTo(s, 0); x.moveTo(0, 0); x.lineTo(0, s); x.stroke(); }
+  else if (kind === 'diagonal') { x.beginPath(); x.moveTo(0, s); x.lineTo(s, 0); x.stroke(); }
+  return c;
+}
+function lhSyncPattern() {
+  const d = letterDoc, p = d.pattern, g = lhGeometry(d), old = canvas.getObjects().find(o => o.fvLhPat);
+  if (p.kind === 'none') { if (old) canvas.remove(old); lhApplyView(); canvas.requestRenderAll(); return; }
+  const fill = new fabric.Pattern({ source: lhPatternTile(p.kind, p.color), repeat: 'repeat', patternTransform: [1 / 3, 0, 0, 1 / 3, 0, 0] });
+  if (old) { old.set({ fill, opacity: p.opacity, width: g.W, height: g.H, left: 0, top: 0 }); old.dirty = true; }
+  else { const r = new fabric.Rect({ left: 0, top: 0, width: g.W, height: g.H, fill, opacity: p.opacity, objectCaching: false }); Object.assign(r, { fvLhRole: 'bg', fvLhPat: true, fvName: 'Background pattern', fvLayerVisible: true }); canvas.add(r); }
+  lhRestack(); lhApplyView(); canvas.requestRenderAll();
+}
+/* ---- stationery templates: twelve distinct, fully editable designs (coordinates in mm; text follows the Business details) ---- */
+const lhR = (x, y, w, h, fill, o = {}) => ({ k: 'rect', x, y, w, h, fill, ...o });
+const lhC = (x, y, r, fill, o = {}) => ({ k: 'circle', x, y, r, fill, ...o });
+const lhT = (brandOrText, x, y, w, pt, o = {}) => (LH_BRAND_KEYS.includes(brandOrText) ? { k: 'text', brand: brandOrText, x, y, w, pt, ...o } : { k: 'text', t: brandOrText, x, y, w, pt, ...o });
+const lhL = (x, y, s, o = {}) => ({ k: 'logo', x, y, s, ...o });
+const lhN = (x, y, w, o = {}) => ({ k: 'num', x, y, w, ...o });
+const LH_BRAND_KEYS = ['name', 'slogan', 'address', 'phone', 'email', 'website', 'social', 'contact', 'contactLine', 'addressLine', 'phoneEmail', 'webSocial'];
+const LH_TEMPLATES = [
+  { id: 'corporate', cat: 'Corporate', name: 'Corporate Blue', font: 'Inter', bg: '#ffffff', brand: { primary: '#1e3a8a', secondary: '#64748b', accent: '#0ea5e9' },
+    cfg: { headerFirstMm: 46, headerContMm: 22, footerMm: 22 },
+    make: (P, m) => ({
+      hdr1: [lhR(0, 0, P.w, 6, 'primary', { name: 'Top band' }), lhL(m.L, 14, 17, { shape: 'round' }), lhT('name', m.L + 22, 14.5, 90, 17, { bold: 1, color: 'primary' }), lhT('slogan', m.L + 22, 25, 90, 8.5, { color: 'secondary' }),
+        lhT('contact', P.w - m.L - 62, 14, 62, 7.5, { color: 'secondary', align: 'right', lh: 1.45 }), lhR(m.L, 38, P.w - 2 * m.L, 0.5, 'accent', { name: 'Accent rule' })],
+      hdrN: [lhT('name', m.L, 9, 110, 9.5, { bold: 1, color: 'primary' }), lhR(m.L, 16.5, P.w - 2 * m.L, 0.3, 'secondary')],
+      ftr: [lhR(0, P.h - 14, P.w, 14, 'primary', { name: 'Footer band' }), lhT('contactLine', m.L, P.h - 9.2, P.w - 2 * m.L, 7.5, { color: 'white', align: 'center' }), lhN(m.R - 36, P.h - 19.5, 36, { pt: 8 })] }) },
+  { id: 'minimal', cat: 'Minimal', name: 'Quiet Line', font: 'Lato', bg: '#ffffff', brand: { primary: '#111827', secondary: '#6b7280', accent: '#111827' },
+    cfg: { headerFirstMm: 36, headerContMm: 22, footerMm: 20 },
+    make: (P, m) => ({
+      hdr1: [lhT('name', m.L, 15, 120, 8.5, { upper: 1, ls: 300, color: 'primary', bold: 1 }), lhT('website', P.w - m.L - 70, 15, 70, 8, { color: 'secondary', align: 'right' }), lhR(m.L, 24, P.w - 2 * m.L, 0.2, 'primary')],
+      hdrN: [lhT('name', m.L, 13, 120, 7.5, { upper: 1, ls: 300, color: 'primary' }), lhR(m.L, 20, P.w - 2 * m.L, 0.15, 'secondary')],
+      ftr: [lhR(m.L, P.h - 19, P.w - 2 * m.L, 0.15, 'secondary'), lhT('contactLine', m.L, P.h - 15, P.w - 2 * m.L - 24, 7.5, { color: 'secondary' }), lhN(P.w - m.L - 24, P.h - 15, 24, { pt: 7.5 })] }) },
+  { id: 'modern', cat: 'Modern', name: 'Rose Edge', font: 'Open Sans', bg: '#ffffff', brand: { primary: '#0f172a', secondary: '#64748b', accent: '#f43f5e' },
+    cfg: { headerFirstMm: 48, headerContMm: 22, footerMm: 24, margins: { left: 26 } },
+    make: (P, m) => ({
+      bg: [lhR(0, 0, 7, P.h, 'accent', { name: 'Edge bar' })],
+      hdr1: [lhT('name', m.L, 14, 120, 25, { bold: 1, color: 'primary', lh: 1.05 }), lhT('slogan', m.L, 30, 120, 9.5, { color: 'secondary' }), lhC(m.R - 6, 21, 6, null, { stroke: 'accent', sw: 1.1, name: 'Ring' }), lhC(m.R - 16, 21, 2.2, 'accent', { name: 'Dot' }), lhT('webSocial', m.R - 70, 33, 70, 7.5, { color: 'secondary', align: 'right', lh: 1.45 })],
+      hdrN: [lhT('name', m.L, 10, 120, 11, { bold: 1, color: 'primary' }), lhR(m.L, 18, 14, 1, 'accent')],
+      ftr: [lhR(m.L, P.h - 20, 10, 1, 'accent'), lhT('address', m.L, P.h - 17.5, 58, 7.5, { color: 'secondary', lh: 1.4 }), lhR(m.L + 66, P.h - 20, 10, 1, 'accent'), lhT('phoneEmail', m.L + 66, P.h - 17.5, 52, 7.5, { color: 'secondary', lh: 1.4 }), lhN(m.R - 22, P.h - 17.5, 22, { pt: 7.5 })] }) },
+  { id: 'luxury', cat: 'Luxury', name: 'Ivory & Gold', font: 'EB Garamond', bg: '#fbf8f1', ink: '#2a2a35', brand: { primary: '#14213d', secondary: '#6b6258', accent: '#b08d57' },
+    cfg: { headerFirstMm: 52, headerContMm: 28, footerMm: 24, margins: { left: 26, right: 26 } },
+    make: (P, m) => ({
+      bg: [lhR(7, 7, P.w - 14, P.h - 14, null, { stroke: 'accent', sw: 0.45, name: 'Frame' }), lhR(9.5, 9.5, P.w - 19, P.h - 19, null, { stroke: 'accent', sw: 0.15, name: 'Inner frame' })],
+      hdr1: [lhL(P.w / 2 - 6, 15, 12, { shape: 'circle', stroke: 'accent', font: 'EB Garamond' }), lhT('name', m.L, 30, P.w - 2 * m.L, 20, { upper: 1, ls: 350, bold: 1, color: 'primary', align: 'center', font: 'EB Garamond' }), lhT('slogan', m.L, 40.5, P.w - 2 * m.L, 10, { italic: 1, color: 'accent', align: 'center', font: 'EB Garamond' }), lhR(P.w / 2 - 15, 48, 30, 0.3, 'accent')],
+      hdrN: [lhT('name', m.L, 15, P.w - 2 * m.L, 11, { upper: 1, ls: 300, color: 'primary', align: 'center', font: 'EB Garamond' }), lhR(P.w / 2 - 10, 23, 20, 0.3, 'accent')],
+      ftr: [lhR(P.w / 2 - 15, P.h - 24, 30, 0.3, 'accent'), lhT('contactLine', m.L, P.h - 21, P.w - 2 * m.L, 8.5, { italic: 1, color: 'secondary', align: 'center', font: 'EB Garamond' }), lhN(m.L, P.h - 16, P.w - 2 * m.L, { pt: 8.5, align: 'center', font: 'EB Garamond' })] }) },
+  { id: 'services', cat: 'Professional services', name: 'Teal Counsel', font: 'Roboto Slab', bg: '#ffffff', brand: { primary: '#0f4c5c', secondary: '#5b6b73', accent: '#e36414' },
+    cfg: { headerFirstMm: 44, headerContMm: 22, footerMm: 24 },
+    make: (P, m) => ({
+      hdr1: [lhT('name', m.L, 13, 110, 19, { bold: 1, color: 'primary' }), lhT('slogan', m.L, 24, 110, 8.5, { color: 'secondary', italic: 1 }), lhT('contact', m.R - 62, 13, 62, 7.5, { color: 'secondary', align: 'right', lh: 1.45 }), lhR(m.L, 36, P.w - 2 * m.L, 1.2, 'primary', { name: 'Heavy rule' }), lhR(m.L, 36, 30, 1.2, 'accent', { name: 'Accent tab' })],
+      hdrN: [lhT('name', m.L, 9, 110, 11, { bold: 1, color: 'primary' }), lhR(m.L, 17, P.w - 2 * m.L, 0.6, 'primary'), lhR(m.L, 17, 16, 0.6, 'accent')],
+      ftr: [lhR(m.L, P.h - 22, P.w - 2 * m.L, 0.3, 'secondary'), lhT('phone', m.L, P.h - 18, 52, 8, { color: 'primary', bold: 1 }), lhT('email', m.L + 56, P.h - 18, 62, 8, { color: 'primary', bold: 1 }), lhT('website', m.L + 120, P.h - 18, 40, 8, { color: 'primary', bold: 1 }), lhN(m.R - 18, P.h - 11, 18, { pt: 7.5 })] }) },
+  { id: 'creative', cat: 'Creative agency', name: 'Pop Studio', font: 'Cabin', bg: '#fffdf8', brand: { primary: '#1b1b3a', secondary: '#ffb703', accent: '#ff4d6d' },
+    cfg: { headerFirstMm: 50, headerContMm: 24, footerMm: 22 },
+    make: (P, m) => ({
+      bg: [lhC(0, 0, 46, 'accent', { name: 'Big circle' }), lhC(34, 8, 9, 'secondary', { name: 'Small circle' }), lhC(P.w, P.h, 26, 'secondary', { name: 'Corner circle', op: 0.9 })],
+      hdr1: [lhT('name', 58, 15, m.R - 58, 26, { bold: 1, color: 'primary', lh: 1.05 }), lhT('slogan', 58, 31, 110, 10, { italic: 1, color: 'accent', bold: 1 }), lhT('webSocial', m.R - 70, 38, 70, 7.5, { color: 'primary', align: 'right', lh: 1.4 })],
+      hdrN: [lhC(0, 0, 18, 'accent'), lhT('name', 26, 8, 110, 12, { bold: 1, color: 'primary' })],
+      ftr: [lhR(0, P.h - 11, P.w - 34, 11, 'primary', { name: 'Footer band' }), lhT('contactLine', m.L, P.h - 8, P.w - 2 * m.L - 24, 7.5, { color: 'white' }), lhN(P.w - 32, P.h - 18, 20, { pt: 8, color: 'primary' })] }) },
+  { id: 'education', cat: 'Education', name: 'Campus Green', font: 'Liberation Serif', bg: '#ffffff', brand: { primary: '#14532d', secondary: '#475569', accent: '#b45309' },
+    cfg: { headerFirstMm: 52, headerContMm: 24, footerMm: 22 },
+    make: (P, m) => ({
+      hdr1: [lhL(P.w / 2 - 9, 10, 18, { shape: 'circle', font: 'Liberation Serif' }), lhT('name', m.L, 30, P.w - 2 * m.L, 19, { bold: 1, color: 'primary', align: 'center', font: 'Liberation Serif' }), lhT('slogan', m.L, 40, P.w - 2 * m.L, 9.5, { italic: 1, color: 'accent', align: 'center', font: 'Liberation Serif' }), lhR(m.L, 47, P.w - 2 * m.L, 0.7, 'primary'), lhR(m.L, 48.4, P.w - 2 * m.L, 0.2, 'accent')],
+      hdrN: [lhT('name', m.L, 9, P.w - 2 * m.L, 11, { bold: 1, color: 'primary', align: 'center', font: 'Liberation Serif' }), lhR(m.L, 17, P.w - 2 * m.L, 0.4, 'primary')],
+      ftr: [lhR(m.L, P.h - 21, P.w - 2 * m.L, 0.4, 'primary'), lhT('addressLine', m.L, P.h - 18, P.w - 2 * m.L, 8, { color: 'secondary', align: 'center', font: 'Liberation Serif' }), lhT('webSocial', m.L, P.h - 13.5, P.w - 2 * m.L - 24, 8, { color: 'secondary', font: 'Liberation Serif', lh: 1.3 }), lhN(m.R - 24, P.h - 13.5, 24, { pt: 8, font: 'Liberation Serif' })] }) },
+  { id: 'healthcare', cat: 'Healthcare', name: 'Clinic Teal', font: 'Lato', bg: '#ffffff', brand: { primary: '#0f766e', secondary: '#475569', accent: '#38bdf8' },
+    cfg: { headerFirstMm: 46, headerContMm: 24, footerMm: 22 },
+    make: (P, m) => ({
+      bg: [lhR(0, 0, P.w, 38, '#e8f6f4', { name: 'Header tint' }), lhR(0, 38, P.w, 1.2, 'primary', { name: 'Header edge' }), lhR(0, P.h - 17, P.w, 17, '#e8f6f4', { name: 'Footer tint' })],
+      hdr1: [lhR(m.L + 5, 12, 5, 15, 'primary', { name: 'Cross vertical' }), lhR(m.L, 17, 15, 5, 'primary', { name: 'Cross horizontal' }), lhT('name', m.L + 21, 13, 95, 18, { bold: 1, color: 'primary' }), lhT('slogan', m.L + 21, 24, 95, 8.5, { color: 'secondary' }), lhT('phoneEmail', m.R - 56, 14, 56, 8, { color: 'primary', align: 'right', lh: 1.5, bold: 1 }), lhT('address', m.R - 70, 25, 70, 7.5, { color: 'secondary', align: 'right' })],
+      hdrN: [lhR(m.L, 9, 3, 9, 'primary'), lhR(m.L - 3, 12, 9, 3, 'primary'), lhT('name', m.L + 10, 9.5, 110, 11, { bold: 1, color: 'primary' })],
+      ftr: [lhT('addressLine', m.L, P.h - 12, P.w - 2 * m.L - 24, 7.5, { color: 'primary' }), lhN(m.R - 24, P.h - 12, 24, { pt: 7.5, color: 'primary' })] }) },
+  { id: 'legal', cat: 'Legal', name: 'Chambers', font: 'Liberation Serif', bg: '#ffffff', ink: '#222222', brand: { primary: '#1f2937', secondary: '#6b7280', accent: '#7f1d1d' },
+    cfg: { headerFirstMm: 48, headerContMm: 24, footerMm: 22 },
+    make: (P, m) => ({
+      hdr1: [lhR(m.L, 11, P.w - 2 * m.L, 0.8, 'primary'), lhR(m.L, 12.6, P.w - 2 * m.L, 0.2, 'primary'), lhT('name', m.L, 17, P.w - 2 * m.L, 21, { upper: 1, ls: 220, bold: 1, color: 'primary', align: 'center', font: 'Liberation Serif' }), lhT('slogan', m.L, 29, P.w - 2 * m.L, 10, { italic: 1, color: 'accent', align: 'center', font: 'Liberation Serif' }), lhT('addressLine', m.L, 36, P.w - 2 * m.L, 8, { color: 'secondary', align: 'center', font: 'Liberation Serif' }), lhR(m.L, 42, P.w - 2 * m.L, 0.2, 'primary'), lhR(m.L, 43.2, P.w - 2 * m.L, 0.8, 'primary')],
+      hdrN: [lhT('name', m.L, 10, P.w - 2 * m.L - 24, 10, { upper: 1, ls: 150, color: 'primary', font: 'Liberation Serif' }), lhR(m.L, 18, P.w - 2 * m.L, 0.3, 'primary')],
+      ftr: [lhR(m.L, P.h - 20, P.w - 2 * m.L, 0.3, 'primary'), lhT('webSocial', m.L, P.h - 17, P.w - 2 * m.L - 24, 8, { color: 'secondary', font: 'Liberation Serif' }), lhN(m.R - 24, P.h - 17, 24, { pt: 8, font: 'Liberation Serif' })] }) },
+  { id: 'finance', cat: 'Finance', name: 'Ledger Navy', font: 'Open Sans', bg: '#ffffff', brand: { primary: '#0b2545', secondary: '#5c6b7a', accent: '#c8a34a' },
+    cfg: { headerFirstMm: 46, headerContMm: 22, footerMm: 26, margins: { left: 26 } },
+    make: (P, m) => ({
+      bg: [lhR(0, 0, 5, P.h, 'primary', { name: 'Side stripe' }), lhR(5, 0, 1.2, P.h, 'accent', { name: 'Gold stripe' })],
+      hdr1: [lhR(m.L, 22, 4, 5, 'accent', { name: 'Bar 1' }), lhR(m.L + 6, 18, 4, 9, 'primary', { name: 'Bar 2' }), lhR(m.L + 12, 13, 4, 14, 'primary', { name: 'Bar 3' }), lhT('name', m.L + 21, 13, 100, 18, { bold: 1, color: 'primary' }), lhT('slogan', m.L + 21, 24.5, 100, 8.5, { color: 'secondary' }), lhT('contact', m.R - 60, 13, 60, 7.5, { color: 'secondary', align: 'right', lh: 1.45 }), lhR(m.L, 37, m.R - m.L, 0.3, 'primary')],
+      hdrN: [lhT('name', m.L, 9, 110, 10.5, { bold: 1, color: 'primary' }), lhR(m.L, 16.5, m.R - m.L, 0.3, 'primary')],
+      ftr: [lhR(m.L, P.h - 24, m.R - m.L, 0.3, 'primary'), lhT('Regulated and authorised. Registration no. 000 000. Investments can fall as well as rise.', m.L, P.h - 21.5, m.R - m.L, 6.5, { color: 'secondary', name: 'Compliance line' }), lhT('contactLine', m.L, P.h - 14.5, P.w - 2 * m.L - 24, 7.5, { color: 'primary', bold: 1 }), lhN(m.R - 24, P.h - 14.5, 24, { pt: 7.5 })] }) },
+  { id: 'government', cat: 'Government and administration', name: 'Civic Seal', font: 'Liberation Serif', bg: '#ffffff', brand: { primary: '#1d3557', secondary: '#4b5563', accent: '#c1121f' },
+    cfg: { headerFirstMm: 50, headerContMm: 24, footerMm: 22 },
+    make: (P, m) => ({
+      hdr1: [lhL(m.L, 9, 24, { shape: 'circle', font: 'Liberation Serif' }), lhT('name', m.L + 30, 13, P.w - 2 * m.L - 30, 15, { upper: 1, bold: 1, ls: 100, color: 'primary', font: 'Liberation Serif', lh: 1.15 }), lhT('slogan', m.L + 30, 24, P.w - 2 * m.L - 30, 9.5, { italic: 1, color: 'secondary', font: 'Liberation Serif' }), lhR(m.L, 40, (P.w - 2 * m.L) / 3, 1, 'primary'), lhR(m.L + (P.w - 2 * m.L) / 3, 40, (P.w - 2 * m.L) / 3, 1, '#d1d5db'), lhR(m.L + 2 * (P.w - 2 * m.L) / 3, 40, (P.w - 2 * m.L) / 3, 1, 'accent'), lhT('addressLine', m.L, 43, P.w - 2 * m.L, 7.5, { color: 'secondary', font: 'Liberation Serif' })],
+      hdrN: [lhT('name', m.L, 9, P.w - 2 * m.L, 10, { upper: 1, bold: 1, color: 'primary', font: 'Liberation Serif' }), lhR(m.L, 17, (P.w - 2 * m.L) / 2, 0.8, 'primary'), lhR(m.L + (P.w - 2 * m.L) / 2, 17, (P.w - 2 * m.L) / 2, 0.8, 'accent')],
+      ftr: [lhR(m.L, P.h - 20, P.w - 2 * m.L, 0.4, 'primary'), lhT('contactLine', m.L, P.h - 17.5, P.w - 2 * m.L - 24, 8, { color: 'secondary', font: 'Liberation Serif' }), lhN(m.R - 24, P.h - 17.5, 24, { pt: 8, font: 'Liberation Serif' })] }) },
+  { id: 'smallbusiness', cat: 'Small business', name: 'Friendly Orange', font: 'Cabin', bg: '#ffffff', brand: { primary: '#d9480f', secondary: '#495057', accent: '#fcc419' },
+    cfg: { headerFirstMm: 46, headerContMm: 22, footerMm: 24 },
+    make: (P, m) => ({
+      bg: [lhR(0, 0, P.w, 4, 'accent', { name: 'Top stripe' })],
+      hdr1: [lhL(m.L, 12, 20, { shape: 'round', fill: 'primary' }), lhT('name', m.L + 25, 13, 110, 20, { bold: 1, color: 'primary' }), lhT('slogan', m.L + 25, 25, 110, 9.5, { italic: 1, color: 'secondary' }), lhT('phoneEmail', m.R - 56, 14, 56, 8, { color: 'secondary', align: 'right', lh: 1.5 }), lhR(m.L, 37, P.w - 2 * m.L, 0.6, 'accent', { dash: [2, 1.6], name: 'Dashed rule' })],
+      hdrN: [lhL(m.L, 8, 9, { shape: 'round', fill: 'primary' }), lhT('name', m.L + 12, 9.5, 110, 11, { bold: 1, color: 'primary' }), lhR(m.L, 19, P.w - 2 * m.L, 0.5, 'accent', { dash: [2, 1.6] })],
+      ftr: [lhR(m.L, P.h - 20, P.w - 2 * m.L, 9, 'primary', { rx: 4.5, name: 'Footer pill' }), lhT('contactLine', m.L + 4, P.h - 17.4, P.w - 2 * m.L - 8, 7.5, { color: 'white', align: 'center' }), lhT('social', m.L, P.h - 9, 60, 7.5, { color: 'secondary', bold: 1 }), lhN(m.R - 24, P.h - 9, 24, { pt: 7.5 })] }) },
+];
+async function lhLoadFonts(names) {
+  const uniq = [...new Set(names.filter(Boolean))];
+  try { await Promise.all(uniq.map(n => loadFont(n))); } catch { /* fonts are optional: a fallback face is used */ }
+  try { fabric.util.clearFabricFontCache(); } catch { /* ignore */ }
+}
+function lhRefreshText() { canvas.getObjects().forEach(o => { if (/text/.test(o.type)) { o.initDimensions?.(); o.dirty = true; o.setCoords(); } else if (o.type === 'group') o.getObjects().forEach(c => { if (/text/.test(c.type)) { c.initDimensions?.(); c.dirty = true; } }); }); }
+/* Replaces ONLY the master stationery; the letter (fields, body, extra objects) is untouched except for its typeface and brand-linked text. */
+async function lhBuildTemplate(id, { fresh = false } = {}) {
+  const tpl = LH_TEMPLATES.find(t => t.id === id); if (!tpl || !letterDoc) return false;
+  canvas.discardActiveObject();
+  canvas.getObjects().filter(o => LH_MASTER.includes(o.fvLhRole) && o.fvLhRole !== 'wm' && !o.fvLhPat).forEach(o => canvas.remove(o));
+  const d = JSON.parse(JSON.stringify(letterDoc)), cfg = tpl.cfg || {};
+  ['headerFirstMm', 'headerContMm', 'footerMm'].forEach(k => { if (cfg[k] != null) d[k] = cfg[k]; });
+  d.margins = { ...lhDefaultDoc().margins, ...(cfg.margins || {}) }; d.brand = { ...tpl.brand }; d.template = id; d.type.fontFamily = tpl.font; d.type.fill = tpl.ink || '#1f2430';
+  let sampleNote = '';
+  if (d.blank) {                                           // first template on a blank letterhead: bring in the sample business details and (if untouched) a sample letter
+    const sample = lhDefaultDoc().info; Object.keys(sample).forEach(k => { if (!String(d.info[k] || '').trim()) d.info[k] = sample[k]; });
+    const untouched = !String(d.body || '').trim() && LH_FIELD_DEFS.every(f => d.fields[f.key] === false);
+    if (untouched) {
+      d.fields = lhDefaultDoc().fields; d.body = LH_SAMPLE_BODY;
+      LH_FIELD_DEFS.forEach(def => { const o = lhField(def.key); if (o && def.kind !== 'line') { o.set('text', def.key === 'date' ? lhToday() : def.text); o.dirty = true; } });
+      sampleNote = ' Sample text and logo are placeholders: replace them with your own.';
+    } else sampleNote = ' Sample business details were added: replace them in Business details.';
+    d.blank = false;
+  }
+  letterDoc = lhNormalizeDoc(d); canvas.backgroundColor = tpl.bg || '#ffffff';
+  const g = lhGeometry(letterDoc), sp = tpl.make(g.mm, { L: letterDoc.margins.left, R: g.mm.w - letterDoc.margins.right });
+  lhAddSpecs(sp.bg || [], 'bg'); lhAddSpecs(sp.hdr1 || [], 'hdr1'); lhAddSpecs(sp.hdrN || [], 'hdrN'); lhAddSpecs(sp.ftr || [], 'ftr');
+  lhRestack();
+  canvas.getObjects().filter(o => o.fvLhRole === 'field' && /text/.test(o.type)).forEach(o => { o.set({ fontFamily: tpl.font, fill: letterDoc.type.fill }); });
+  if (letterDoc.wm.on) { letterDoc.wm.color = letterDoc.wm.color || tpl.brand.primary; }
+  lhRelayout({ noCommit: fresh, quiet: fresh });
+  const fonts = [tpl.font]; Object.values(sp).flat().forEach(s => s.font && fonts.push(s.font));
+  await lhLoadFonts(fonts); lhRefreshText(); lhRelayout({ noCommit: true, quiet: true }); lhApplyBrandInfo();
+  if (!fresh) { commit(); toast(sampleNote ? `Applied “${tpl.name}”.${sampleNote}` : `Applied “${tpl.name}” stationery. Your letter text was kept.`, 'ok'); }
+  return true;
+}
+/* ---------------- Letterhead UI: panel, dock, sheet, preview, templates, stationery tools ---------------- */
+function lhGet(o, path) { return path.split('.').reduce((a, k) => a?.[k], o); }
+function lhSetPath(o, path, v) { const ks = path.split('.'), last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; }
+function lhEl(id) { return document.getElementById(id); }   // function declarations: the workspace-context hook can run before this section is evaluated
+function lhRenderLogoNoteNoop() {}
+/* Sync every control to the document. The control being typed in is never overwritten. */
+function lhRenderPanel() {
+  const root = lhEl('letterPanelBody'); if (!root) return;
+  const d = letterDoc, active = document.activeElement;
+  const set = (el, v) => { if (el === active || el == null) return; if (el.type === 'checkbox') el.checked = !!v; else if (String(el.value) !== String(v)) el.value = v; };
+  if (!d) { lhRenderDock(); return; }
+  const stat = lhView.mode === 'stationery', n = d.pageCount || 1, max = lhMaxPage();
+  root.dataset.mode = lhView.mode;
+  root.querySelectorAll('[data-lh-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lhMode === lhView.mode)));
+  lhEl('lhModeNote').textContent = (d.blank && !stat) ? 'A blank page. Pick a stationery template below for a ready header, footer and sample text, or tick the fields you need and write your letter.' : stat ? 'Editing stationery: header, footer, logo, background and watermark. Changes apply to every page. Your letter is locked.' : 'Writing the letter. The stationery is locked, so it cannot be moved by accident.';
+  lhEl('lhPagerLabel').textContent = `Page ${lhView.page} of ${max}${stat && max > n ? ' (sample continuation page)' : ''}`;
+  root.querySelectorAll('.lh-stationery-only').forEach(e => { e.hidden = !stat; });
+  const zb = lhEl('lhZoneBar'); zb.hidden = !stat;
+  const zn = lhEl('lhZoneNote'); if (zn) zn.textContent = stat ? (LH_ZONES.find(z => z.id === lhView.zone)?.note || '') : '';
+  if (stat) zb.innerHTML = LH_ZONES.map(z => `<button type="button" data-lh-zone="${z.id}" aria-pressed="${lhView.zone === z.id}">${esc(z.label)}</button>`).join('');
+  root.querySelectorAll('[data-lh-field]').forEach(c => set(c, d.fields[c.dataset.lhField] !== false));
+  root.querySelectorAll('[data-lh-info]').forEach(c => set(c, d.info[c.dataset.lhInfo]));
+  root.querySelectorAll('[data-lh-brand]').forEach(c => set(c, d.brand[c.dataset.lhBrand]));
+  root.querySelectorAll('[data-lh-num]').forEach(c => set(c, lhGet(d, c.dataset.lhNum)));
+  root.querySelectorAll('[data-lh-sel]').forEach(c => set(c, lhGet(d, c.dataset.lhSel)));
+  root.querySelectorAll('[data-lh-flag]').forEach(c => set(c, lhGet(d, c.dataset.lhFlag)));
+  root.querySelectorAll('[data-lh-wm]').forEach(c => set(c, d.wm[c.dataset.lhWm] ?? (c.dataset.lhWm === 'color' ? '#1f2937' : '')));
+  root.querySelectorAll('[data-lh-pat]').forEach(c => set(c, d.pattern[c.dataset.lhPat]));
+  root.querySelectorAll('[data-lh-type]').forEach(c => { const k = c.dataset.lhType; set(c, k === 'sizePt' ? round(d.type.fontSize / LH_PT, 1) : d.type[k]); });
+  set(lhEl('lhBodyText'), d.body); set(lhEl('lhPageColor'), /^#[0-9a-f]{6}$/i.test(canvas.backgroundColor) ? canvas.backgroundColor : '#ffffff');
+  const custom = d.paper === 'Custom'; root.querySelectorAll('[data-lh-num="custom.w"],[data-lh-num="custom.h"]').forEach(c => { c.disabled = !custom; });
+  const fs = root.querySelector('[data-lh-type="fontFamily"]');
+  if (fs && !fs.options.length) fs.innerHTML = LH_FONT_STACKS.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
+  if (fs) { if (![...fs.options].some(o => o.value === d.type.fontFamily)) fs.add(new Option(d.type.fontFamily, d.type.fontFamily)); set(fs, d.type.fontFamily); }
+  lhRenderDock();
+}
+function lhRenderDock() {
+  const dock = lhEl('letterDock'); if (!dock) return;
+  dock.hidden = !(isLetterheadActive() && letterDoc);
+  if (!letterDoc) return;
+  lhEl('lhDockLabel').textContent = `Page ${lhView.page} / ${lhMaxPage()}`;
+  const b = lhEl('lhDockMode'), stat = lhView.mode === 'stationery'; b.setAttribute('aria-pressed', String(stat));
+  b.querySelector('span').textContent = stat ? 'Done' : 'Stationery'; b.title = stat ? 'Lock the stationery and go back to writing' : 'Unlock the header, footer, logo and watermark';
+}
+function lhPropsSummary() {
+  const d = letterDoc, n = d.pageCount || 1, stat = lhView.mode === 'stationery';
+  return sec('Letterhead', `<p class="hint">${esc(lhContextLabel() || '')}</p><div class="lh-banner">${stat ? '<b>Editing stationery.</b> Select a header, footer or background item to change it. It will change on every page.' : '<b>Writing the letter.</b> Click a field or the letter body to edit it. The stationery is locked.'}</div>
+    <div class="lh-row"><button type="button" class="btn-sm" data-lh="toggle-mode">${stat ? 'Done: lock stationery' : 'Edit stationery'}</button><button type="button" class="btn-sm" data-lh="open-tools">Letterhead tools</button><button type="button" class="btn-sm" data-lh="preview">All ${n} page${n > 1 ? 's' : ''}</button></div>`);
+}
+function lhOnWorkspaceContext() {
+  if (!isLetterheadActive()) return;
+  if (!lhOnWorkspaceContext.done && !window.matchMedia('(max-width:900px)').matches) {
+    lhOnWorkspaceContext.done = true;
+    setTimeout(() => document.querySelector('.rail-btn[data-panel="letterhead"]')?.click(), 0);
+  }
+  lhPlacePanel(); lhRenderPanel();
+}
+/* On phones the same panel body lives in a bottom sheet; on desktop it lives in the Letterhead tab. */
+function lhPlacePanel() {
+  const body = lhEl('letterPanelBody'), sheetBody = lhEl('letterSheetBody'), panel = lhEl('letterPanel'); if (!body) return;
+  const small = window.matchMedia('(max-width:900px)').matches;
+  if (small && body.parentElement !== sheetBody) sheetBody.appendChild(body);
+  else if (!small && body.parentElement !== panel) { panel.appendChild(body); lhEl('letterSheet').hidden = true; }
+}
+window.matchMedia('(max-width:900px)').addEventListener?.('change', lhPlacePanel);
+function lhOpenTools() {
+  if (window.matchMedia('(max-width:900px)').matches) { lhPlacePanel(); lhEl('letterSheet').hidden = false; lhRenderPanel(); }
+  else document.querySelector('.rail-btn[data-panel="letterhead"]')?.click();
+}
+/* ---- all-pages preview ---- */
+async function lhRenderPages(mult) {
+  const saved = { page: lhView.page }, out = [], n = letterDoc.pageCount || 1;
+  canvas.discardActiveObject();
+  try { for (let p = 1; p <= n; p++) { lhApplyView(p); canvas.renderAll(); out.push(canvas.toDataURL({ format: 'png', multiplier: mult, enableRetinaScaling: false })); } }
+  finally { lhApplyView(saved.page); canvas.requestRenderAll(); }
+  return out;
+}
+async function lhOpenPreview() {
+  if (!letterDoc) return;
+  if (document.activeElement?.isContentEditable || canvas.getActiveObject()?.isEditing) canvas.discardActiveObject();
+  lhRelayout({ noCommit: true, quiet: true });
+  const dlg = lhEl('letterPreview'), grid = lhEl('lhPreviewGrid'), imgs = await lhRenderPages(0.32), n = imgs.length;
+  grid.innerHTML = imgs.map((u, i) => `<button type="button" data-lh-goto="${i + 1}" aria-label="Go to page ${i + 1}"><img src="${u}" alt="Page ${i + 1}"><span>Page ${i + 1} of ${n}</span></button>`).join('');
+  lhEl('lhPreviewNote').textContent = `${n} page${n > 1 ? 's' : ''} · ${lhContextLabel().split(' · ')[0]} · click a page to edit it`;
+  dlg.hidden = false; dlg.inert = false; dlg.setAttribute('aria-hidden', 'false'); dlg.querySelector('[data-lh="preview-close"]').focus();
+}
+function lhClosePreview() { const dlg = lhEl('letterPreview'); dlg.hidden = true; dlg.inert = true; dlg.setAttribute('aria-hidden', 'true'); }
+/* ---- templates ---- */
+const lhThumbCache = new Map();
+async function lhTemplateThumb(tpl) {
+  const hasInfo = Object.values(letterDoc.info).some(v => String(v || '').trim()), info = hasInfo ? letterDoc.info : lhDefaultDoc().info;
+  const key = tpl.id + '|' + JSON.stringify(info) + '|' + letterDoc.paper + letterDoc.orientation; if (lhThumbCache.has(key)) return lhThumbCache.get(key);
+  await lhLoadFonts([tpl.font]);
+  const d = lhNormalizeDoc({ ...letterDoc, ...tpl.cfg, margins: { ...lhDefaultDoc().margins, ...(tpl.cfg.margins || {}) }, brand: tpl.brand, info, fields: letterDoc.fields, wm: { ...letterDoc.wm, on: false } });
+  d.type.fontFamily = tpl.font; const g = lhGeometry(d), saved = letterDoc; let url = '';
+  const k = 220 / g.W, sc = new fabric.StaticCanvas(null, { width: Math.round(g.W * k), height: Math.round(g.H * k), backgroundColor: tpl.bg || '#fff', renderOnAddRemove: false });
+  try {
+    letterDoc = d; const sp = tpl.make(g.mm, { L: d.margins.left, R: g.mm.w - d.margins.right });
+    ['bg', 'hdr1', 'ftr'].forEach(z => (sp[z] || []).forEach(s => { const o = lhSpecObject(s, d, z); if (o) sc.add(o); }));
+    const y0 = g.top1; for (let i = 0; i < 9; i++) sc.add(new fabric.Rect({ left: g.x, top: y0 + i * 30 + (i > 4 ? 20 : 0), width: g.w * (i === 4 || i === 8 ? 0.55 : 1), height: 7, fill: '#d9dce3', selectable: false }));
+    sc.setZoom(k); sc.renderAll(); url = sc.toDataURL({ format: 'png' });
+  } catch { url = ''; } finally { letterDoc = saved; sc.dispose?.(); }
+  lhThumbCache.set(key, url); return url;
+}
+async function lhRenderTemplates() {
+  const grid = lhEl('lhTplGrid'), sel = lhEl('lhTplCat'); if (!grid || !letterDoc) return;
+  if (!sel.options.length) sel.innerHTML = '<option value="">All categories</option>' + [...new Set(LH_TEMPLATES.map(t => t.cat))].map(c => `<option>${esc(c)}</option>`).join('');
+  const list = LH_TEMPLATES.filter(t => !sel.value || t.cat === sel.value);
+  grid.innerHTML = list.map(t => `<button type="button" class="lh-tpl" data-lh-tpl="${t.id}"><div class="lh-thumb" data-thumb="${t.id}"></div><b>${esc(t.name)}</b><small>${esc(t.cat)}</small></button>`).join('');
+  for (const t of list) { const u = await lhTemplateThumb(t), slot = grid.querySelector(`[data-thumb="${t.id}"]`); if (slot && u) slot.outerHTML = `<img src="${u}" alt="${esc(t.name)} preview">`; }
+}
+/* ---- adding stationery elements to the zone being edited ---- */
+function lhZoneBox() {
+  const d = letterDoc, g = lhGeometry(d), z = lhView.zone || 'hdr1', m = d.margins;
+  if (z === 'ftr') return { y: g.H - d.footerMm * LH_PPM + 4 * LH_PPM, mm: (g.H / LH_PPM) - d.footerMm + 4 };
+  return { y: Math.max(8, m.top - 4) * LH_PPM, mm: Math.max(8, m.top - 4) };
+}
+function lhAddElement(kind) {
+  if (!letterDoc || lhView.mode !== 'stationery') return;
+  const d = letterDoc, g = lhGeometry(d), role = lhView.zone || 'hdr1', L = d.margins.left, W = g.mm.w - L - d.margins.right, y = lhZoneBox().mm;
+  if (kind === 'logoUpload') { lhEl('lhLogoInput').dataset.add = '1'; lhEl('lhLogoInput').click(); return; }
+  const need = { name: ['name'], slogan: ['slogan'], contact: ['address', 'phone', 'email', 'website'], contactLine: ['phone', 'email', 'website'] }[kind];
+  if (need) { const ph = { name: 'Your business name', slogan: 'Your slogan', address: 'Street address, City', phone: '+00 000 000 0000', email: 'hello@yourbusiness.com', website: 'www.yourbusiness.com' };
+    if (need.every(k => !String(d.info[k] || '').trim())) need.forEach(k => { d.info[k] = ph[k]; }); }
+  let sp = null;
+  if (kind === 'name') sp = lhT('name', L, y, W * 0.6, 18, { bold: 1, color: 'primary' });
+  else if (kind === 'slogan') sp = lhT('slogan', L, y, W * 0.6, 9, { italic: 1, color: 'secondary' });
+  else if (kind === 'contact') sp = lhT('contact', L + W - 60, y, 60, 7.5, { color: 'secondary', align: 'right', lh: 1.45 });
+  else if (kind === 'contactLine') sp = lhT('contactLine', L, y, W, 7.5, { color: 'secondary', align: 'center' });
+  else if (kind === 'rule') sp = lhR(L, y, W, 0.4, 'primary', { name: 'Line' });
+  else if (kind === 'band') sp = lhR(0, role === 'ftr' ? g.mm.h - 12 : 0, g.mm.w, 12, 'primary', { name: 'Colour band' });
+  else if (kind === 'circle') sp = lhC(L + 6, y + 6, 6, 'accent', { name: 'Circle' });
+  else if (kind === 'text') sp = lhT('Your text', L, y, 80, 10, { color: 'ink', name: 'Text' });
+  else if (kind === 'pageNumber') { const ex = canvas.getObjects().find(o => o.fvLhPageNum); if (ex) { canvas.setActiveObject(ex); toast('There is already a page number: it is selected.'); return; } role !== 'ftr' && lhSetZone('ftr'); sp = lhN(L + W - 36, g.mm.h - 14, 36, { pt: 8 }); }
+  if (!sp) return;
+  const o = lhSpecObject(sp, d, kind === 'pageNumber' ? 'ftr' : role); o.fvLayerVisible = true;
+  if (kind === 'band') o.fvLhRole = role === 'ftr' ? 'ftr' : role;
+  canvas.add(o); lhRestack(); lhApplyView(); canvas.setActiveObject(o); canvas.requestRenderAll(); commit();
+}
+function lhAlign(kind) {
+  const o = canvas.getActiveObject(); if (!o) { toast('Select an item first.'); return; } align(kind);
+}
+/* ---- one place that wires every control ---- */
+function lhBind() {
+  const root = document.body, num = v => Number(v);
+  root.addEventListener('click', e => {
+    const t = e.target.closest('[data-lh],[data-lh-mode],[data-lh-zone],[data-lh-add],[data-lh-align],[data-lh-tpl],[data-lh-goto]'); if (!t || !letterDoc) return;
+    const a = t.dataset;
+    if (a.lhMode) return lhSetMode(a.lhMode);
+    if (a.lhZone) return lhSetZone(a.lhZone);
+    if (a.lhAdd) return lhAddElement(a.lhAdd);
+    if (a.lhAlign) return lhAlign(a.lhAlign);
+    if (a.lhTpl) { lhBuildTemplate(a.lhTpl); return; }
+    if (a.lhGoto) { lhClosePreview(); lhGoto(num(a.lhGoto)); return; }
+    switch (a.lh) {
+      case 'prev': return lhGoto(lhView.page - 1);
+      case 'next': return lhGoto(lhView.page + 1);
+      case 'preview': return lhOpenPreview();
+      case 'preview-close': return lhClosePreview();
+      case 'toggle-mode': return lhSetMode(lhView.mode === 'letter' ? 'stationery' : 'letter');
+      case 'sheet': return lhOpenTools();
+      case 'open-tools': return lhOpenTools();
+      case 'sheet-close': lhEl('letterSheet').hidden = true; return;
+      case 'logo': lhEl('lhLogoInput').dataset.add = ''; return lhEl('lhLogoInput').click();
+      case 'wm-image': return lhEl('lhWmInput').click();
+      case 'wm-text': letterDoc.wm.kind = 'text'; letterDoc.wm.on = true; lhEach_wmReset(); return;
+      case 'sample-more': return void lhUpdate(d => { d.body += LH_SAMPLE_MORE; });
+      case 'sample-reset': return void lhUpdate(d => { d.body = LH_SAMPLE_BODY; });
+    }
+  });
+  const on = (sel, type, fn) => root.addEventListener(type, e => { const t = e.target.closest(sel); if (t && letterDoc && t.closest('#letterPanelBody')) fn(t, e); });
+  on('[data-lh-field]', 'change', t => lhUpdate(d => { d.fields[t.dataset.lhField] = t.checked; }));
+  on('[data-lh-info]', 'input', t => { letterDoc.info[t.dataset.lhInfo] = t.value; lhApplyBrandInfo(); });
+  on('[data-lh-info]', 'change', () => commit());
+  on('[data-lh-brand]', 'input', t => { letterDoc.brand[t.dataset.lhBrand] = t.value; lhApplyBrandColors(); });
+  on('[data-lh-brand]', 'change', () => commit());
+  on('[data-lh-num]', 'change', t => { const v = t.value === '' ? null : num(t.value); if (v == null) return lhRenderPanel(); lhUpdate(d => lhSetPath(d, t.dataset.lhNum, v)) || lhRenderPanel(); });
+  on('[data-lh-sel]', 'change', t => lhUpdate(d => lhSetPath(d, t.dataset.lhSel, t.value)).valueOf() && lhAfterPageSetup(t.dataset.lhSel, t.value));
+  on('[data-lh-flag]', 'change', t => { const p = t.dataset.lhFlag, v = t.checked; if (p.startsWith('wm.')) { letterDoc.wm[p.slice(3)] = v; lhWmApply(true); } else if (p.startsWith('pageNum.') || p === 'guides') { letterDoc.pageNum && lhSetPath(letterDoc, p, v); lhApplyView(); canvas.requestRenderAll(); commit(); } else lhUpdate(d => lhSetPath(d, p, v)); lhRenderPanel(); });
+  on('[data-lh-wm]', 'input', t => { const k = t.dataset.lhWm; letterDoc.wm[k] = ['opacity', 'size', 'angle'].includes(k) ? num(t.value) : t.value; if (k === 'place') lhWmApply(true, true); else lhWmApply(false); });
+  on('[data-lh-wm]', 'change', () => commit());
+  on('[data-lh-pat]', 'input', t => { const k = t.dataset.lhPat; letterDoc.pattern[k] = k === 'opacity' ? num(t.value) : t.value; lhSyncPattern(); });
+  on('[data-lh-pat]', 'change', () => commit());
+  on('[data-lh-type]', 'change', t => lhSetType(t.dataset.lhType, t.value));
+  on('#lhBodyText', 'input', t => { clearTimeout(lhBodyTimer); lhBodyTimer = setTimeout(() => lhUpdate(d => { d.body = t.value; }), 350); });
+  on('#lhPageColor', 'input', t => { canvas.backgroundColor = t.value; canvas.requestRenderAll(); });
+  on('#lhPageColor', 'change', () => commit());
+  root.addEventListener('change', async e => {
+    if (e.target.id === 'lhLogoInput' && e.target.files[0]) { const f = e.target.files[0], add = e.target.dataset.add === '1'; e.target.value = ''; if (add) await lhAddLogoToZone(f); else await lhReplaceLogo(f); }
+    if (e.target.id === 'lhWmInput' && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ''; await lhSetWatermarkImage(f); }
+    if (e.target.id === 'lhTplCat') lhRenderTemplates();
+  });
+  document.querySelector('details[data-sec="tpl"]')?.addEventListener('toggle', e => { if (e.target.open) lhRenderTemplates(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !lhEl('letterPreview').hidden) lhClosePreview(); });
+}
+let lhBodyTimer = 0;
+function lhAfterPageSetup(path) { if (path === 'paper' || path === 'orientation') { lhWmApply(false, true); lhSyncPattern(); } lhRenderPanel(); }
+function lhEach_wmReset() { lhWmApply(true); lhRenderPanel(); commit(); }
+function lhWmApply(structural, place) {
+  const d = letterDoc; if (d.wm.on && !lhWmObject()) structural = true;
+  if (d.wm.on) lhSyncWatermark({ fresh: !!structural && !lhWmObject() }).then(() => { if (place) lhPlaceWatermark(d.wm.place); lhApplyView(); canvas.requestRenderAll(); if (structural) commit(); });
+  else { lhApplyView(); canvas.requestRenderAll(); if (structural) commit(); }
+}
+async function lhAddLogoToZone(file) {
+  try {
+    const img = await lhImageFrom(await lhFileToDataUrl(file)), g = lhGeometry(letterDoc), box = 24 * LH_PPM, k = Math.min(box / img.width, box / img.height);
+    img.set({ scaleX: k, scaleY: k, left: g.x, top: lhZoneBox().y });
+    Object.assign(img, { fvLhRole: lhView.zone || 'hdr1', fvLhLogo: true, fvName: 'Logo', fvLayerVisible: true }); canvas.add(img); lhApplyView(); canvas.setActiveObject(img); canvas.requestRenderAll(); commit();
+  } catch (e) { toast(e.message || 'Could not use that logo.', 'error'); }
+}
+async function lhSetType(k, raw) {
+  const t = JSON.parse(JSON.stringify(letterDoc.type));
+  if (k === 'sizePt') t.fontSize = clamp(Number(raw) || 10.5, 7, 18) * LH_PT; else if (k === 'lineHeight') t.lineHeight = clamp(Number(raw) || 1.5, 1, 2.4); else t[k] = raw;
+  if (k === 'fontFamily') { await lhLoadFonts([raw]); }
+  letterDoc.type = t;
+  canvas.getObjects().filter(o => o.fvLhRole === 'field' && /text/.test(o.type)).forEach(o => {
+    if (k === 'fontFamily') o.set('fontFamily', raw); else if (k === 'sizePt') o.set('fontSize', t.fontSize); else if (k === 'fill') o.set('fill', raw); else if (k === 'lineHeight') o.set('lineHeight', Math.min(t.lineHeight, 1.5));
+  });
+  lhRefreshText(); lhRelayout();
+}
+lhBind();
+/* ---------------- guides, safeguards, preflight and export ---------------- */
+/* editor-only guides on the existing precision overlay: margins, header/footer zones, print boundary (never exported) */
+function lhDrawGuides(ctx, z) {
+  if (!isLetterheadActive() || !letterDoc || !letterDoc.guides) return;
+  const d = letterDoc, g = lhGeometry(d), page = lhView.page, top = page === 1 ? g.top1 : g.topN, hdr = (page === 1 ? d.headerFirstMm : d.contHeader ? d.headerContMm : 0) * LH_PPM, ftr = d.footerMm * LH_PPM;
+  ctx.save(); ctx.lineWidth = 1 / z; ctx.setLineDash([6 / z, 4 / z]); ctx.font = `${10 / z}px sans-serif`;
+  ctx.strokeStyle = 'rgba(120,120,140,.7)'; ctx.strokeRect(g.print, g.print, g.W - 2 * g.print, g.H - 2 * g.print);
+  ctx.strokeStyle = 'rgba(16,185,129,.9)'; ctx.strokeRect(g.x, top, g.w, g.bottom - top);
+  ctx.fillStyle = 'rgba(16,185,129,.95)'; ctx.textAlign = 'right'; ctx.fillText('Writing area', g.x + g.w, top - 4 / z); ctx.textAlign = 'left';
+  if (page === 1 && lhView.mode === 'letter' && !String(d.body || '').trim() && !canvas.getObjects().some(o => o.fvLhRole === 'field' && !o.fvLhHidden)) {
+    ctx.save(); ctx.setLineDash([]); ctx.fillStyle = 'rgba(100,100,120,.55)'; ctx.textAlign = 'center'; ctx.font = `${13 / z}px sans-serif`;
+    ctx.fillText('Click here to write your letter', g.x + g.w / 2, top + 24 / z); ctx.restore();
+  }
+  ctx.strokeStyle = 'rgba(245,158,11,.9)'; ctx.fillStyle = 'rgba(217,119,6,.95)';
+  if (hdr > 0) { ctx.beginPath(); ctx.moveTo(0, hdr); ctx.lineTo(g.W, hdr); ctx.stroke(); ctx.fillText(page === 1 ? 'Header' : 'Continuation header', 4 / z, hdr - 4 / z); }
+  if (ftr > 0) { ctx.beginPath(); ctx.moveTo(0, g.H - ftr); ctx.lineTo(g.W, g.H - ftr); ctx.stroke(); ctx.fillText('Footer', 4 / z, g.H - ftr - 4 / z); }
+  ctx.restore();
+}
+/* keep letter objects inside the writing area; fields and body flow by themselves so they cannot be dragged out */
+function lhConstrain(o) {
+  if (!letterDoc || !o || o.fvLhRole !== 'content' || LH_MASTER.includes(o.fvLhRole)) return;
+  const g = lhGeometry(letterDoc), top = (o.fvLhPage || 1) === 1 ? g.top1 : g.topN, r = o.getBoundingRect(true, true), bw = g.w, bh = g.bottom - top;
+  let dx = 0, dy = 0;
+  if (r.width <= bw) { if (r.left < g.x) dx = g.x - r.left; else if (r.left + r.width > g.x + bw) dx = g.x + bw - r.left - r.width; } else dx = g.x - r.left;
+  if (r.height <= bh) { if (r.top < top) dy = top - r.top; else if (r.top + r.height > top + bh) dy = top + bh - r.top - r.height; } else dy = top - r.top;
+  if (dx || dy) { o.set({ left: o.left + dx, top: o.top + dy }); o.setCoords(); }
+}
+canvas.on('mouse:down', e => {   // clicking the empty writing area of a blank letter starts the body text
+  if (!letterDoc || !isLetterheadActive() || lhView.mode !== 'letter' || e.target || String(letterDoc.body || '').trim()) return;
+  const g = lhGeometry(letterDoc), p = canvas.getPointer(e.e), top = lhView.page === 1 ? g.top1 : g.topN;
+  if (p.x < g.x || p.x > g.x + g.w || p.y < top || p.y > g.bottom) return;
+  const c = lhBodyChunks().find(x => (x.fvLhPage || 1) === lhView.page); if (!c) return;
+  setTimeout(() => { canvas.setActiveObject(c); c.enterEditing(); c.selectAll?.(); c.setSelectionStart?.(0); c.setSelectionEnd?.(0); canvas.requestRenderAll(); }, 0);
+});
+canvas.on('object:moving', e => { if (letterDoc && lhView.mode === 'letter') lhConstrain(e.target); });
+canvas.on('object:scaling', e => { if (letterDoc && lhView.mode === 'letter') lhConstrain(e.target); });
+canvas.on('object:added', e => { const o = e.target; if (letterDoc && o && o.fvLhRole === 'content' && !lhBusy) setTimeout(() => { lhConstrain(o); canvas.requestRenderAll(); }, 0); });
+/* fields/body follow the flow: not draggable, scalable or rotatable (they stay selectable and fully styleable) */
+const lhFlowLock = { lockMovementX: true, lockMovementY: true, lockScalingX: true, lockScalingY: true, lockRotation: true, hasControls: false, hasBorders: true };
+canvas.on('object:added', e => { const o = e.target; if (letterDoc && o && (o.fvLhRole === 'field' || o.fvLhRole === 'body')) o.set(lhFlowLock); });
+/* selecting several things: never include objects that are locked by the current mode */
+function lhSelectionGuard() {
+  if (!letterDoc || S.restoring) return;
+  const a = canvas.getActiveObject(); if (!a) return;
+  if (a.type === 'activeSelection') {
+    const ok = a.getObjects().filter(lhObjectInEditSet);
+    if (ok.length !== a.getObjects().length) { canvas.discardActiveObject(); if (ok.length) canvas.setActiveObject(new fabric.ActiveSelection(ok, { canvas })); canvas.requestRenderAll(); }
+  } else if (!lhObjectInEditSet(a)) { canvas.discardActiveObject(); canvas.requestRenderAll(); }
+}
+canvas.on('selection:created', lhSelectionGuard); canvas.on('selection:updated', lhSelectionGuard);
+/* Fields and body cannot be deleted (hide a field with its checkbox); removed ones are put back. */
+canvas.on('object:removed', e => {
+  const o = e.target; if (!letterDoc || lhBusy || S.restoring || !o || !isLetterheadActive()) return;
+  if (o.fvLhRole === 'field') setTimeout(() => { if (!canvas.contains(o)) { letterDoc.fields[o.fvLhField] = false; canvas.add(o); lhRelayout(); toast('Fields are hidden rather than deleted. Use the checkbox in Letter fields to show it again.'); } }, 0);
+  else if (o.fvLhRole === 'body') setTimeout(() => { if (!canvas.contains(o) && !lhBodyChunks().length) { lhRelayout(); toast('The letter body cannot be deleted. Select its text and clear it instead.'); } }, 0);
+});
+/* ---- print preflight: advice only ---- */
+function lhPreflight() {
+  const d = letterDoc, g = lhGeometry(d), tips = [];
+  if (d.type.fontSize / LH_PT < 9) tips.push('Body text is smaller than 9 pt: it may be hard to read when printed.');
+  if (d.wm.on && d.wm.opacity > 0.2) tips.push('The watermark is quite strong. Keep it faint (under about 15%) so the letter stays readable.');
+  const edge = canvas.getObjects().filter(o => LH_MASTER.includes(o.fvLhRole) && o.fvLhRole !== 'bg' && /text|image|group/.test(o.type)).filter(o => { const r = o.getBoundingRect(true, true); return r.left < g.print || r.top < g.print || r.left + r.width > g.W - g.print || r.top + r.height > g.H - g.print; });
+  if (edge.length) tips.push(`${edge.length} header or footer item${edge.length > 1 ? 's sit' : ' sits'} within 5 mm of the paper edge. Many office printers cannot print there. Full-bleed colour bands are fine on a professional print.`);
+  if ((d.pageCount || 1) > 1 && !d.contHeader) tips.push('Pages 2+ have no continuation header. Turn it on in Page setup if the letter is more than one page.');
+  if (!(d.info.name || '').trim()) tips.push('Add your business name in Business details.');
+  return tips;
+}
+function updateLetterheadStudio(format) {
+  const d = letterDoc, f = lhEl('letterExportFields'), isPdf = format === 'pdf', isSvg = format === 'svg', n = d.pageCount || 1;
+  f.hidden = false;
+  ['rasterDimensions', 'transparentField', 'flyerPrintFields', 'businessCardPdfField', 'invitationPdfField', 'brochureExportFields'].forEach(id => { const x = $('#' + id); if (x) x.hidden = true; });
+  $('#pdfDpiField').hidden = isSvg; $('#pdfDpiField span').textContent = 'Print resolution';
+  const pages = lhEl('studioLetterPages').value === 'current' ? 1 : n, mm = lhPageMm(d), dpi = Number($('#studioDpi').value) || 300, plan = lhExportScale(dpi);
+  const pre = $('#flyerPreflight'), tips = lhPreflight(); pre.hidden = false;
+  pre.innerHTML = tips.length ? `<details class="export-checks"><summary>Print tips (${tips.length}) — optional</summary><ul>${tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : '<p class="export-checks-ok">Ready to print.</p>';
+  $('#studioCanvasSize').textContent = `${canvas.getWidth()} × ${canvas.getHeight()} px per page`;
+  $('#studioOutputSize').textContent = isPdf ? `${round(mm.w, 1)} × ${round(mm.h, 1)} mm · ${pages} page${pages > 1 ? 's' : ''}` : isSvg ? `${pages} SVG file${pages > 1 ? 's' : ''}` : `${plan.w} × ${plan.h} px · ${pages} file${pages > 1 ? 's' : ''}`;
+  $('#studioPrintSize').textContent = `${round(mm.w, 1)} × ${round(mm.h, 1)} mm${isSvg ? '' : ` · ${plan.dpi} DPI`}`;
+  $('#studioBackground').textContent = 'Page colour, stationery and watermark included';
+  $('#studioSummaryNote').textContent = (isPdf ? 'One PDF page per letter page at the real paper size. ' : pages > 1 ? 'Several pages are packed into one ZIP. ' : '') + 'Headers, footers, page numbers and the watermark (when on) appear exactly as in the page preview. Margin guides are never exported. Text is exported as high-resolution image data, not selectable text. Colours are RGB: this is not a CMYK or PDF/X file.';
+}
+function lhExportScale(dpi) {
+  const W = canvas.getWidth(), H = canvas.getHeight(); let mult = clamp(dpi, 72, 600) / 150;
+  while (W * mult * H * mult > 40e6 && mult > 0.5) mult *= 0.95;
+  return { mult, dpi: Math.round(mult * 150), w: Math.round(W * mult), h: Math.round(H * mult) };
+}
+async function exportLetterhead(fmtName, options = {}) {
+  const d = letterDoc; if (!d) return;
+  const saved = { page: lhView.page, mode: lhView.mode }; showBusy('Preparing your letter…', 10);
+  try {
+    endPreview(); if (canvas.getActiveObject()?.isEditing) canvas.discardActiveObject(); canvas.discardActiveObject();
+    lhRelayout({ noCommit: true, quiet: true });
+    const n = d.pageCount || 1, list = options.pages === 'current' ? [lhView.page] : Array.from({ length: n }, (_, i) => i + 1), plan = lhExportScale(options.dpi || 300);
+    const base = safeName(), mm = lhPageMm(d), files = []; let pdf = null;
+    const quality = clamp((options.quality || 92) / 100, 0.5, 1);
+    for (let i = 0; i < list.length; i++) {
+      lhApplyView(list[i]); canvas.renderAll();
+      if (fmtName === 'svg') { files.push({ filename: `${base}-page-${list[i]}.svg`, mime: 'image/svg+xml', blob: new Blob([canvas.toSVG()], { type: 'image/svg+xml' }) }); continue; }
+      const type = fmtName === 'jpg' ? 'jpeg' : fmtName === 'webp' ? 'webp' : 'png';
+      const url = canvas.toDataURL({ format: type, quality, multiplier: plan.mult, enableRetinaScaling: false });
+      if (fmtName === 'pdf') {
+        const { jsPDF } = window.jspdf, o = mm.w > mm.h ? 'l' : 'p';
+        if (!pdf) pdf = new jsPDF({ orientation: o, unit: 'mm', format: [mm.w, mm.h], compress: true }); else pdf.addPage([mm.w, mm.h], o);
+        pdf.addImage(url, 'PNG', 0, 0, mm.w, mm.h, undefined, 'FAST');
+      } else files.push({ filename: `${base}-page-${list[i]}.${fmtName}`, mime: 'image/' + type, blob: dataUrlToBlob(url) });
+    }
+    if (fmtName === 'pdf') { pdf.setProperties({ title: $('#projectName').value || 'Letterhead' }); download(pdf.output('blob'), `${base}.pdf`); }
+    else if (files.length === 1) download(files[0].blob, files[0].filename);
+    else download(await buildZipBlob(files), `${base}-letter.zip`);
+    toast(`Exported ${list.length} page${list.length > 1 ? 's' : ''}.`, 'ok');
+  } catch (e) { console.error(e); toast('Export failed: ' + (e.message || e), 'error'); }
+  finally { lhView.page = saved.page; lhView.mode = saved.mode; lhApplyView(); canvas.requestRenderAll(); hideBusy(); }
+}
+
+canvas.on('after:render', e => {   // registered after the precision overlay's own handler, which clears the overlay first
+  if (!precisionOverlay || isOffscreenRender(e) || !isLetterheadActive() || !letterDoc) return;
+  const c = precisionOverlay.getContext('2d'); if (c) lhDrawGuides(c, Math.max(S.zoom, 0.2));
+});
+
+/* The Letterhead page bar can be dragged out of the way (grip on its left), moved with the arrow keys, and reset with a double-click. */
+(function lhDockDrag() {
+  const dock = $('#letterDock'), grip = $('#lhDockGrip'); if (!dock || !grip) return;
+  let drag = null;
+  const place = (l, t) => {
+    const host = dock.offsetParent || dock.parentElement, hw = host.clientWidth, hh = host.clientHeight, w = dock.offsetWidth, h = dock.offsetHeight;
+    dock.style.left = Math.min(Math.max(l, 0), Math.max(0, hw - w)) + 'px'; dock.style.top = Math.min(Math.max(t, 0), Math.max(0, hh - h)) + 'px';
+    dock.style.bottom = 'auto'; dock.style.transform = 'none';
+  };
+  const reset = () => { ['left', 'top', 'bottom', 'transform'].forEach(k => { dock.style[k] = ''; }); };
+  grip.addEventListener('pointerdown', e => { const hr = (dock.offsetParent || dock.parentElement).getBoundingClientRect(), d = dock.getBoundingClientRect(); drag = { dx: e.clientX - d.left, dy: e.clientY - d.top, hr }; try { grip.setPointerCapture(e.pointerId); } catch {} e.preventDefault(); });
+  grip.addEventListener('pointermove', e => { if (drag) place(e.clientX - drag.hr.left - drag.dx, e.clientY - drag.hr.top - drag.dy); });
+  ['pointerup', 'pointercancel'].forEach(t => grip.addEventListener(t, () => { drag = null; }));
+  grip.addEventListener('dblclick', reset);
+  grip.addEventListener('keydown', e => {
+    const step = e.shiftKey ? 40 : 12, k = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (e.key === 'Escape' || e.key === 'Home') { reset(); return; }
+    if (!k) return; e.preventDefault(); const r = dock.getBoundingClientRect(), hr = (dock.offsetParent || dock.parentElement).getBoundingClientRect(); place(r.left - hr.left + k[0], r.top - hr.top + k[1]);
+  });
+  window.addEventListener('resize', () => { if (dock.style.top) place(parseFloat(dock.style.left) || 0, parseFloat(dock.style.top) || 0); });
+})();
+/* LETTERHEAD-END */
+
 /* ---- start ---- */
 (async function init() {
   icons(); syncSizeSelect(); renderBrand(); renderUploads(); loadTemplatePanel();
@@ -5788,6 +6819,7 @@ document.addEventListener('keydown', e => {
     applyWorkspaceContext(activeWorkspaceContext.workspaceId, activeWorkspaceContext.presetId);
     // A new brochure starts as a valid Tri-fold · A4 document; the setup dialog opens once the editor is ready.
     if (isBrochureActive()) applyBrochureDoc(brochureDefaultDoc(), { skipCommit: true });
+    if (isLetterheadActive()) lhInitFresh();
     if (!editorParams.get('project_name')) $('#projectName').value = `Untitled ${activeCreatePreset.title.toLowerCase()}`;
   }
   loadFont('Inter').then(() => canvas.requestRenderAll());

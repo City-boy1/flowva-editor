@@ -131,6 +131,19 @@
     }
   });
 
+  /* Letterhead tools sheet (editor.js) shares the bottom of the screen with the nav sheets: only one is open at a time,
+     and the canvas is re-fitted whenever it opens or closes so the page is never hidden behind it. */
+  const letterSheet = $('#letterSheet');
+  if (letterSheet) {
+    document.addEventListener('click', e => {
+      if (MQ.matches && e.target.closest('[data-lh="sheet"], [data-lh="open-tools"]')) setSheet(null);
+    }, true);
+    rail.addEventListener('click', e => {
+      if (MQ.matches && e.target.closest('.rail-btn')) letterSheet.hidden = true;
+    }, true);
+    new MutationObserver(() => { scheduleFit(); }).observe(letterSheet, { attributes: true, attributeFilter: ['hidden'] });
+  }
+
   $('#flyout')?.addEventListener('click', e => {
     if (!MQ.matches || open !== 'left') return;
     if (e.target.closest('.tile, .tpl, .text-add')) setTimeout(() => setSheet(null), 120);
@@ -201,7 +214,8 @@
   }
   MQ.addEventListener ? MQ.addEventListener('change', onBreakpoint) : MQ.addListener(onBreakpoint);
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && (open || more.classList.contains('open'))) {
+    if (e.key === 'Escape' && letterSheet && !letterSheet.hidden) letterSheet.hidden = true;
+    else if (e.key === 'Escape' && (open || more.classList.contains('open'))) {
       setSheet(null);
       more.classList.remove('open');
     }

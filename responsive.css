@@ -358,3 +358,37 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
   .precision-toggle{pointer-events:auto;touch-action:manipulation}
   .precision-note{display:none}
 }
+/* =====================================================================
+   LETTERHEAD on phones and tablet portrait (dock + tools sheet)
+   The sheet sits above the bottom nav (the nav stays usable), has the same height as the other
+   slide-up sheets, and the canvas gets matching bottom padding so the page is never covered.
+   ===================================================================== */
+@media (max-width:900px) {
+  body.letterhead-active .letter-sheet {
+    bottom:var(--nav-h,58px); z-index:75; height:var(--sheet-h,44vh); max-height:none;
+    border-radius:16px 16px 0 0; box-shadow:0 -6px 24px rgba(15,12,35,.22);
+  }
+  body.letterhead-active .letter-sheet[hidden] { display:none; }
+  body.letterhead-active:has(#letterSheet:not([hidden])) #main { padding-bottom:calc(var(--nav-h,58px) + var(--sheet-h,44vh)); }
+  #letterSheetBody { flex:1 1 auto; min-height:0; overscroll-behavior:contain; padding-bottom:calc(18px + env(safe-area-inset-bottom,0px)); }
+  .letter-sheet-head button { width:44px; height:44px; }
+
+  /* dock: never wider than the screen, scrolls sideways on very narrow phones instead of clipping */
+  .letter-dock { bottom:max(8px,env(safe-area-inset-bottom,0px)); max-width:calc(100% - 12px); overflow-x:auto; scrollbar-width:none; overscroll-behavior:contain; }
+  .letter-dock::-webkit-scrollbar { display:none; }
+  .letter-dock button { flex:0 0 auto; min-width:44px; min-height:44px; }
+  .letter-dock .lh-dock-page { min-width:84px; }
+  .lh-f input, .lh-f select, .lh-f textarea { font-size:16px; min-height:40px; }   /* no iOS zoom-on-focus */
+  .lh-modes button, .lh-pager button, .lh-zones button, .lh-addgrid button, .lh-row .btn-sm { min-height:44px; }
+  .lh-chk { padding:9px 0; }
+  .lh-preview-grid { grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); padding:10px 12px 14px; }
+}
+@media (max-width:380px) {
+  .letter-dock .lh-dock-page { min-width:72px; }
+  .lh-grid, .lh-checks { grid-template-columns:1fr; }
+}
+/* phone landscape (short + touch): keep the dock clear of the left nav and the page visible */
+@media (max-height:520px) and (pointer:coarse) {
+  .letter-dock { bottom:6px; }
+  .letter-dock button { min-height:40px; }
+}

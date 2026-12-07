@@ -1,33 +1,40 @@
-# Security requirements
+# Security
 
-This is a requirements checklist, not a claim that the current baseline has passed a security audit.
+This is a requirements checklist plus an honest list of current gaps. The editor has not had a security audit or penetration test and should not be described as production-secure until the items below are closed.
 
-## File/editor security
+## Requirements
+
+**Files and editor**
 - Treat every imported file, filename, layer name, PSD text layer, SVG and project package as untrusted input.
-- Enforce file-size and decompression limits before parsing. Validate signatures/magic bytes where practical; do not trust extensions or browser MIME values alone.
-- Parse complex formats in Web Workers where supported. Keep the UI responsive and isolate failures.
-- Sanitize SVG before preview/rendering; remove scripts, event-handler attributes, foreign content and external resource references unless explicitly supported and safe.
-- Prefer `textContent` and DOM node creation. Do not interpolate imported/user-controlled strings into `innerHTML`.
+- Enforce size and decompression limits before parsing. Check signatures where practical; do not rely on extensions or browser MIME values alone.
+- Parse complex formats in Web Workers where supported, so a failure stays isolated and the UI stays responsive.
+- Sanitise SVG before preview or rendering: remove scripts, event-handler attributes, foreign content and external references.
+- Prefer `textContent` and DOM node creation. Do not interpolate imported or user-controlled strings into `innerHTML`.
 
-## Marketplace identity and ownership
-- FlowvaMarket is the only identity, session, purchase, entitlement, listing and creator-eligibility authority. Do not create a separate editor password/account system.
-- Public catalog browsing and guest/local editor use do not require login. Private purchased library, marketplace-hosted source retrieval, checkout and creator publishing require FlowvaMarket authorization.
-- Never trust a browser-supplied user ID, purchase flag, ownership claim, listing ID or source URL as proof of entitlement. Verify ownership on the server for every private source request.
-- Do not assume editor JavaScript can read marketplace HttpOnly cookies. Silent session reuse is only possible through an explicitly supported same-site session arrangement or a secure hand-off.
-- Validate and allowlist redirect/return destinations. Never create an open redirect or put long-lived credentials in query strings.
-- Use short-lived, single-use edit tickets bound server-side to the authenticated user, listing and source. Consume atomically; reject replay and expiry. Do not persist tickets in localStorage or logs.
-- Use short-lived, read-only signed source URLs or authenticated streaming. Never expose permanent source URLs or storage credentials.
-- Editing always occurs on a private working copy. Never overwrite the seller's marketplace original.
-- Creator upload hand-offs must be short-lived, scoped to the creator and draft, and must not bypass listing validation or admin moderation.
+**Identity and ownership**
+- FlowvaMarket is the only authority for identity, sessions, purchases, entitlements, listings and creator eligibility. The editor has no account or password system.
+- Browsing, guest use and local creation need no login. The purchased library, Market-hosted source retrieval, checkout and publishing require Market authorization.
+- Never trust a browser-supplied user id, purchase flag, listing id or source URL as proof of entitlement; verify on the server for every private source request.
+- Validate and allowlist redirect and return destinations. Do not put long-lived credentials in query strings.
+- Edit tickets are short-lived, single-use and bound server-side to user, listing and source. Do not persist them in localStorage or logs.
+- Source URLs are read-only and short-lived. Editing always happens on a private copy; the seller's original is never overwritten.
 
-## Deployment and application security
-- Keep secrets out of `config.js` and all client bundles.
-- Deploy CSP and security headers as HTTP response headers. A meta CSP is not sufficient for directives such as `frame-ancestors`.
-- Remove wildcard external origins and third-party runtime requests; self-host pinned dependencies and fonts.
-- Apply CSRF protection to state-changing authenticated requests and ticket creation.
-- Use HTTPS and a strict CORS allowlist. Configure cookie SameSite/domain attributes based on the actual deployment topology and test in supported browsers.
-- Add automated tests for malformed/oversized files, hostile SVG, ticket replay/expiry, cross-user access, redirect allowlists and unauthorized uploads.
+**Deployment**
+- Keep secrets out of `config.js` and every client file.
+- Deliver the Content-Security-Policy and security headers as HTTP response headers. A `<meta>` CSP cannot express directives such as `frame-ancestors`.
+- Use HTTPS and a strict CORS allowlist; set cookie `SameSite` and domain attributes for the real deployment topology and test them.
+- Add CSRF protection to state-changing authenticated requests.
+- Self-host pinned dependencies and fonts; avoid third-party runtime requests.
+- Add automated tests for malformed and oversized files, hostile SVG, ticket replay and expiry, cross-user access, redirect allowlists and unauthorised uploads.
 
-## Current known gaps
+## Current gaps
 
-The current baseline has not completed SVG sanitization, the full `innerHTML` audit, strict response-header CSP, dependency audit or penetration/security testing. Do not describe it as production-secure until these checks pass.
+| Area | Status |
+|---|---|
+| CSP | Set with a `<meta>` tag in `editor.html` (`script-src` allows `cdn.jsdelivr.net`, `connect-src 'self' https:`). Needs to move to response headers and be tightened. |
+| Third-party requests | QRCode.js 1.0.0 loads from jsDelivr in `editor.html`; `index.html` requests Poppins from Google Fonts. Both should be self-hosted. |
+| SVG import | Sanitisation not completed. |
+| `innerHTML` use | Full audit not completed. |
+| Embedded messaging | `FLOWVA_LOAD_FILE` loads any HTTP(S) URL sent by the configured origin. Replace with the ticket flow before private files are involved. |
+| Dependencies | No dependency or licence audit recorded. |
+| Testing | No security or penetration testing performed; no automated hostile-input tests. |

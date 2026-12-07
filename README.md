@@ -1,136 +1,102 @@
 # FlowvaEditor
 
-**Repository:** `flowva-editor`  
-**Product role:** Browser-based creative editor that works with the existing FlowvaMarket application.  
-**Current package reviewed:** `flowva-creation-modal-v3` plus the workspace-registry milestone  
-**Current integration state:** Standalone/local mode; FlowvaMarket backend connection is disabled.  
-**Release status:** Development baseline — not production-ready or fully browser-verified.
+A browser-based design editor for the Flowva ecosystem. Users pick a workspace and a preset (flyer, invitation, letterhead, social post, logo and so on), design on a shared canvas, and export print or web files. It is a standalone static application that is designed to plug into [FlowvaMarket](https://flowvamarket.com) for templates, purchases and creator publishing.
 
-> **Read first:** `docs/IMPLEMENTATION_ROADMAP.md`, then `docs/BASELINE.md`. For each implementation task, give the AI/developer only the task hand-off and the files it names. Do not ask an AI to implement the whole roadmap in one run.
+> **Status: development build.** The editor works as a standalone app. The FlowvaMarket connection is not wired up (`BACKEND_ENABLED` is `false` in `config.js`) and the app has not been security-audited or certified for production. See [docs/ROADMAP.md](docs/ROADMAP.md) for what is verified and what is not.
 
-## 1. Product boundary
+## What it does
 
-FlowvaEditor owns the creative experience: category-aware workspaces, canvas/timeline/scene editing, local projects and assets, supported file import/export, template editing, and preparation of creator files for hand-off.
+| Workspace | Status | Presets |
+|---|---|---|
+| Graphic Design | Active | Business card, flyer, poster, invitation, brochure page, letterhead, menu, certificate, photo canvas, PSD open/edit, custom square |
+| Social Media | Active | Instagram post and story, Facebook cover, LinkedIn post, YouTube thumbnail, web banner |
+| Documents & Publishing | Limited (single-page canvases) | A4 and US Letter page, resume, report page |
+| Logo & Branding | Active | Logo canvas, app icon |
+| Video & Motion | Limited | Landscape, vertical and square video, animated post |
+| 3D & Models | Planned | Not available |
 
-**FlowvaMarket remains the authority** for accounts, login/session, public listings/catalogue, product pages, pricing, checkout, purchases, ownership/entitlements, creator eligibility, listing drafts, moderation, payments and payouts. Do not recreate these systems in the editor. Integration must reuse the existing Market application and add only small, documented adapters where necessary.
+All workspaces share one canvas engine ([Fabric.js](http://fabricjs.com/)) and one set of tools: text and typography, shapes and vector library, images and masks, gradients, effects, layers, alignment and snapping, grid, rulers and guides, undo/redo, QR codes, and a single export dialog.
 
-The editor is guest-first. Visitors can browse public templates and use local creation without an editor account. Authentication is required only when a user enters a Market-owned action such as checkout, viewing purchases, retrieving a private purchased source, or submitting a creator listing.
+Several Graphic Design presets add their own workflow on top of the shared tools:
 
-## 2. Six workspaces — target experience
+- **Business card and Invitation:** independent front and back sides, two-page PDF, optional bleed and crop marks. Invitation also has structured event details and event-themed starter designs.
+- **Brochure Page:** fold-aware document (bi-fold, tri-fold, Z-fold, gate-fold, accordion), Outside/Inside panels, fold guides, templates, folded and opened preview, and a print export with bleed, crop marks and fold marks.
+- **Letterhead:** reusable master stationery (first-page header, continuation header, footer, background, watermark), optional correspondence fields, a body that flows across pages, twelve stationery templates and multi-page export.
 
-1. **Graphic Design** — print and general graphic canvas, typography, shapes, images, layers, layout and print-ready export.
-2. **Social Media** — platform/placement presets, multiple artboards, safe zones, resize variants and digital/social export.
-3. **Documents & Publishing** — page-based and eventually multi-page documents, text layout, page controls and PDF publishing.
-4. **Logo & Branding** — precision logo/brand artwork, vector-oriented tools, palettes, logo variations and transparent/vector export where supported.
-5. **Video & Motion** — media bin, preview, timeline/tracks, trimming, timing, transitions, motion and video export.
-6. **3D & Models** — 3D viewport, scene/object hierarchy, transforms, materials, lighting, camera and model import/export.
+Output is PNG, JPEG, WebP, SVG and PDF. Video workspaces can also export video. Projects can be saved in the browser or downloaded as an editable `.flowva` file. See [docs/FORMATS.md](docs/FORMATS.md) for exact format behaviour and limits.
 
-This is the **target**, not a statement that all six modules exist today. See `docs/WORKSPACE_ARCHITECTURE.md` and `docs/FORMATS.md`. A workspace must never show a tool or export option that is only a mock or has not passed its acceptance tests.
+## Quick start
 
-## 3. Current implementation state (source-reviewed)
-
-### Homepage and category routing
-- The homepage workspace cards are rendered from `workspaces/registry.js`; the registry is the single source for workspace card metadata and preset definitions.
-- The registry defines all six workspaces, their active/limited/planned status, editor type, current tools/panels, import/export references and known limitations.
-- The five existing active categories retain their original creation modal/preset flow: Graphic Design, Social Media, Documents & Publishing, Logo & Branding, and Video & Motion.
-- 3D & Models is a visible coming-soon placeholder with `planned` status and does not open a 3D editor.
-- The homepage and editor both consume the same 27-preset registry; original preset IDs, labels, descriptions, dimensions and editor titles are preserved.
-- The five active categories still use the existing shared editor engine. Their current differences are mainly preset selection and canvas dimensions, not separate specialist toolsets.
-- The A4 Flyer preset adds eight editable starter compositions. The reusable photo frames, duotone controls, paper grain, watercolour/halftone textures, decorative vectors, typography treatments, borders, micro-accents and searchable icon library are now shared in the existing Elements panel across active presets using the Fabric canvas, including Video & Motion for visual overlays. New A4 Flyer canvases use 2480 × 3508 px for 300 DPI physical A4 output. Flyer PDF export includes optional 3 mm edge-pixel-extended bleed, crop marks and basic advisory preflight; output remains RGB raster PDF, not CMYK/PDF/X.
-- Photo/frame artwork moves as a grouped object; duotone controls update the selected photo from Properties; paper grain is a transparent repeating fleck/fibre pattern. The previous low-quality dry-brush and torn-paper options were removed. Curved text remains grouped characters and frosted glass remains a translucent panel without live backdrop blur. These tools are design ingredients, not a one-click layout engine. Marketplace templates continue to be supplied by FlowvaMarket through the API; no bundled local catalogue is added.
-- The homepage contains marketplace template and purchased-template surfaces, but the package does not have a live Market connection.
-
-### Existing editor capabilities (code-present; browser verification still required)
-- Fabric-based canvas with text, shapes, images, icons/stickers, layers, selection/positioning, undo/redo and zoom.
-- Eight Flyer-only starter compositions; reusable photo frames, textures, vector accents, typography treatments, inset borders, micro-accents and one searchable icon library are shared across active Fabric-canvas presets.
-- SVG and PSD import paths; PSD layers are converted into editable canvas objects with fidelity limitations.
-- Lottie JSON, video and audio timeline media paths.
-- PNG, JPG, PDF and timeline-video export menu entries.
-- `.flowva` private editable project package, currently documented as version 2, for supported canvas/media state.
-- Browser-local IndexedDB project and asset storage, with restrictions for media-heavy projects.
-
-**Important current gaps:** PSD export is not present in the visible export menu; PDF import is not full native PDF content editing; `.flowva` is an editor project package, not a FlowvaMarket sale format; browser codec support affects media playback/export; all listed code paths still need real-browser regression testing.
-
-### FlowvaMarket integration
-- `config.js` currently has `BACKEND_ENABLED: false` and an empty `API_BASE_URL`.
-- `api/client.js` is a legacy API facade using `/api/editor/` routes (`templates`, `listings`, `publish`, `purchases`, `ownership`, etc.). Its routes and payloads are not yet confirmed against the real FlowvaMarket API.
-- No live catalogue, purchase, exact-template return, authorized edit-session or creator-publish flow is verified in this package.
-- The main app developer hand-off is `docs/FLOWVAMARKET_HANDOFF.md`.
-
-### Format policy
-The editor recognizes format names for messaging/routing, but recognition is not support. Only advertise a format after there is a real parser/writer, representative fixtures, successful import/export or round-trip tests, documented fidelity limits, and matching server-side Market policy. See `docs/FORMATS.md` and `capabilities.js`.
-
-## 4. Core user journeys
-
-### A. Choose a workspace and create
-1. User chooses one of the six categories.
-2. Editor loads that category's configuration: editor module, canvas/scene type, presets, tools, panels, capabilities and export options.
-3. User creates and saves locally or downloads a supported editable project.
-4. Export offers only tested output types for that workspace.
-
-### B. Discover, acquire and edit an exact Market template
-1. Editor requests the public approved catalogue from FlowvaMarket; browsing is available to guests.
-2. User selects a specific template. The editor preserves its immutable `listingId` and canonical type.
-3. Get opens that exact listing's canonical FlowvaMarket product page—not a generic marketplace page or a search result.
-4. FlowvaMarket handles login, free acquisition or checkout, then returns the user to the editor through a validated return flow.
-5. FlowvaMarket verifies ownership and issues a short-lived, one-time edit ticket for that exact listing/source.
-6. Editor exchanges the ticket, retrieves a short-lived read-only source, checks capability support, and opens a **private working copy**. The seller's original is never overwritten.
-7. If that format is unsupported, the user sees a truthful download/open-externally message and no Edit action.
-
-### C. Creator publishes to FlowvaMarket
-1. Creator finishes the design in the appropriate workspace.
-2. Editor prepares the supported source file and preview/thumbnail, plus basic metadata and canonical type.
-3. Editor hands off to FlowvaMarket's existing creator upload/listing-draft workflow.
-4. FlowvaMarket handles creator authentication/eligibility, file validation, category, title/description, price/free selection, listing draft, moderation and publication.
-5. After publication, the approved listing appears in the public catalogue and the creator's listing area. The editor does not publish directly or bypass moderation.
-
-## 5. Development rules
-
-- Implement one small milestone at a time; every milestone must create a visible, testable improvement.
-- Keep each task's file scope narrow. Do not rewrite the app or migrate frameworks unless a separate approved task requires it.
-- Inspect current code before editing. Preserve existing working behaviour and unrelated features.
-- Do not create placeholder controls that imply functionality. Mark future capabilities as unavailable/coming soon.
-- Do not enable a file type because its extension is recognized.
-- Keep `capabilities.js` as the client capability reference, but FlowvaMarket must enforce its own server-side entitlement/type policy.
-- Never trust browser-supplied ownership, user ID, price, listing status, source URL or publish approval.
-- Keep secrets out of browser code. Use HTTPS, CSRF protection, strict CORS, allowlisted return URLs and short-lived scoped tickets.
-- After each task: run the specified checks, manually verify the visible result, update the status tracker, and commit the task separately.
-
-## 6. Run locally
-
-This is currently a static HTML/CSS/JavaScript project with no required build step:
+There is no build step and no package manager. Serve the folder with any static file server:
 
 ```bash
+# from the repository root
+python3 -m http.server 8080
+# or
 npx serve .
 ```
 
-Open `index.html`. Open `editor.html` directly for editor checks. Run `node tests/workspace-registry.test.js` to verify workspace IDs, all 27 preset dimensions, the 3D guard and registry script wiring. With `BACKEND_ENABLED: false`, local functionality can be tested but Market-connected flows cannot be considered complete.
+Then open `http://localhost:8080/`. The editor opens from the workspace home page. It can also be opened directly:
 
-## 7. Documentation map
+```
+http://localhost:8080/editor.html?workspace_id=graphic-design&preset_id=letterhead&fresh=1
+```
 
-| File | Purpose |
+| Parameter | Meaning |
 |---|---|
-| `docs/IMPLEMENTATION_ROADMAP.md` | Ordered milestones, visible outcomes, Git checkpoints and completion gates |
-| `docs/BASELINE.md` | What is in this source snapshot and what has/has not been verified |
-| `docs/WORKSPACE_ARCHITECTURE.md` | How category selection must configure the editor |
-| `docs/FORMATS.md` | Honest import/create/export support and format acceptance rules |
-| `docs/BACKEND_CONTRACT.md` | Technical API contract between editor and Market |
-| `docs/FLOWVAMARKET_HANDOFF.md` | Short, practical hand-off for the main-app developer |
-| `docs/SECURITY.md` | Security requirements and known gaps |
-| `docs/AI_TASK_RULES.md` | Rules for small, file-scoped AI implementation tasks |
-| `docs/tasks/` | Individual task briefs; use one at a time |
-| `FLYER_EDITOR.md` | Shared design toolkit, Flyer-only starter blocks, workflows, verification state and print limitations |
-| `FLYER_TOOLKIT_QUICK_GUIDE.md` | User steps for frames, paper grain, duotone, icons and other shared tools |
+| `workspace_id` | Workspace id from `workspaces/registry.js` (for example `graphic-design`) |
+| `preset_id` | Preset id within that workspace (for example `invitation`) |
+| `fresh=1` | Start a new project for that preset. Presets with their own document model, such as Letterhead and Brochure Page, initialise only when this is set |
+| `project_name` | Initial project name |
+| `file_url` | Load a design or image from a URL |
+| `asset_id` | Insert an asset from the browser asset library |
+| `embed` | Run in embedded mode (also detected automatically inside an iframe or popup) |
 
-## 8. Production release gate
+Unknown or malformed `workspace_id` and `preset_id` values fall back to a safe default.
 
-Production release requires, at minimum: completed and browser-tested workspace behaviour; verified file-format claims; secure real FlowvaMarket catalogue/acquisition/edit/publish integration; no false ownership or Edit state; seller-source protection; import sanitization and upload validation; deployed security headers; cross-browser regression; accessibility/performance review; and a documented rollback/deployment procedure. This repository has not passed that gate yet.
+## Repository layout
 
+```
+index.html, app.js, app.css, hero-search.js   Workspace home: category cards, creation modal, local projects, template area
+editor.html, editor.js                        Editor shell and all editor logic
+style.css, responsive.css, mobile.js          Editor styling and the phone/tablet shell
+project-engine.js                             Local project and asset persistence (IndexedDB), .flowva packaging
+workspaces/registry.js                        Workspaces and presets: single source of truth for home page and editor
+capabilities.js                               Client-side file-format capability registry
+config.js                                     Public runtime configuration (no secrets)
+api/client.js                                 The only place FlowvaMarket API URLs and calls live
+vendor/                                       Pinned third-party libraries (see vendor/VERSIONS.md)
+assets/                                       Self-hosted fonts, logos and workspace artwork
+docs/                                         Project documentation
+```
 
-### Custom fonts and shared design tools
-Users can upload TTF, OTF, WOFF or WOFF2 fonts (up to 12 MB). Uploaded font data is embedded with text objects when applied. The shared icon library and shape tools are lazy/compact where possible; bundled font families are loaded only when selected. Users must have appropriate font licences.
+## Technology
 
+Plain HTML, CSS and JavaScript with no framework. Fabric.js 5.x (canvas), jsPDF (PDF), ag-psd (PSD import), Lottie (animation), Lucide (icons), Sortable and Toastify are bundled under `vendor/`; exact versions are listed in `vendor/VERSIONS.md`. QRCode.js 1.0.0 is currently loaded from jsDelivr (see [docs/SECURITY.md](docs/SECURITY.md)).
 
-### Latest Flyer usability corrections
+## Development
 
-The latest focused update improves uploaded-font reuse, duotone filter stability, persistent grouping of Flyer starter blocks, overlapping-object selection and the responsive export icon. Replace the application files listed in the accompanying update package; keep a backup before replacing them. See `FLYER_TOOLKIT_QUICK_GUIDE.md` for the user workflow. Live-browser regression testing is still required before production use.
+- Check syntax before committing: `node --check editor.js app.js mobile.js project-engine.js api/client.js capabilities.js workspaces/registry.js`.
+- Keep API URLs in `api/client.js` and public deployment values in `config.js`. Do not put secrets in client code.
+- Presets are defined once in `workspaces/registry.js`. Add a preset there rather than in the home page or editor.
+- Specialist presets reuse the shared canvas, layers, history and export. Do not create a second canvas or a second export dialog.
+- A feature is complete when it works in the running editor, handles failure, and its limits are written down. Update [CHANGELOG.md](CHANGELOG.md) and [docs/ROADMAP.md](docs/ROADMAP.md) with every change that affects behaviour.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the editor is structured, project format, presets, export pipeline |
+| [docs/INTEGRATION.md](docs/INTEGRATION.md) | FlowvaMarket integration: responsibilities, stages, API contract, security |
+| [docs/FORMATS.md](docs/FORMATS.md) | Import, export and edit capability per file format |
+| [docs/SECURITY.md](docs/SECURITY.md) | Security requirements and current known gaps |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Delivery plan, current status, verification status and open issues |
+| [CHANGELOG.md](CHANGELOG.md) | What has been delivered, by area |
+
+## Known limitations
+
+- PDF export is an RGB raster page at the chosen resolution. There is no CMYK, ICC profile or PDF/X, and PDF text is not selectable.
+- Documents & Publishing offers single-page canvases only. Letterhead is the one preset with a flowing multi-page body.
+- PSD can be imported with limited fidelity; it cannot be exported. PDF pages cannot be edited as native PDF content.
+- Browser-saved projects are static-canvas only. Designs with video, audio or Lottie media must be saved as `.flowva` files.
+- The FlowvaMarket integration is specified but not connected.

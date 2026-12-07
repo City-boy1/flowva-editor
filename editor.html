@@ -63,6 +63,8 @@
 
     <!-- Left icon rail -->
     <nav id="rail">
+      <button class="rail-btn letterhead-only" data-panel="letterhead"><i
+          data-lucide="file-text"></i><span>Letterhead</span></button>
       <button class="rail-btn brochure-only" data-panel="brochure"><i
           data-lucide="book-open"></i><span>Brochure</span></button>
       <button class="rail-btn active" data-panel="templates"><i
@@ -86,6 +88,210 @@
         <button type="button" id="brochureQuickPreview" title="Preview flat, folded and opened"><i
             data-lucide="eye"></i><span>Preview</span></button>
       </div>
+      <section class="panel letterhead-only" data-panel="letterhead" id="letterPanel">
+        <h3>Letterhead</h3>
+        <div id="letterPanelBody" class="lh-body">
+          <div class="lh-modes" role="group" aria-label="What are you editing?">
+            <button type="button" data-lh-mode="letter"><i data-lucide="pen-line"></i>Write letter</button>
+            <button type="button" data-lh-mode="stationery"><i data-lucide="layout-template"></i>Edit
+              stationery</button>
+          </div>
+          <p class="hint" id="lhModeNote"></p>
+          <div class="lh-pager" role="group" aria-label="Pages">
+            <button type="button" data-lh="prev" aria-label="Previous page"><i data-lucide="chevron-left"></i></button>
+            <strong id="lhPagerLabel">Page 1 of 1</strong>
+            <button type="button" data-lh="next" aria-label="Next page"><i data-lucide="chevron-right"></i></button>
+            <button type="button" class="lh-wide" data-lh="preview"><i data-lucide="layers"></i>All pages</button>
+          </div>
+          <div id="lhZoneBar" class="lh-zones" role="group" aria-label="Stationery area to edit"></div>
+          <p class="hint lh-stationery-only" id="lhZoneNote" aria-live="polite"></p>
+          <details class="lh-sec" data-sec="letter" open>
+            <summary>Letter fields &amp; text</summary>
+            <p class="hint">Choose which fields appear. Click a field on the page to edit it. Text flows onto new pages
+              by itself.</p>
+            <div class="lh-checks"><label class="lh-chk"><input type="checkbox" data-lh-field="sender"><span>Sender
+                  details</span></label><label class="lh-chk"><input type="checkbox"
+                  data-lh-field="date"><span>Date</span></label><label class="lh-chk"><input type="checkbox"
+                  data-lh-field="reference"><span>Reference number</span></label><label class="lh-chk"><input
+                  type="checkbox" data-lh-field="recipient"><span>Recipient name</span></label><label
+                class="lh-chk"><input type="checkbox" data-lh-field="address"><span>Recipient
+                  address</span></label><label class="lh-chk"><input type="checkbox"
+                  data-lh-field="subject"><span>Subject</span></label><label class="lh-chk"><input type="checkbox"
+                  data-lh-field="greeting"><span>Greeting</span></label><label class="lh-chk"><input type="checkbox"
+                  data-lh-field="closing"><span>Closing</span></label><label class="lh-chk"><input type="checkbox"
+                  data-lh-field="signature"><span>Signature space</span></label><label class="lh-chk"><input
+                  type="checkbox" data-lh-field="name"><span>Sender's name</span></label><label class="lh-chk"><input
+                  type="checkbox" data-lh-field="position"><span>Sender's position</span></label><label
+                class="lh-chk"><input type="checkbox" data-lh-field="enclosures"><span>Enclosures</span></label><label
+                class="lh-chk"><input type="checkbox" data-lh-field="cc"><span>CC recipients</span></label></div>
+            <label class="lh-f lh-full"><span>Letter body (long letters: type or paste here)</span><textarea
+                id="lhBodyText" rows="6" spellcheck="true"></textarea></label>
+            <div class="lh-row"><button type="button" class="btn-sm" data-lh="sample-more">Add sample
+                paragraphs</button><button type="button" class="btn-sm" data-lh="sample-reset">Short sample</button>
+            </div>
+            <h4>Typography</h4>
+            <div class="lh-grid">
+              <label class="lh-f"><span>Font</span><select data-lh-type="fontFamily"></select></label>
+              <label class="lh-f"><span>Size (pt)</span><input type="number" data-lh-type="sizePt" min="7" max="18"
+                  step="0.5"></label>
+              <label class="lh-f"><span>Line spacing</span><input type="number" data-lh-type="lineHeight" min="1"
+                  max="2.4" step="0.05"></label>
+              <label class="lh-f"><span>Text colour</span><input type="color" data-lh-type="fill"></label>
+              <label class="lh-f"><span>Body alignment</span><select data-lh-type="textAlign">
+                  <option value="left">Left</option>
+                  <option value="justify">Justified</option>
+                </select></label>
+              <label class="lh-f"><span>Field gap (mm)</span><input type="number" data-lh-num="fieldGapMm" min="0"
+                  max="20" step="0.5"></label>
+              <label class="lh-f"><span>Signature space (mm)</span><input type="number" data-lh-num="signatureMm"
+                  min="0" max="60" step="1"></label>
+            </div>
+            <p class="hint">Body text uses one style so it can flow across pages. Style single fields (for example the
+              subject) with the normal Text tools.</p>
+          </details>
+          <details class="lh-sec lh-stationery-only" data-sec="elements">
+            <summary>Add to stationery</summary>
+            <p class="hint">Adds to the area chosen above. Everything here appears on every page that uses that area.
+            </p>
+            <div class="lh-addgrid">
+              <button type="button" data-lh-add="name">Business name</button><button type="button"
+                data-lh-add="slogan">Slogan</button>
+              <button type="button" data-lh-add="contact">Contact block</button><button type="button"
+                data-lh-add="contactLine">Contact line</button>
+              <button type="button" data-lh-add="rule">Line</button><button type="button" data-lh-add="band">Colour
+                band</button>
+              <button type="button" data-lh-add="circle">Circle</button><button type="button"
+                data-lh-add="text">Text</button>
+              <button type="button" data-lh-add="pageNumber">Page number</button><button type="button"
+                data-lh-add="logoUpload">Logo image…</button>
+            </div>
+            <h4>Align &amp; space</h4>
+            <div class="lh-row"><button type="button" class="btn-sm" data-lh-align="left">Align left</button><button
+                type="button" class="btn-sm" data-lh-align="center">Centre</button><button type="button" class="btn-sm"
+                data-lh-align="right">Align right</button></div>
+            <div class="lh-row"><button type="button" class="btn-sm" data-lh-align="top">Top</button><button
+                type="button" class="btn-sm" data-lh-align="middle">Middle</button><button type="button" class="btn-sm"
+                data-lh-align="bottom">Bottom</button></div>
+            <p class="hint">Aligns the selected item inside the margins of its area. Select several items to use
+              Distribute in Properties.</p>
+          </details>
+          <details class="lh-sec" data-sec="business">
+            <summary>Business details &amp; brand</summary>
+            <p class="hint">Type once: every matching header and footer text updates on all pages.</p>
+            <label class="lh-f"><span>Business name</span><input type="text" data-lh-info="name"
+                autocomplete="off"></label><label class="lh-f"><span>Slogan</span><input type="text"
+                data-lh-info="slogan" autocomplete="off"></label><label class="lh-f"><span>Address</span><input
+                type="text" data-lh-info="address" autocomplete="off"></label><label class="lh-f"><span>Phone
+                numbers</span><input type="text" data-lh-info="phone" autocomplete="off"></label><label
+              class="lh-f"><span>Email</span><input type="text" data-lh-info="email" autocomplete="off"></label><label
+              class="lh-f"><span>Website</span><input type="text" data-lh-info="website"
+                autocomplete="off"></label><label class="lh-f"><span>Social media</span><input type="text"
+                data-lh-info="social" autocomplete="off"></label>
+            <div class="lh-grid lh-colors">
+              <label class="lh-f"><span>Primary</span><input type="color" data-lh-brand="primary"></label>
+              <label class="lh-f"><span>Secondary</span><input type="color" data-lh-brand="secondary"></label>
+              <label class="lh-f"><span>Accent</span><input type="color" data-lh-brand="accent"></label>
+            </div>
+            <div class="lh-row"><button type="button" class="btn-sm" data-lh="logo">Upload / replace logo…</button>
+            </div>
+            <input type="file" id="lhLogoInput" accept="image/*" hidden>
+          </details>
+          <details class="lh-sec" data-sec="page">
+            <summary>Page setup &amp; spacing</summary>
+            <div class="lh-grid">
+              <label class="lh-f"><span>Paper</span><select data-lh-sel="paper">
+                  <option value="A4">A4</option>
+                  <option value="A5">A5</option>
+                  <option value="Letter">US Letter</option>
+                  <option value="Legal">US Legal</option>
+                  <option value="Custom">Custom</option>
+                </select></label>
+              <label class="lh-f"><span>Orientation</span><select data-lh-sel="orientation">
+                  <option value="portrait">Portrait</option>
+                  <option value="landscape">Landscape</option>
+                </select></label>
+              <label class="lh-f"><span>Custom width (mm)</span><input type="number" data-lh-num="custom.w" min="100"
+                  max="500" step="1"></label><label class="lh-f"><span>Custom height (mm)</span><input type="number"
+                  data-lh-num="custom.h" min="100" max="500" step="1"></label>
+              <label class="lh-f"><span>Margin top (mm)</span><input type="number" data-lh-num="margins.top" min="5"
+                  max="60" step="0.5"></label><label class="lh-f"><span>Margin bottom (mm)</span><input type="number"
+                  data-lh-num="margins.bottom" min="5" max="60" step="0.5"></label>
+              <label class="lh-f"><span>Margin left (mm)</span><input type="number" data-lh-num="margins.left" min="5"
+                  max="60" step="0.5"></label><label class="lh-f"><span>Margin right (mm)</span><input type="number"
+                  data-lh-num="margins.right" min="5" max="60" step="0.5"></label>
+              <label class="lh-f"><span>First header (mm)</span><input type="number" data-lh-num="headerFirstMm" min="0"
+                  max="120" step="1"></label><label class="lh-f"><span>Continuation header (mm)</span><input
+                  type="number" data-lh-num="headerContMm" min="0" max="80" step="1"></label>
+              <label class="lh-f"><span>Footer (mm)</span><input type="number" data-lh-num="footerMm" min="0" max="80"
+                  step="1"></label><label class="lh-f"><span>Header/footer gap (mm)</span><input type="number"
+                  data-lh-num="gapMm" min="0" max="30" step="0.5"></label>
+            </div>
+            <label class="lh-chk"><input type="checkbox" data-lh-flag="contHeader"><span>Use a continuation header on
+                pages 2+</span></label>
+            <label class="lh-chk"><input type="checkbox" data-lh-flag="pageNum.on"><span>Page numbers</span></label>
+            <label class="lh-chk"><input type="checkbox" data-lh-flag="pageNum.skipFirst"><span>Hide number on page
+                1</span></label>
+            <label class="lh-f"><span>Number format</span><select data-lh-sel="pageNum.fmt">
+                <option value="Page {n} of {N}">Page 1 of 2</option>
+                <option value="Page {n}">Page 1</option>
+                <option value="{n}">1</option>
+                <option value="{n} / {N}">1 / 2</option>
+                <option value="— {n} —">— 1 —</option>
+              </select></label>
+            <label class="lh-chk"><input type="checkbox" data-lh-flag="guides"><span>Show margin &amp; print guides
+                (never exported)</span></label>
+            <label class="lh-f"><span>Page colour</span><input type="color" id="lhPageColor"></label>
+          </details>
+          <details class="lh-sec" data-sec="wm">
+            <summary>Watermark &amp; pattern</summary>
+            <label class="lh-chk"><input type="checkbox" data-lh-flag="wm.on"><span>Show watermark (kept behind the
+                letter, included in exports)</span></label>
+            <div class="lh-grid">
+              <label class="lh-f lh-full"><span>Watermark text</span><input type="text" data-lh-wm="text"
+                  maxlength="40"></label>
+              <label class="lh-f"><span>Opacity</span><input type="range" data-lh-wm="opacity" min="0.02" max="0.4"
+                  step="0.01"></label>
+              <label class="lh-f"><span>Size</span><input type="range" data-lh-wm="size" min="15" max="110"
+                  step="1"></label>
+              <label class="lh-f"><span>Rotation</span><input type="range" data-lh-wm="angle" min="-90" max="90"
+                  step="1"></label>
+              <label class="lh-f"><span>Placement</span><select data-lh-wm="place">
+                  <option value="diagonal">Diagonal</option>
+                  <option value="center">Centre</option>
+                  <option value="top">Top</option>
+                  <option value="bottom">Bottom</option>
+                  <option value="corner">Corner</option>
+                </select></label>
+              <label class="lh-f"><span>Colour</span><input type="color" data-lh-wm="color"></label>
+            </div>
+            <label class="lh-chk"><input type="checkbox" data-lh-flag="wm.firstOnly"><span>First page
+                only</span></label>
+            <div class="lh-row"><button type="button" class="btn-sm" data-lh="wm-text">Use text</button><button
+                type="button" class="btn-sm" data-lh="wm-image">Use logo image…</button></div>
+            <input type="file" id="lhWmInput" accept="image/*" hidden>
+            <h4>Background pattern</h4>
+            <div class="lh-grid">
+              <label class="lh-f"><span>Pattern</span><select data-lh-pat="kind">
+                  <option value="none">None</option>
+                  <option value="dots">Dots</option>
+                  <option value="lines">Lines</option>
+                  <option value="grid">Grid</option>
+                  <option value="diagonal">Diagonal</option>
+                </select></label>
+              <label class="lh-f"><span>Opacity</span><input type="range" data-lh-pat="opacity" min="0.03" max="0.5"
+                  step="0.01"></label>
+              <label class="lh-f"><span>Colour</span><input type="color" data-lh-pat="color"></label>
+            </div>
+            <p class="hint">The watermark can also be dragged and resized directly while editing stationery.</p>
+          </details>
+          <details class="lh-sec" data-sec="tpl">
+            <summary>Stationery templates</summary>
+            <p class="hint">Replaces header, footer and decoration only. Your letter text is kept. Undo works.</p>
+            <label class="lh-f"><span>Category</span><select id="lhTplCat"></select></label>
+            <div id="lhTplGrid" class="lh-tpls"></div>
+          </details>
+        </div>
+      </section>
       <section class="panel brochure-only" data-panel="brochure">
         <h3>Brochure</h3>
         <p class="hint brochure-tab-hint">Faces, panels, guides and fold tools. Outside/Inside, the panel picker, Guides
@@ -539,6 +745,24 @@
         <p class="business-card-side-note" data-side-note>Design the front. Switch to Back to create the reverse side
           independently.</p>
       </div>
+      <div id="letterDock" class="letter-dock" role="group" aria-label="Letter pages" hidden>
+        <button type="button" class="lh-dock-grip" id="lhDockGrip"
+          aria-label="Move this bar. Drag it, or use the arrow keys. Double-click to put it back."
+          title="Drag to move this bar out of the way. Double-click to put it back."><i data-lucide="grip"></i></button>
+        <button type="button" data-lh="prev" aria-label="Previous page"><i data-lucide="chevron-left"></i></button>
+        <button type="button" class="lh-dock-page" data-lh="preview" aria-label="Preview all pages"><span
+            id="lhDockLabel">Page 1 / 1</span></button>
+        <button type="button" data-lh="next" aria-label="Next page"><i data-lucide="chevron-right"></i></button>
+        <button type="button" class="lh-dock-mode" data-lh="toggle-mode" id="lhDockMode"><i
+            data-lucide="layout-template"></i><span>Stationery</span></button>
+        <button type="button" class="lh-dock-tools" data-lh="sheet" aria-label="Letterhead tools"><i
+            data-lucide="sliders-horizontal"></i><span>Tools</span></button>
+      </div>
+      <div id="letterSheet" class="letter-sheet" hidden role="dialog" aria-label="Letterhead tools">
+        <div class="letter-sheet-head"><strong>Letterhead</strong><button type="button" data-lh="sheet-close"
+            aria-label="Close"><i data-lucide="x"></i></button></div>
+        <div id="letterSheetBody"></div>
+      </div>
       <div id="precisionToolbar" class="precision-toolbar" role="toolbar" aria-label="Canvas precision tools">
         <button type="button" class="precision-drag-handle" id="precisionDragHandle"
           aria-label="Collapse precision tools; hold and drag to move"
@@ -682,6 +906,12 @@
                   the artwork. For checking
                   only; do not print it.</small></span></label>
           </div>
+          <div id="letterExportFields" class="brochure-export-fields" hidden>
+            <label class="export-field"><span>Pages to export</span><select id="studioLetterPages">
+                <option value="all">All pages (multi-page PDF / one file per page)</option>
+                <option value="current">Current page only</option>
+              </select></label>
+          </div>
           <div class="flyer-preflight" id="flyerPreflight" hidden aria-live="polite"></div>
         </div>
         <aside class="export-summary">
@@ -803,6 +1033,18 @@
   </div>
 
   <!-- Brochure preview: flat Outside/Inside, folded and opened views built from the real artwork on both faces. -->
+  <div id="letterPreview" class="brochure-setup-backdrop" hidden inert aria-hidden="true">
+    <div class="brochure-setup-dialog lh-preview-dialog" role="dialog" aria-modal="true"
+      aria-labelledby="lhPreviewTitle">
+      <header>
+        <div>
+          <h2 id="lhPreviewTitle">All pages</h2>
+          <p id="lhPreviewNote">Every page as it will print.</p>
+        </div><button type="button" class="btn-sm" data-lh="preview-close">Close</button>
+      </header>
+      <div id="lhPreviewGrid" class="lh-preview-grid"></div>
+    </div>
+  </div>
   <div id="brochurePreview" class="brochure-setup-backdrop" hidden inert aria-hidden="true">
     <section class="brochure-setup-dialog bp-dialog" role="dialog" aria-modal="true" aria-labelledby="bpTitle">
       <header>
