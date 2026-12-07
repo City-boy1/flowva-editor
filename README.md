@@ -91,7 +91,7 @@ Plain HTML, CSS and JavaScript with no framework. Fabric.js 5.x (canvas), jsPDF 
 | [docs/FORMATS.md](docs/FORMATS.md) | Import, export and edit capability per file format |
 | [docs/SECURITY.md](docs/SECURITY.md) | Security requirements and current known gaps |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Delivery plan, current status, verification status and open issues |
-| [CHANGELOG.md](CHANGELOG.md) | What has been delivered, by area |
+| [docs/CHANGELOG.md](docs/CHANGELOG.md) | What has been delivered, by area |
 
 ## Known limitations
 
