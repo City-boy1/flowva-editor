@@ -4,6 +4,10 @@ Changes are grouped by area. Everything below is implemented; unless a line says
 
 ## Unreleased
 
+### DELVA AI integration
+- Added a trusted-parent `FLOWVA_DELVA_LOAD_VIDEO` message for receiving a generated MP4/WebM Blob from FlowvaMarket after its backend has authenticated the user and retrieved the protected video. The editor validates origin, Blob size and media type, then uses its existing video-layer/timeline and editable project media model. See [DELVA-HANDOFF.md](DELVA-HANDOFF.md). FlowvaMarket launcher/session hand-off and production credit enforcement are not yet complete.
+
+
 ### Foundation
 - Home page with six workspace cards, search, a creation modal, and a Templates area for recent, purchased and discoverable templates. Purchased and recent sections stay hidden until data exists. All artwork is local.
 - Single workspace and preset registry (`workspaces/registry.js`) used by the home page and the editor.
