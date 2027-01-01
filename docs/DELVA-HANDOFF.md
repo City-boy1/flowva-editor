@@ -15,11 +15,7 @@ When the editor is running embedded in a FlowvaMarket page or popup, the trusted
 }
 ```
 
-The parent must send this only after:
-1. authenticating the Flowva user;
-2. confirming that the generation belongs to that user;
-3. retrieving the video through the authenticated Flowva backend proxy;
-4. checking the response type and size.
+The DELVA frontend may send this after it has redeemed a single-use FlowvaMarket ticket and retrieved the video through the authenticated Flowva backend proxy. The Flowva backend verifies job ownership on every status/video request. The editor accepts the message only from its configured DELVA origin and the exact opener/parent window.
 
 The editor verifies the exact `MARKETPLACE_ORIGIN`, requires a Blob between 1 byte and 200 MB, accepts MP4 or WebM, and inserts the video through the existing video-layer and timeline implementation. The media bytes are retained in the editor's existing project media model so the user can save a portable editable `.flowva` project.
 
@@ -43,8 +39,8 @@ editorWindow.postMessage({
 }, EDITOR_ORIGIN);
 ```
 
-The parent must use the exact editor origin as the postMessage target. Never put the DELVA service token in this code. The Flowva access token remains in the FlowvaMarket application and is used only to call the Flowva backend.
+The sender must use the exact editor origin as the postMessage target. Never put the DELVA service token in browser code. The short-lived DELVA-scoped token is used only to call the Flowva backend and is not sent to the editor.
 
 ## Current boundary
 
-The editor-side Blob receiver is implemented. The FlowvaMarket backend proxy is implemented but generation is disabled until credit charging/refunds and durable job accounting are ready. The actual FlowvaMarket UI launcher, one-time editor session ticket, and real browser end-to-end test are still pending. Do not treat this message handler alone as a completed production integration.
+The editor-side Blob receiver is implemented for the configured DELVA origin. DELVA's UI opens the video workspace and transfers the authenticated video Blob after the editor announces readiness. FlowvaMarket's backend proxy and one-time session ticket are implemented, but generation is disabled until credit charging/refunds and durable job accounting are ready. The real browser end-to-end test is still pending.
