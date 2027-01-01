@@ -4063,7 +4063,7 @@ window.addEventListener('message', e => {
     const blob = e.data.blob;
     const mime = typeof e.data.mime === 'string' ? e.data.mime.toLowerCase() : '';
     const name = typeof e.data.filename === 'string'
-      ? e.data.filename.replace(/[\\\\/\\\\0-\\\\x1f]/g, '').slice(0, 120)
+      ? e.data.filename.replace(/[^a-zA-Z0-9._ -]/g, '').slice(0, 120)
       : 'DELVA video.mp4';
     if (!(blob instanceof Blob) || blob.size < 1 || blob.size > 200 * 1024 * 1024) {
       toast('The DELVA video is missing or exceeds the 200 MB editor import limit.', 'error');
