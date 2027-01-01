@@ -11,13 +11,14 @@ When the editor is running embedded in a FlowvaMarket page or popup, the trusted
   type: 'FLOWVA_DELVA_LOAD_VIDEO',
   blob: videoBlob,
   mime: 'video/mp4',
-  filename: 'delva-generation.mp4'
+  filename: 'delva-generation.mp4',
+  generation: { prompt, style, duration, aspectRatio, mood, camera, promptId, generatedAt }
 }
 ```
 
 The DELVA frontend may send this after it has redeemed a single-use FlowvaMarket ticket and retrieved the video through the authenticated Flowva backend proxy. The Flowva backend verifies job ownership on every status/video request. The editor accepts the message only from its configured DELVA origin and the exact opener/parent window.
 
-The editor verifies the exact `MARKETPLACE_ORIGIN`, requires a Blob between 1 byte and 200 MB, accepts MP4 or WebM, and inserts the video through the existing video-layer and timeline implementation. The media bytes are retained in the editor's existing project media model so the user can save a portable editable `.flowva` project.
+The editor verifies the configured DELVA origin and exact opener/parent window, requires a Blob between 1 byte and 200 MB, accepts MP4 or WebM, and inserts the video through the existing video-layer and timeline implementation. The media bytes and DELVA prompt, style, duration, aspect ratio, mood, camera direction and generation reference are retained with the layer so the user can save a portable editable `.flowva` project.
 
 ## Parent example
 
