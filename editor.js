@@ -4053,13 +4053,15 @@ $('#quickVideoExport').onclick = e => { e.preventDefault(); exportAs('video'); }
 
 /* the marketplace can also push a file into the editor */
 window.addEventListener('message', e => {
-  if (!S.embedded || !CONFIG.MARKETPLACE_ORIGIN || e.source !== (window.opener || window.parent)) return;
-  if (!e.origin || e.origin !== CONFIG.MARKETPLACE_ORIGIN) return;
-  if (e.data && e.data.type === 'FLOWVA_LOAD_FILE' && typeof e.data.url === 'string' && /^https?:\\/\\//i.test(e.data.url)) { S.sourceUrl = e.data.url; loadFromUrl(e.data.url); }
-  // FlowvaMarket fetches the protected video after authenticating the user,
-  // then transfers the Blob to this trusted editor window. Never accept a
+  const parentWindow = window.opener || window.parent;
+  const fromMarket = !!CONFIG.MARKETPLACE_ORIGIN && e.origin === CONFIG.MARKETPLACE_ORIGIN;
+  const fromDelva = !!CONFIG.DELVA_ORIGIN && e.origin === CONFIG.DELVA_ORIGIN;
+  if (!S.embedded || e.source !== parentWindow || (!fromMarket && !fromDelva)) return;
+  if (fromMarket && e.data && e.data.type === 'FLOWVA_LOAD_FILE' && typeof e.data.url === 'string' && /^https?:\\/\\//i.test(e.data.url)) { S.sourceUrl = e.data.url; loadFromUrl(e.data.url); }
+  // DELVA transfers a protected Blob only after Flowva authentication and
+  // ownership checks. Never accept a browser-supplied ownership claim or URL.
   // browser-supplied ownership claim or a permanent private source URL here.
-  if (e.data && e.data.type === 'FLOWVA_DELVA_LOAD_VIDEO') {
+  if (fromDelva && e.data && e.data.type === 'FLOWVA_DELVA_LOAD_VIDEO') {
     const blob = e.data.blob;
     const mime = typeof e.data.mime === 'string' ? e.data.mime.toLowerCase() : '';
     const name = typeof e.data.filename === 'string'
@@ -6877,7 +6879,11 @@ canvas.on('after:render', e => {   // registered after the precision overlay's o
   editorReadyForEdits = true;
   if (isBrochureActive() && freshSession && brochureDoc && !S.sourceUrl && !workspaceProjectId) openBrochureSetup({ first: true });
   startRenderLoop();
-  if (S.embedded && CONFIG.MARKETPLACE_ORIGIN) (window.opener || window.parent).postMessage({ type: 'FLOWVA_EDITOR_READY' }, CONFIG.MARKETPLACE_ORIGIN);
+  if (S.embedded) {
+    const parentWindow = window.opener || window.parent;
+    if (CONFIG.MARKETPLACE_ORIGIN) parentWindow.postMessage({ type: 'FLOWVA_EDITOR_READY' }, CONFIG.MARKETPLACE_ORIGIN);
+    if (CONFIG.DELVA_ORIGIN) parentWindow.postMessage({ type: 'FLOWVA_EDITOR_READY' }, CONFIG.DELVA_ORIGIN);
+  }
 })();
 
 })();
