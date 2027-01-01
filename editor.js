@@ -4091,6 +4091,50 @@ window.addEventListener('message', e => {
     };
     addVideo(url, name || 'DELVA video.mp4', mime, blob, generationMeta);
   }
+  // DELVA may request only a small, explicitly allowlisted set of canvas edits.
+  // The user chooses Apply in DELVA; destructive actions are confirmed there too.
+  if (fromDelva && e.data && e.data.type === 'FLOWVA_DELVA_COMMAND') {
+    const commandId = typeof e.data.commandId === 'string' ? e.data.commandId.slice(0, 80) : '';
+    const command = e.data.command && typeof e.data.command === 'object' ? e.data.command : {};
+    let ok = false, message = 'That DELVA command is not supported.';
+    try {
+      if (command.type === 'add_text' && typeof command.text === 'string' && command.text.trim() && command.text.length <= 500 && ['heading', 'body'].includes(command.role)) {
+        const fontSize = command.role === 'heading' ? 96 : 42;
+        const item = new fabric.Textbox(command.text.trim(), {
+          fontFamily: 'Inter', fontSize, fontWeight: command.role === 'heading' ? 'bold' : 'normal',
+          fill: COLORS.dark, width: Math.min(800, canvas.getWidth() * 0.8), textAlign: 'left'
+        });
+        canvas.add(item); item.viewportCenter ? item.viewportCenter() : item.center();
+        item.setCoords(); canvas.setActiveObject(item); canvas.requestRenderAll();
+        commit(); renderProps(); renderLayers();
+        ok = true; message = 'Text added to the FlowvaCanvas design.';
+      } else if (command.type === 'replace_selected_text' && typeof command.text === 'string' && command.text.trim() && command.text.length <= 500) {
+        const active = canvas.getActiveObject();
+        const targets = [...new Set(collectTextObjects(active))];
+        if (!targets.length) message = 'Select a text layer in FlowvaCanvas first.';
+        else {
+          targets.forEach(item => { item.set('text', command.text.trim()); item.initDimensions?.(); item.setCoords(); });
+          canvas.requestRenderAll(); commit(); renderProps(); renderLayers();
+          ok = true; message = 'Selected text updated in FlowvaCanvas.';
+        }
+      } else if (command.type === 'delete_selected') {
+        const targets = canvas.getActiveObjects();
+        if (!targets.length) message = 'Select an object in FlowvaCanvas first.';
+        else {
+          canvas.discardActiveObject(); targets.forEach(item => canvas.remove(item));
+          canvas.requestRenderAll(); commit(); renderProps(); renderLayers();
+          ok = true; message = 'Selected object deleted from FlowvaCanvas.';
+        }
+      } else if (command.type === 'set_background' && typeof command.color === 'string' && /^#[0-9a-f]{6}$/i.test(command.color)) {
+        canvas.backgroundColor = command.color.toUpperCase();
+        canvas.requestRenderAll(); commit(); renderProps();
+        ok = true; message = 'FlowvaCanvas page background updated.';
+      }
+    } catch (error) {
+      message = 'FlowvaCanvas could not apply that command. Try again after selecting the relevant layer.';
+    }
+    if (commandId) e.source.postMessage({ type: 'FLOWVA_DELVA_COMMAND_RESULT', commandId, ok, message }, e.origin);
+  }
 });
 
 /* ---------------------------------------------------------------
