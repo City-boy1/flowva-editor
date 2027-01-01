@@ -5,7 +5,7 @@ Changes are grouped by area. Everything below is implemented; unless a line says
 ## Unreleased
 
 ### DELVA AI integration
-- Added a trusted-parent `FLOWVA_DELVA_LOAD_VIDEO` message for receiving a generated MP4/WebM Blob from FlowvaMarket after its backend has authenticated the user and retrieved the protected video. The editor validates origin, Blob size and media type, then uses its existing video-layer/timeline and editable project media model. See [DELVA-HANDOFF.md](DELVA-HANDOFF.md). FlowvaMarket launcher/session hand-off and production credit enforcement are not yet complete.
+- Added a trusted-parent `FLOWVA_DELVA_LOAD_VIDEO` message for receiving a generated MP4/WebM Blob from the DELVA frontend after FlowvaMarket has authenticated the user and its backend has retrieved the protected video. The editor checks the configured DELVA origin and exact opener/parent window. The editor validates origin, Blob size and media type, then uses its existing video-layer/timeline and editable project media model. See [DELVA-HANDOFF.md](DELVA-HANDOFF.md). FlowvaMarket launcher/session hand-off and production credit enforcement are not yet complete.
 
 
 ### Foundation
