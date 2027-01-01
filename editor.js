@@ -46,7 +46,7 @@ const COLORS = { purple: '#6C5CE7', dark: '#2D3436', light: '#F8F9FA' };
 const BLANK_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 // Custom properties we add to every object (saved in JSON, used by timeline/layers)
 const PROPS = ['fvCredit','fvId','fvName','fvType','fvStart','fvEnd','fvAnim','fvLocked','fvFontData','fvShadowPreset',
-               'fvBusinessCardSide','fvLayerVisible','fvOriginalImageWidth','fvOriginalImageHeight','fvCropScaleX','fvCropScaleY','fvCropAppliedScaleX','fvCropAppliedScaleY','fvImageMask','fvImageAdjustments','fvTextEffectPreset','fvTextEffectOriginalFill','fvTextEffectOriginalStroke','fvTextEffectOriginalStrokeWidth','fvTextEffectOriginalShadow','fvIsCanvasBackground','fvFramePlaceholder','fvBrochureSection','fvBrochureTemplate','fvBrochureBg','fvFrameMask','fvFrameWidth','fvFrameHeight','fvPhotoFrameGroup','fvPhotoFrameKind','fvDuotone','fvFlyerBlock','fvPosterBlock','fvPosterLayeredSubject','fvPosterSubjectPlaceholder','fvQrConfig','fvQrVector','fvQrModuleCount','fvInvitationField','fvLhRole','fvLhPage','fvLhField','fvLhSep','fvLhHidden','fvLhBrandField','fvLhBrandRole','fvLhBrandProp','fvLhLogo','fvLhPageNum','fvLhTpl','fvLhJoin','fvLhStart','fvLhWm','fvLhPat','fvLhZoneFill',
+               'fvBusinessCardSide','fvLayerVisible','fvOriginalImageWidth','fvOriginalImageHeight','fvCropScaleX','fvCropScaleY','fvCropAppliedScaleX','fvCropAppliedScaleY','fvImageMask','fvImageAdjustments','fvTextEffectPreset','fvTextEffectOriginalFill','fvTextEffectOriginalStroke','fvTextEffectOriginalStrokeWidth','fvTextEffectOriginalShadow','fvIsCanvasBackground','fvFramePlaceholder','fvBrochureSection','fvBrochureTemplate','fvBrochureBg','fvFrameMask','fvFrameWidth','fvFrameHeight','fvPhotoFrameGroup','fvPhotoFrameKind','fvDuotone','fvFlyerBlock','fvPosterBlock','fvPosterLayeredSubject','fvPosterSubjectPlaceholder','fvQrConfig','fvQrVector','fvQrModuleCount','fvInvitationField','fvLhRole','fvLhPage','fvLhField','fvLhSep','fvLhHidden','fvLhBrandField','fvLhBrandRole','fvLhBrandProp','fvLhLogo','fvLhPageNum','fvLhTpl','fvLhJoin','fvLhStart','fvLhWm','fvLhPat','fvLhZoneFill','fvDelvaGeneration',
                'lockMovementX','lockMovementY','lockRotation','lockScalingX','lockScalingY','hasControls'];
 
 const $  = (s, r = document) => r.querySelector(s);
@@ -2634,7 +2634,7 @@ function addLottie(data, name) {
 }
 
 /* --- Video (AI tools: Sora, Runway… give MP4) --- */
-function addVideo(url, name, mime = '', sourceBlob = null) {
+function addVideo(url, name, mime = '', sourceBlob = null, generationMeta = null) {
   const v = document.createElement('video');
   v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
   v.onloadeddata = () => {
@@ -2646,6 +2646,7 @@ function addVideo(url, name, mime = '', sourceBlob = null) {
     if (dur > tl.duration) { tl.duration = dur; $('#durInput').value = dur; }
     const img = new fabric.Image(v, { objectCaching: false, width: vw, height: vh });
     img.fvId = uid(); img.fvType = 'video'; img.fvName = name.replace(/\.[^.]+$/, ''); img.fvEnd = tl.duration;
+    if (generationMeta && typeof generationMeta === 'object') img.fvDelvaGeneration = generationMeta;
     media[img.fvId] = { type: 'video', el: v, src: url, sourceBlob: sourceBlob instanceof Blob ? sourceBlob : null, name: name.replace(/\.[^.]+$/, ''), mime: mime || (v.currentSrc?.match(/\.webm/i) ? 'video/webm' : 'video/mp4') };
     const W = canvas.getWidth(), H = canvas.getHeight(), k = Math.max(W / vw, H / vh);
     img.set({ scaleX: k, scaleY: k, left: (W - vw * k) / 2, top: (H - vh * k) / 2 });
@@ -4077,7 +4078,18 @@ window.addEventListener('message', e => {
     }
     const url = URL.createObjectURL(blob);
     imageObjectUrls.add(url);
-    addVideo(url, name || 'DELVA video.mp4', mime, blob);
+    const rawGeneration = e.data.generation && typeof e.data.generation === 'object' ? e.data.generation : {};
+    const generationMeta = {
+      prompt: typeof rawGeneration.prompt === 'string' ? rawGeneration.prompt.slice(0, 5000) : '',
+      style: typeof rawGeneration.style === 'string' ? rawGeneration.style.slice(0, 40) : '',
+      duration: typeof rawGeneration.duration === 'string' ? rawGeneration.duration.slice(0, 20) : '',
+      aspectRatio: typeof rawGeneration.aspectRatio === 'string' ? rawGeneration.aspectRatio.slice(0, 10) : '',
+      mood: typeof rawGeneration.mood === 'string' ? rawGeneration.mood.slice(0, 80) : '',
+      camera: typeof rawGeneration.camera === 'string' ? rawGeneration.camera.slice(0, 120) : '',
+      promptId: typeof rawGeneration.promptId === 'string' ? rawGeneration.promptId.slice(0, 100) : '',
+      generatedAt: typeof rawGeneration.generatedAt === 'string' ? rawGeneration.generatedAt.slice(0, 40) : '',
+    };
+    addVideo(url, name || 'DELVA video.mp4', mime, blob, generationMeta);
   }
 });
 
