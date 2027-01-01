@@ -4055,7 +4055,29 @@ $('#quickVideoExport').onclick = e => { e.preventDefault(); exportAs('video'); }
 window.addEventListener('message', e => {
   if (!S.embedded || !CONFIG.MARKETPLACE_ORIGIN || e.source !== (window.opener || window.parent)) return;
   if (!e.origin || e.origin !== CONFIG.MARKETPLACE_ORIGIN) return;
-  if (e.data && e.data.type === 'FLOWVA_LOAD_FILE' && typeof e.data.url === 'string' && /^https?:\/\//i.test(e.data.url)) { S.sourceUrl = e.data.url; loadFromUrl(e.data.url); }
+  if (e.data && e.data.type === 'FLOWVA_LOAD_FILE' && typeof e.data.url === 'string' && /^https?:\\/\\//i.test(e.data.url)) { S.sourceUrl = e.data.url; loadFromUrl(e.data.url); }
+  // FlowvaMarket fetches the protected video after authenticating the user,
+  // then transfers the Blob to this trusted editor window. Never accept a
+  // browser-supplied ownership claim or a permanent private source URL here.
+  if (e.data && e.data.type === 'FLOWVA_DELVA_LOAD_VIDEO') {
+    const blob = e.data.blob;
+    const mime = typeof e.data.mime === 'string' ? e.data.mime.toLowerCase() : '';
+    const name = typeof e.data.filename === 'string'
+      ? e.data.filename.replace(/[\\\\/\\\\0-\\\\x1f]/g, '').slice(0, 120)
+      : 'DELVA video.mp4';
+    if (!(blob instanceof Blob) || blob.size < 1 || blob.size > 200 * 1024 * 1024) {
+      toast('The DELVA video is missing or exceeds the 200 MB editor import limit.', 'error');
+      return;
+    }
+    if (!['video/mp4', 'video/webm'].includes(mime) ||
+        (blob.type && !['video/mp4', 'video/webm', 'application/octet-stream'].includes(blob.type.toLowerCase()))) {
+      toast('DELVA sent an unsupported video format. Use MP4 or WebM.', 'error');
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    imageObjectUrls.add(url);
+    addVideo(url, name || 'DELVA video.mp4', mime, blob);
+  }
 });
 
 /* ---------------------------------------------------------------
