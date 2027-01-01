@@ -4057,7 +4057,7 @@ window.addEventListener('message', e => {
   const fromMarket = !!CONFIG.MARKETPLACE_ORIGIN && e.origin === CONFIG.MARKETPLACE_ORIGIN;
   const fromDelva = !!CONFIG.DELVA_ORIGIN && e.origin === CONFIG.DELVA_ORIGIN;
   if (!S.embedded || e.source !== parentWindow || (!fromMarket && !fromDelva)) return;
-  if (fromMarket && e.data && e.data.type === 'FLOWVA_LOAD_FILE' && typeof e.data.url === 'string' && /^https?:\\/\\//i.test(e.data.url)) { S.sourceUrl = e.data.url; loadFromUrl(e.data.url); }
+  if (fromMarket && e.data && e.data.type === 'FLOWVA_LOAD_FILE' && typeof e.data.url === 'string' && /^https?:\/\//i.test(e.data.url)) { S.sourceUrl = e.data.url; loadFromUrl(e.data.url); }
   // DELVA transfers a protected Blob only after Flowva authentication and
   // ownership checks. Never accept a browser-supplied ownership claim or URL.
   if (fromDelva && e.data && e.data.type === 'FLOWVA_DELVA_LOAD_VIDEO') {
