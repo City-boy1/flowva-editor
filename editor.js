@@ -4060,7 +4060,6 @@ window.addEventListener('message', e => {
   if (fromMarket && e.data && e.data.type === 'FLOWVA_LOAD_FILE' && typeof e.data.url === 'string' && /^https?:\\/\\//i.test(e.data.url)) { S.sourceUrl = e.data.url; loadFromUrl(e.data.url); }
   // DELVA transfers a protected Blob only after Flowva authentication and
   // ownership checks. Never accept a browser-supplied ownership claim or URL.
-  // browser-supplied ownership claim or a permanent private source URL here.
   if (fromDelva && e.data && e.data.type === 'FLOWVA_DELVA_LOAD_VIDEO') {
     const blob = e.data.blob;
     const mime = typeof e.data.mime === 'string' ? e.data.mime.toLowerCase() : '';
