@@ -24,6 +24,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check JavaScript syntax
+        run: node --check editor.js && node --check app.js && node --check mobile.js && node --check project-engine.js && node --check api/client.js && node --check capabilities.js && node --check workspaces/registry.js
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
