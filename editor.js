@@ -4187,6 +4187,15 @@ window.addEventListener('message', e => {
           canvas.requestRenderAll(); commit(); renderProps(); renderLayers();
           ok = true; message = 'Selected text updated in FlowvaCanvas.';
         }
+      } else if (command.type === 'set_selected_text_color' && typeof command.color === 'string' && /^#[0-9a-f]{6}$/i.test(command.color)) {
+        const active = canvas.getActiveObject();
+        const targets = [...new Set(collectTextObjects(active))];
+        if (!targets.length) message = 'Select a text layer in FlowvaCanvas first.';
+        else {
+          targets.forEach(item => { item.set('fill', command.color.toUpperCase()); item.setCoords(); });
+          canvas.requestRenderAll(); commit(); renderProps(); renderLayers();
+          ok = true; message = 'Selected text colour updated in FlowvaCanvas.';
+        }
       } else if (command.type === 'delete_selected') {
         const targets = canvas.getActiveObjects();
         if (!targets.length) message = 'Select an object in FlowvaCanvas first.';
