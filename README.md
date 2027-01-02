@@ -119,3 +119,7 @@ Mobile/tablet responsive workspaces: DELVA has a dedicated phone chat-to-product
 The mobile editor bottom sheets support collapsed, half and full-height drag states. The More menu exposes Layers, Properties, Timeline, Save and Sell as Template while preserving existing editor operations.
 
 The mobile editor header now uses the repository's full Flowva logo asset and keeps the project name and save state visible; tablet/phone layouts retain the same existing canvas engine and project operations.
+
+## FlowvaEditor Home reference implementation
+
+The desktop and mobile Home workspace reuses the existing logo, category artwork, workspace registry, project engine and API facade. See [docs/HOME-REFERENCE-IMPLEMENTATION.md](docs/HOME-REFERENCE-IMPLEMENTATION.md) for the routes, APIs, file list and integrations that remain unavailable in the current backend.
