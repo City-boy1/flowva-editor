@@ -97,3 +97,5 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
   .home-search-field{height:50px}.home-search-field button{height:44px;min-height:44px}
   .template-tabs button{min-height:44px}.project-menu summary{width:44px;height:44px}.search-result .button{min-height:44px}.home-template-grid .template-info .button{min-height:44px}
 }
+
+.help-search-label{display:block;margin:16px 0 6px;color:#6B6B82;font-size:10px;font-weight:700}.help-faq-search{width:100%;height:44px;padding:0 12px;border:1px solid #E3E3EF;border-radius:9px;background:#F1F1F8;color:#17172E;font-size:12px}.help-faq-results{margin:12px 0 16px}.help-faq{padding:11px 0;border-bottom:1px solid #ECECF4}.help-faq summary{cursor:pointer;color:#17172E;font-size:11px;font-weight:700}.help-faq p{margin:8px 0 0;color:#6B6B82;font-size:10px;line-height:1.6}
