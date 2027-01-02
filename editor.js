@@ -851,6 +851,9 @@ async function saveToWorkspace() {
       ? await FlowvaAPI.projects.update(workspaceProjectId, data)
       : await FlowvaAPI.projects.create(data);
     workspaceProjectId = result.data.id;
+    const nextUrl = new URL(location.href);
+    nextUrl.searchParams.set('project_id', workspaceProjectId);
+    history.replaceState({}, '', nextUrl.pathname + nextUrl.search + nextUrl.hash);
     if (window.FlowvaProjectEngine?.saveRecovery) await FlowvaProjectEngine.saveRecovery(payload);
     S.dirty = false;
     setSaveStatus('Saved to workspace', 'saved');
