@@ -103,7 +103,7 @@ function runUtility(action){
  else if(action==='logout')toast('A logout endpoint is not exposed by the connected editor API. Open FlowvaMarket to manage your signed-in session.','warning');else if(action==='retry-notifications')toast('Notifications cannot be refreshed until the notification API is connected.','warning');
 }
 document.addEventListener('click',e=>{
- const view=e.target.closest('[data-view]');if(view){const v=view.dataset.view;if(v&&routeNames[v]){const hash='#'+routeNames[v];if(location.hash!==hash)history.pushState({view:v},'',hash);$$('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===v))}}
+ const view=e.target.closest('[data-view]');if(view){const v=view.dataset.view;if(v&&routeNames[v]){const hash='#'+routeNames[v];if(location.hash!==hash)history.pushState({view:v},'',hash);$('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===v));syncHelpFab()}}
  if(e.target.closest('[data-delva-open]')){e.preventDefault();openDelva()}
  if(e.target.closest('[data-profile-open]'))openProfile();
  if(e.target.closest('[data-help-open]'))openHelp();
