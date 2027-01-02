@@ -19,7 +19,7 @@ function route(view,replace=false){
 }
 function currentView(){const p=location.hash.replace(/^#/,'').split('?')[0];return Object.keys(routeNames).find(k=>routeNames[k]===p)||'home'}
 function syncHelpFab(){const node=$('#helpFab');if(node)node.style.display=$('#view-home')?.classList.contains('active')?'grid':'none'}
-function syncView(){const view=currentView();const btn=$('.sidebar [data-view="'+view+'"]')||$('.mobile-bottom-nav [data-view="'+view+'"]');if(btn)btn.click();else if(view==='settings'){const node=$('#view-settings');$('.view').forEach(v=>v.classList.toggle('active',v===node));$('#breadcrumb').textContent='WORKSPACE / SETTINGS';$('#pageTitle').textContent='Settings'}$('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view));syncHelpFab()}
+function syncView(){const view=currentView();const btn=$('.sidebar [data-view="'+view+'"]')||$('.mobile-bottom-nav [data-view="'+view+'"]');if(btn)btn.click();else if(view==='settings'){const node=$('#view-settings');$$('.view').forEach(v=>v.classList.toggle('active',v===node));$('#breadcrumb').textContent='WORKSPACE / SETTINGS';$('#pageTitle').textContent='Settings'}$$('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view));syncHelpFab()}
 async function loadProfile(){
  if(!cfg.BACKEND_ENABLED||!window.FlowvaAPI?.me)return;
  try{
@@ -103,7 +103,7 @@ function runUtility(action){
  else if(action==='logout')toast('A logout endpoint is not exposed by the connected editor API. Open FlowvaMarket to manage your signed-in session.','warning');else if(action==='retry-notifications')toast('Notifications cannot be refreshed until the notification API is connected.','warning');
 }
 document.addEventListener('click',e=>{
- const view=e.target.closest('[data-view]');if(view){const v=view.dataset.view;if(v&&routeNames[v]){const hash='#'+routeNames[v];if(location.hash!==hash)history.pushState({view:v},'',hash);$('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===v));syncHelpFab()}}
+ const view=e.target.closest('[data-view]');if(view){const v=view.dataset.view;if(v&&routeNames[v]){const hash='#'+routeNames[v];if(location.hash!==hash)history.pushState({view:v},'',hash);$$('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===v));syncHelpFab()}}
  if(e.target.closest('[data-delva-open]')){e.preventDefault();openDelva()}
  if(e.target.closest('[data-profile-open]'))openProfile();
  if(e.target.closest('[data-help-open]'))openHelp();
@@ -114,8 +114,8 @@ document.addEventListener('click',e=>{
  if(e.target.closest('[data-utility-close]')||e.target.id==='utilitySheet')closeUtility();
  const ua=e.target.closest('[data-utility-action]');if(ua)runUtility(ua.dataset.utilityAction);
  if(e.target.closest('[data-sell-template]')){toast('Creator onboarding is managed through your FlowvaMarket account.','info');window.open(cfg.MARKETPLACE_ORIGIN||'https://flowvamarket.com','_blank','noopener')}
- const tf=e.target.closest('[data-template-filter]');if(tf){$('[data-template-filter]').forEach(x=>x.classList.toggle('active',x.dataset.templateFilter===tf.dataset.templateFilter));const term=tf.dataset.templateFilter,needle=term==='flyers'?'flyer':term==='social'?'social':term==='letterheads'?'letterhead':term==='brochures'?'brochure':term;['#homeTemplateGrid .template-card','#templateGrid .template-card'].forEach(sel=>$ (sel).forEach(card=>card.hidden=term!=='all'&&!card.textContent.toLowerCase().includes(needle)));}
- const st=e.target.closest('[data-search-tab]');if(st){$('.search-result-tabs [data-search-tab]').forEach(x=>x.classList.toggle('active',x===st));$('#homeSearchCategory').value=st.dataset.searchTab;search(false)}
+ const tf=e.target.closest('[data-template-filter]');if(tf){$$('[data-template-filter]').forEach(x=>x.classList.toggle('active',x.dataset.templateFilter===tf.dataset.templateFilter));const term=tf.dataset.templateFilter,needle=term==='flyers'?'flyer':term==='social'?'social':term==='letterheads'?'letterhead':term==='brochures'?'brochure':term;['#homeTemplateGrid .template-card','#templateGrid .template-card'].forEach(sel=>$$(sel).forEach(card=>card.hidden=term!=='all'&&!card.textContent.toLowerCase().includes(needle)));}
+ const st=e.target.closest('[data-search-tab]');if(st){$$('.search-result-tabs [data-search-tab]').forEach(x=>x.classList.toggle('active',x===st));$('#homeSearchCategory').value=st.dataset.searchTab;search(false)}
 });
 $('#createCategorySearchButton')?.addEventListener('click',search);
 $('#createCategorySearch')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search()}if(e.key==='Escape'){e.target.value='';$$('.workspace-card').forEach(c=>c.hidden=false)}});
