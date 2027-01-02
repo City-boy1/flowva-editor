@@ -448,7 +448,7 @@
     const launchOptions = { fresh: true, workspaceId, presetId, customWidth, customHeight };
     if (presetId) recordPresetUse(presetId);
     if (!CFG.BACKEND_ENABLED) { closeCreateModal(); return openEditor({ title }, launchOptions); }
-    try { const r = await FlowvaAPI.projects.create({ title }); closeCreateModal(); openEditor(r.data, launchOptions); } catch (error) { toast(error.message, 'error'); }
+    try { const r = await FlowvaAPI.projects.create({ title, payload: { objects: [], version: 1, background: '#ffffff' } }); closeCreateModal(); openEditor(r.data, launchOptions); } catch (error) { toast(error.message, 'error'); }
   }
   async function importAssets(files) {
     if (!files?.length) return;
