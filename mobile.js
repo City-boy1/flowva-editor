@@ -219,7 +219,7 @@
 
   // Each moved element has a comment placeholder so desktop order is restored exactly.
   const moves = [
-    ['#projectName', '#mmName'], ['#sizeSelect', '#mmSize'],
+    ['#sizeSelect', '#mmSize'],
     ['#btnZoomOut', '#mmZoom'], ['#zoomLabel', '#mmZoom'], ['#btnZoomIn', '#mmZoom'], ['#btnFit', '#mmZoom'],
     ['#btnNew', '#mmFiles', 'New design'], ['#btnOpenProject', '#mmFiles', 'Open project'], ['#btnCloudSave', '#mmFiles', 'Save to Flowva'], ['#btnPublishTemplate', '#mmFiles', 'Sell as Template'], ['#btnDownloadProject', '#mmFiles', 'Download project']
   ].map(([sel, target, label]) => {
