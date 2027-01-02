@@ -119,7 +119,7 @@
       update: (id, data) => request('PUT', 'projects/' + enc(id), data),
       remove: id => request('DELETE', 'projects/' + enc(id))
     },
-    templates: { list: () => raw('/api/templates', 'GET', undefined, { auth: false }), publish: formData => upload('templates/publish', formData) },
+    templates: { list: async () => { const value = await raw('/api/templates', 'GET', undefined, { auth: false }); return { data: value?.templates || value?.items || value?.data || [] }; }, publish: formData => upload('templates/publish', formData) },
     chats: {
       list: () => request('GET', 'chats'),
       create: data => request('POST', 'chats', data),
