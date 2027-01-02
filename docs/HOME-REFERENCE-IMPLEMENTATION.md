@@ -39,6 +39,8 @@ The home UI explains these unavailable integrations when the relevant control is
 - `home-v2.js`
 - `app.js`
 - `editor.js`
+- `workspaces/registry.js` (existing Letterhead and Brochure presets now appear under Documents)
+- `README.md` and this implementation note
 - `.github/workflows/static.yml` (syntax validation for the new home script)
 
 No framework, new backend, brand asset or separate deployment was introduced.
