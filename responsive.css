@@ -461,3 +461,11 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
   #mobileAppNav .active{color:#4f46e5}
   #mobileToolStrip{display:none!important}
 }
+
+.mobile-brand-image{display:none!important}
+@media(max-width:767px){
+  #topbar .brand{flex:0 0 126px;width:126px}
+  #topbar .brand .logo{width:124px;height:36px;display:flex;align-items:center}
+  #topbar .brand .logo img:not(.mobile-brand-image){display:none!important}
+  #topbar .brand .logo .mobile-brand-image{display:block!important;width:124px;height:36px;object-fit:contain;object-position:left center}
+}
