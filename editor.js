@@ -424,7 +424,7 @@ function snapshot() {
     presetId: activeWorkspaceContext?.presetId || null,
     ...(activeCreatePreset?.id === 'business-card' ? { businessCardActiveSide: activeBusinessCardSide } : {}),
     ...(activeCreatePreset?.id === 'invitation' ? { invitationActiveSide: activeInvitationSide, invitationEventData: { ...invitationEventData } } : {}),
-    ...(activeCreatePreset?.id === 'brochure-page' && brochureDoc ? { brochure: { ...brochureDoc, activeSide: activeBrochureSide, activePanel: activeBrochurePanelId } } : {}),
+    ...((activeCreatePreset?.id === 'brochure-page' || activeCreatePreset?.id === 'brochure-bi-fold') && brochureDoc ? { brochure: { ...brochureDoc, activeSide: activeBrochureSide, activePanel: activeBrochurePanelId } } : {}),
     ...(isLetterheadActive() && letterDoc ? { letterhead: { doc: JSON.parse(JSON.stringify(letterDoc)), view: { ...lhView } } } : {}),
     removedCustomFonts: [...removedCustomFonts],
   };
@@ -4433,7 +4433,7 @@ function brochureFmtLen(mm, unit) {
 
 /* ----- Brochure: editor integration (uses the existing canvas, side tags, history and overlay canvas) ----- */
 const brochureUI = { draft: null, fieldUnit: 'mm', returnFocus: null, first: false };
-function isBrochureActive() { return activeCreatePreset?.id === 'brochure-page'; }
+function isBrochureActive() { return (activeCreatePreset?.id === 'brochure-page' || activeCreatePreset?.id === 'brochure-bi-fold'); }
 function brochureSideTag() { return activeBrochureSide === 'inside' ? 'back' : 'front'; }
 function getBrochureLayout() {
   if (!brochureDoc) return null;
@@ -5858,10 +5858,10 @@ function applyWorkspaceContext(workspaceId, presetId) {
   document.body.classList.toggle('business-card-active', activeCreatePreset?.id === 'business-card');
   document.body.classList.toggle('flyer-active', activeCreatePreset?.id === 'flyer');
   document.body.classList.toggle('invitation-active', activeCreatePreset?.id === 'invitation');
-  document.body.classList.toggle('brochure-active', activeCreatePreset?.id === 'brochure-page');
+  document.body.classList.toggle('brochure-active', (activeCreatePreset?.id === 'brochure-page' || activeCreatePreset?.id === 'brochure-bi-fold'));
   document.body.classList.toggle('letterhead-active', activeCreatePreset?.id === 'letterhead');
   lhOnWorkspaceContext();
-  if (activeCreatePreset?.id === 'brochure-page' && $('.rail-btn.active')?.dataset.panel === 'templates' && !window.__brochureTabShown && !window.matchMedia('(max-width:900px)').matches) { window.__brochureTabShown = true; $('.rail-btn[data-panel="brochure"]')?.click(); }
+  if ((activeCreatePreset?.id === 'brochure-page' || activeCreatePreset?.id === 'brochure-bi-fold') && $('.rail-btn.active')?.dataset.panel === 'templates' && !window.__brochureTabShown && !window.matchMedia('(max-width:900px)').matches) { window.__brochureTabShown = true; $('.rail-btn[data-panel="brochure"]')?.click(); }
   document.body.classList.toggle('poster-active', activeCreatePreset?.id === 'poster');
   applyBusinessCardSideVisibility();
   const timelineEnabled = !!activeWorkspaceContext.workspace && activeWorkspaceContext.workspace.editorType === 'timeline-canvas' && (!activeCreatePreset || activeCreatePreset.timeline !== false);
