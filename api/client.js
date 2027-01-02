@@ -113,11 +113,11 @@
     credits: () => request('GET', 'credits'),
     creditPacks: currency => request('GET', 'credits/packs' + (currency ? '?currency=' + enc(currency) : '')),
     projects: {
-      list: () => request('GET', 'projects'),
-      get: id => request('GET', 'projects/' + enc(id)),
-      create: data => request('POST', 'projects', data),
-      update: (id, data) => request('PUT', 'projects/' + enc(id), data),
-      remove: id => request('DELETE', 'projects/' + enc(id))
+      list: async () => ({ data: await request('GET', 'projects') }),
+      get: async id => ({ data: await request('GET', 'projects/' + enc(id)) }),
+      create: async data => ({ data: await request('POST', 'projects', data) }),
+      update: async (id, data) => ({ data: await request('PUT', 'projects/' + enc(id), data) }),
+      remove: async id => ({ data: await request('DELETE', 'projects/' + enc(id)) })
     },
     templates: { list: async () => { const value = await raw('/api/templates', 'GET', undefined, { auth: false }); return { data: value?.templates || value?.items || value?.data || [] }; }, publish: formData => upload('templates/publish', formData) },
     chats: {
