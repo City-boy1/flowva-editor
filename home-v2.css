@@ -82,3 +82,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 
 .profile-avatar>i{width:17px;height:17px}.toast-warning{border-color:#F4D9A0!important;background:#FFFBEB!important;color:#92400E!important}
 .utility-shortcuts{padding-left:18px;color:#6B6B82;font-size:11px;line-height:2.1}.utility-shortcuts kbd{padding:3px 6px;border:1px solid #E7E7F0;border-radius:5px;background:#F7F7FB;color:#17172E;font-size:10px}
+
+.home-retry-templates{margin-top:10px;min-height:40px}.home-retry-templates[hidden]{display:none!important}
+@media(max-width:767px){.home-retry-templates{width:100%;min-height:44px}}
