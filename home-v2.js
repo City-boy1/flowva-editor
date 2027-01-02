@@ -27,7 +27,7 @@ async function loadProfile(){
   const email=String(user.email||'').trim();const avatar=String(user.avatarUrl||user.avatar||user.photoURL||'').trim();
   if(name){$('#profileName').textContent=name;const initials=name.split(/\\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();$('#profileAvatar').textContent=initials;$('#topAvatar').textContent=initials}
   if(email)$('#connectionLabel').textContent=email;
-  if(avatar&&/^https:\\/\\//i.test(avatar)){['#profileAvatar','#topAvatar'].forEach(sel=>{const n=$(sel);if(n){n.textContent='';n.style.backgroundImage='url("'+avatar.replace(/["\\\\]/g,'')+'")';n.style.backgroundSize='cover';n.style.backgroundPosition='center'}})}
+  if(avatar&&avatar.startsWith('https://')){['#profileAvatar','#topAvatar'].forEach(sel=>{const n=$(sel);if(n){n.textContent='';n.style.backgroundImage='url('+JSON.stringify(avatar)+')';n.style.backgroundSize='cover';n.style.backgroundPosition='center'}})}
  }catch(e){if(e.status===401||e.code==='AUTH_REQUIRED')$('#connectionLabel').textContent='Sign in to Flowva';}
 }
 function openUtility(title,html){
