@@ -100,3 +100,8 @@ Plain HTML, CSS and JavaScript with no framework. Fabric.js 5.x (canvas), jsPDF 
 - PSD can be imported with limited fidelity; it cannot be exported. PDF pages cannot be edited as native PDF content.
 - Browser-saved projects are static-canvas only. Designs with video, audio or Lottie media must be saved as `.flowva` files.
 - The FlowvaMarket integration is specified but not connected.
+
+
+## Unified DELVA workspace
+
+DELVA AI is built from the `City-boy1/Delva-AI` source repository into `/delva/` during the FlowvaCanvas Pages deployment. Both workspaces share the `city-boy1.github.io/flowva-editor/` origin; the DELVA view and editor view are switched in the same application shell. Run the Pages workflow after changing the DELVA source to publish the updated integrated workspace.
