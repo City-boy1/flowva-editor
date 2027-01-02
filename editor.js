@@ -779,11 +779,10 @@ function makeThumbnail() {
 }
 let workspaceProjectId = new URLSearchParams(location.search).get('project_id');
 async function saveToWorkspace() {
-  const mediaWarning = projectMediaSaveBlocker();
-  if (mediaWarning) { toast(mediaWarning, 'error'); return; }
   if (!window.FlowvaAPI) return toast('Workspace API is unavailable', 'error');
   try {
-    const payload = await portableSnapshot();
+    setSaveStatus('Preparing editable media…', 'saving');
+    const payload = await portableSnapshot(true);
     const data = { title: $('#projectName').value || 'Untitled design', payload, thumbnail: makeThumbnail() };
     const result = workspaceProjectId
       ? await FlowvaAPI.projects.update(workspaceProjectId, data)
