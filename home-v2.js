@@ -25,7 +25,7 @@ async function loadProfile(){
   const response=await FlowvaAPI.me();const raw=response?.data||{};const user=raw.user||raw.profile||raw;
   const name=String(user.name||user.fullName||user.displayName||user.username||'').trim();
   const email=String(user.email||'').trim();const avatar=String(user.avatarUrl||user.avatar||user.photoURL||'').trim();
-  if(name){$('#profileName').textContent=name;const initials=name.split(/\\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();$('#profileAvatar').textContent=initials;$('#topAvatar').textContent=initials}
+  if(name){$('#profileName').textContent=name;const initials=name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();$('#profileAvatar').textContent=initials;$('#topAvatar').textContent=initials}
   if(email)$('#connectionLabel').textContent=email;
   if(avatar&&avatar.startsWith('https://')){['#profileAvatar','#topAvatar'].forEach(sel=>{const n=$(sel);if(n){n.textContent='';n.style.backgroundImage='url('+JSON.stringify(avatar)+')';n.style.backgroundSize='cover';n.style.backgroundPosition='center'}})}
  }catch(e){if(e.status===401||e.code==='AUTH_REQUIRED')$('#connectionLabel').textContent='Sign in to Flowva';else toast('Could not load account profile: '+e.message,'error');}
