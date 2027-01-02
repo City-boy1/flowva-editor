@@ -1,11 +1,11 @@
-
-name: Deploy static content to Pages
+name: Build and deploy FlowvaCanvas with embedded DELVA workspace
 
 on:
   push:
     branches: ["main"]
-
   workflow_dispatch:
+  repository_dispatch:
+    types: [delva-workspace-updated]
 
 permissions:
   contents: read
@@ -13,37 +13,71 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: "flowva-editor-pages"
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
+      - name: Checkout FlowvaCanvas editor
         uses: actions/checkout@v4
+        with:
+          path: editor
 
-      - name: Check JavaScript syntax
-        run: node --check editor.js && node --check app.js && node --check mobile.js && node --check project-engine.js && node --check api/client.js && node --check capabilities.js && node --check workspaces/registry.js
-      - name: Setup Pages
+      - name: Checkout DELVA AI source
+        uses: actions/checkout@v4
+        with:
+          repository: City-boy1/Delva-AI
+          ref: main
+          path: delva-source
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: delva-source/package.json
+
+      - name: Install DELVA dependencies
+        working-directory: delva-source
+        run: npm install --no-audit --no-fund
+
+      - name: Build DELVA into the FlowvaCanvas origin
+        working-directory: delva-source
+        env:
+          VITE_BASE_PATH: /flowva-editor/delva/
+          VITE_FLOWVA_EDITOR_URL: https://city-boy1.github.io/flowva-editor/editor.html?workspace_id=video&preset_id=video&fresh=1&embed=1
+        run: npm run build
+
+      - name: Assemble the single FlowvaCanvas site
+        run: |
+          node --check editor/editor.js
+          node --check editor/app.js
+          node --check editor/mobile.js
+          node --check editor/project-engine.js
+          node --check editor/api/client.js
+          node --check editor/capabilities.js
+          node --check editor/workspaces/registry.js
+          mkdir -p editor/delva
+          cp -R delva-source/dist/. editor/delva/
+          touch editor/.nojekyll
+
+      - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload artifact
+      - name: Upload the unified site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
+          path: editor
 
   deploy:
     needs: build
-
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-
     runs-on: ubuntu-latest
-
     steps:
-      - name: Deploy to GitHub Pages
+      - name: Deploy unified FlowvaCanvas and DELVA workspaces
         id: deployment
         uses: actions/deploy-pages@v5
