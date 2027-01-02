@@ -930,3 +930,20 @@ body.letterhead-active #stageScroll{padding-bottom:68px;box-sizing:border-box}
 #topbar .delva-launch{background:linear-gradient(105deg,#7c3aed,#4f46e5);border:0;white-space:nowrap}
 #topbar .delva-launch:hover{filter:brightness(1.06)}
 @media(max-width:1100px){#topbar .brand-word{font-size:13px}#topbar .editor-badge{display:none}#topbar .delva-launch{font-size:10px;padding:7px 9px}}
+
+/* Editable FlowvaCanvas marketplace publishing */
+.publish-template-btn{background:linear-gradient(105deg,#7c3aed,#4f46e5)!important;border:0!important;white-space:nowrap}
+.publish-template-modal{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:22px;background:rgba(15,23,42,.48);backdrop-filter:blur(4px)}
+.publish-template-modal[hidden]{display:none}
+.publish-template-card{width:min(560px,100%);max-height:min(90vh,760px);overflow:auto;border:1px solid #e2e8f0;border-radius:14px;background:#fff;box-shadow:0 24px 70px rgba(15,23,42,.24);padding:20px;color:#0f172a}
+.publish-template-card>header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}
+.publish-template-card h2{margin:0;font-size:18px;font-weight:750}
+.publish-template-card header p{margin:5px 0 0;color:#64748b;font-size:12px}
+.publish-template-card form{display:grid;gap:12px}
+.publish-field{display:grid;gap:5px;min-width:0;color:#334155;font-size:11px;font-weight:700}
+.publish-field input,.publish-field textarea{width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:8px;padding:9px 10px;background:#fff;color:#0f172a;font-size:12px;outline:none}
+.publish-field input:focus,.publish-field textarea:focus{border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.12)}
+.publish-field-row{display:grid;grid-template-columns:1.5fr 1fr;gap:10px}
+.publish-template-note{margin:2px 0;color:#64748b;font-size:10px;line-height:1.5}
+.publish-template-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+@media(max-width:760px){.publish-template-btn{display:none}.publish-template-modal{padding:10px}.publish-template-card{padding:15px}.publish-field-row{grid-template-columns:1fr}}
