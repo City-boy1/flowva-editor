@@ -33,5 +33,6 @@ let mb=$('#flowvaMobileActions');if(!mb){mb=document.createElement('nav');mb.id=
 mb.onclick=e=>{const b=e.target.closest('[data-mact]');if(!b)return;const a=b.dataset.mact;if(a==='preview')$('#flowvaPreviewOpen')?.click();if(a==='publish')$('#btnPublishTemplate')?.click();if(a==='notes')showNotes();if(a==='credits')creditsBtn.click();if(a==='help')showHelp();if(a==='resize')openResize();if(a==='share')toast('Collaborator invitations are not connected in this editor build.','warning');if(a==='alerts')toast('No editor notification feed is connected in this session.','info');if(a==='settings')location.href='index.html#settings';};
 const pv=$('#flowvaPreviewOpen');if(pv){pv.innerHTML=ico('monitor-play');pv.title='Preview';pv.setAttribute('aria-label','Preview');}
 const ex=$('#exportBtn');if(ex)ex.innerHTML=ico('download')+'<span>Export</span>';
+if(new URLSearchParams(location.search).get('delva')==='1'){setTimeout(showDelva,450);}
 icons();
 })();
