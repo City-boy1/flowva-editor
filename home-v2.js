@@ -18,7 +18,7 @@ function route(view,replace=false){
  $('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view));
 }
 function currentView(){const p=location.hash.replace(/^#/,'').split('?')[0];return Object.keys(routeNames).find(k=>routeNames[k]===p)||'home'}
-function syncView(){const view=currentView();const btn=$('.sidebar [data-view="'+view+'"]')||$('.mobile-bottom-nav [data-view="'+view+'"]');if(btn)btn.click();$$('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view))}
+function syncView(){const view=currentView();const btn=$('.sidebar [data-view="'+view+'"]')||$('.mobile-bottom-nav [data-view="'+view+'"]');if(btn)btn.click();else if(view==='settings'){const node=$('#view-settings');$('.view').forEach(v=>v.classList.toggle('active',v===node));$('#breadcrumb').textContent='WORKSPACE / SETTINGS';$('#pageTitle').textContent='Settings'}$('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view))}
 async function loadProfile(){
  if(!cfg.BACKEND_ENABLED||!window.FlowvaAPI?.me)return;
  try{
