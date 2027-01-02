@@ -150,14 +150,17 @@
   const appNav = document.createElement('nav');
   appNav.id = 'mobileAppNav';
   appNav.setAttribute('aria-label','Flowva navigation');
-  appNav.innerHTML = '<a href="https://flowvamarket.com/"><i data-lucide="house"></i><span>Home</span></a><a href="https://flowvamarket.com/dashboard.html"><i data-lucide="folder"></i><span>Projects</span></a><button type="button" class="active" data-app-nav="studio"><i data-lucide="clapperboard"></i><span>Studio</span></button><button type="button" data-app-nav="templates"><i data-lucide="layout-template"></i><span>Templates</span></button><button type="button" data-app-nav="more"><i data-lucide="ellipsis"></i><span>More</span></button>';
+  appNav.innerHTML = '<button type="button" data-app-nav="templates"><i data-lucide="layout-template"></i><span>Templates</span></button><button type="button" data-app-nav="text"><i data-lucide="type"></i><span>Text</span></button><button type="button" data-app-nav="shapes"><i data-lucide="shapes"></i><span>Shapes</span></button><button type="button" data-app-nav="uploads"><i data-lucide="cloud-upload"></i><span>Uploads</span></button><button type="button" data-app-nav="layers"><i data-lucide="layers"></i><span>Layers</span></button><button type="button" data-app-nav="apps"><i data-lucide="grid-2x2"></i><span>Apps</span></button><button type="button" data-app-nav="delva" class="delva-nav"><i data-lucide="sparkles"></i><span>DELVA</span></button>';
   document.body.appendChild(appNav);
   appNav.addEventListener('click', event => {
     const button = event.target.closest('[data-app-nav]');
     if (!button) return;
-    if (button.dataset.appNav === 'more') moreBtn.click();
-    if (button.dataset.appNav === 'studio') setSheet(null);
-    if (button.dataset.appNav === 'templates') rail.querySelector('[data-panel="templates"]')?.click();
+    const action = button.dataset.appNav;
+    if (action === 'templates' || action === 'text' || action === 'uploads') rail.querySelector('[data-panel="'+action+'"]')?.click();
+    if (action === 'shapes') rail.querySelector('[data-panel="elements"]')?.click();
+    if (action === 'layers') { btnEdit.click(); setTimeout(() => $('#props [data-tab="layers"]')?.click(), 30); }
+    if (action === 'apps') $('#flowvaAppsRail')?.click();
+    if (action === 'delva') $('#flowvaDelvaRail')?.click();
   });
 
   function syncTimelineNav() {
