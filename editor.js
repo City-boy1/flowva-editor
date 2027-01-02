@@ -5897,6 +5897,11 @@ $('#closePublishTemplate')?.addEventListener('click', closePublishTemplate);
 $('#cancelPublishTemplate')?.addEventListener('click', closePublishTemplate);
 $('#publishTemplateModal')?.addEventListener('click', event => { if (event.target === $('#publishTemplateModal')) closePublishTemplate(); });
 $('#publishTemplateForm')?.addEventListener('submit', publishEditableTemplate);
+$('#btnAskDelvaEdit')?.addEventListener('click', () => {
+  const target = window.opener || window.parent;
+  if (S.embedded && target && target !== window && CONFIG.DELVA_ORIGIN) target.postMessage({ type: 'FLOWVA_DELVA_EDIT' }, CONFIG.DELVA_ORIGIN);
+  else toast('Open this editor from DELVA AI to use edit commands.');
+});
 $('#btnDelva')?.addEventListener('click', () => {
   const target = window.opener || window.parent;
   if (S.embedded && target && target !== window && CONFIG.DELVA_ORIGIN) {
