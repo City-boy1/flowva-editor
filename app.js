@@ -63,6 +63,8 @@
     if (project?.title) url.searchParams.set('project_name', project.title);
     if (options.fresh) url.searchParams.set('fresh', '1');
     if (options.assetId) url.searchParams.set('asset_id', options.assetId);
+    if (options.customWidth) url.searchParams.set('custom_width', String(options.customWidth));
+    if (options.customHeight) url.searchParams.set('custom_height', String(options.customHeight));
     const requestedPresetId = options.presetId || options.preset || null;
     const requestedPreset = requestedPresetId ? CREATE_PRESETS[requestedPresetId] : null;
     const requestedWorkspaceId = options.workspaceId || requestedPreset?.category || null;
@@ -421,7 +423,14 @@
     e.preventDefault(); const title = $('#newProjectName').value.trim(); if (!title) return;
     const presetId = pendingPreset?.id || null;
     const workspaceId = pendingPreset?.category || selectedCreateCategory;
-    const launchOptions = { fresh: true, workspaceId, presetId };
+    const widthValue = Number($('#customWidth')?.value || 0), heightValue = Number($('#customHeight')?.value || 0);
+    const unit = $('#customUnit')?.value || 'px';
+    const customEntered = widthValue > 0 || heightValue > 0;
+    if (customEntered && (!(widthValue >= 64 && widthValue <= 10000) || !(heightValue >= 64 && heightValue <= 10000))) { toast('Enter both custom dimensions between 64 and 10,000.', 'error'); return; }
+    const scale = unit === 'in' ? 96 : unit === 'mm' ? 96 / 25.4 : 1;
+    const customWidth = customEntered ? Math.round(widthValue * scale) : null;
+    const customHeight = customEntered ? Math.round(heightValue * scale) : null;
+    const launchOptions = { fresh: true, workspaceId, presetId, customWidth, customHeight };
     if (presetId) recordPresetUse(presetId);
     if (!CFG.BACKEND_ENABLED) { closeCreateModal(); return openEditor({ title }, launchOptions); }
     try { const r = await FlowvaAPI.projects.create({ title }); closeCreateModal(); openEditor(r.data, launchOptions); } catch (error) { toast(error.message, 'error'); }
