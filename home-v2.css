@@ -99,3 +99,100 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 }
 
 .help-search-label{display:block;margin:16px 0 6px;color:#6B6B82;font-size:10px;font-weight:700}.help-faq-search{width:100%;height:44px;padding:0 12px;border:1px solid #E3E3EF;border-radius:9px;background:#F1F1F8;color:#17172E;font-size:12px}.help-faq-results{margin:12px 0 16px}.help-faq{padding:11px 0;border-bottom:1px solid #ECECF4}.help-faq summary{cursor:pointer;color:#17172E;font-size:11px;font-weight:700}.help-faq p{margin:8px 0 0;color:#6B6B82;font-size:10px;line-height:1.6}
+
+
+/* 2027-01-02 home polish: restore artwork stacking and make the mobile mosaic intentional. */
+.workspace-card{isolation:isolate;overflow:hidden}
+.workspace-card-art{
+  position:absolute;inset:0;z-index:0;width:100%;height:100%;
+  overflow:hidden;border-radius:inherit;background:#31264c;
+}
+.workspace-card-art>img{
+  position:absolute;inset:0;width:100%;height:100%;display:block;
+  aspect-ratio:auto;object-fit:cover;object-position:center;
+  opacity:1;visibility:visible;mix-blend-mode:normal;
+}
+.workspace-card-art:after{z-index:1}
+.workspace-card-copy{
+  position:absolute;inset:auto 0 0;z-index:2;width:100%;
+  display:flex;flex-direction:column;align-items:flex-start;
+  padding:clamp(14px,1.8vw,22px);color:#fff;
+}
+.workspace-card-copy>b{color:#fff}
+.workspace-card-copy>small{color:rgba(255,255,255,.9)}
+.workspace-card-link{position:relative;z-index:3}
+.workspace-card-delva{
+  grid-column:span 4;grid-row:span 1;
+  border:1px solid rgba(124,58,237,.22);
+  background:linear-gradient(135deg,#221b3d 0%,#38245d 58%,#512b69 100%);
+}
+.workspace-card-delva .workspace-card-art{
+  background:
+    radial-gradient(circle at 78% 18%,rgba(255,119,184,.28),transparent 34%),
+    radial-gradient(circle at 15% 85%,rgba(102,126,255,.3),transparent 42%),
+    linear-gradient(135deg,#211b3c,#39245f 65%,#51285e);
+}
+.workspace-card-delva .workspace-card-art:after{
+  background:linear-gradient(90deg,rgba(25,19,48,.04),rgba(25,19,48,.18));
+}
+.workspace-card-delva .delva-home-art{
+  position:absolute;inset:0 0 38%;aspect-ratio:auto;
+  display:flex;flex-direction:row;justify-content:flex-start;align-items:center;
+  gap:12px;padding:18px 20px;background:transparent;color:#fff;
+}
+.workspace-card-delva .delva-home-art i{
+  flex:0 0 42px;width:42px;height:42px;padding:10px;border-radius:14px;
+  background:linear-gradient(135deg,#a78bfa,#ec4899);box-shadow:0 8px 22px rgba(8,5,25,.22);
+}
+.workspace-card-delva .delva-home-art b{font-size:clamp(18px,2vw,25px);color:#fff}
+.workspace-card-delva .delva-home-art small{display:none}
+.workspace-card-delva .workspace-card-copy{
+  min-height:0;padding:14px 20px 17px;
+  background:linear-gradient(180deg,transparent,rgba(20,14,39,.48));
+}
+.workspace-card-delva .workspace-card-copy>b{font-size:14px}
+.workspace-card-delva .workspace-card-copy>small{margin-top:4px}
+.workspace-card-delva .workspace-card-link{
+  margin-top:9px;background:rgba(255,255,255,.14);
+  border-color:rgba(255,255,255,.24);
+}
+@media(max-width:1050px){
+  .workspace-card-grid{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:clamp(132px,17vw,168px);gap:12px}
+  .workspace-card.workspace-graphic{grid-column:span 6;grid-row:span 2}
+  .workspace-card.workspace-social,.workspace-card.workspace-documents,
+  .workspace-card.workspace-branding,.workspace-card.workspace-3d{grid-column:span 3;grid-row:span 1}
+  .workspace-card.workspace-video{grid-column:span 3;grid-row:span 2}
+  .workspace-card-delva{grid-column:span 3;grid-row:span 1}
+}
+@media(max-width:760px){
+  .workspace-card-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-auto-rows:clamp(142px,39vw,176px);gap:11px;
+  }
+  .workspace-card{border-radius:15px}
+  .workspace-card.workspace-graphic{grid-column:span 2;grid-row:span 2}
+  .workspace-card.workspace-social,.workspace-card.workspace-documents,
+  .workspace-card.workspace-branding,.workspace-card.workspace-3d{grid-column:span 1;grid-row:span 1}
+  .workspace-card.workspace-video{grid-column:span 2;grid-row:span 1}
+  .workspace-card-delva{grid-column:span 2;grid-row:span 1}
+  .workspace-card-copy{padding:13px}
+  .workspace-card-copy>b{font-size:14px}
+  .workspace-card-copy>small{font-size:10px;line-height:1.45}
+  .workspace-card-link{font-size:10px;margin-top:8px}
+  .workspace-card-delva .delva-home-art{inset:0 0 35%;padding:15px 16px}
+  .workspace-card-delva .workspace-card-copy{padding:12px 16px 14px}
+}
+@media(max-width:420px){
+  .workspace-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(138px,42vw,158px);gap:9px}
+  .workspace-card.workspace-graphic{grid-column:span 2;grid-row:span 2}
+  .workspace-card.workspace-social,.workspace-card.workspace-documents,
+  .workspace-card.workspace-branding,.workspace-card.workspace-3d{grid-column:span 1;grid-row:span 1}
+  .workspace-card.workspace-video,.workspace-card-delva{grid-column:span 2;grid-row:span 1}
+  .workspace-card-copy{padding:11px}
+  .workspace-card-copy>b{font-size:13px}
+  .workspace-card-copy>small{font-size:9px}
+  .workspace-card-delva .delva-home-art{inset:0 0 37%;padding:12px 14px;gap:10px}
+  .workspace-card-delva .delva-home-art i{width:36px;height:36px;flex-basis:36px}
+  .workspace-card-delva .delva-home-art b{font-size:18px}
+  .workspace-card-delva .workspace-card-copy{padding:10px 14px 12px}
+}
