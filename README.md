@@ -115,3 +115,5 @@ Desktop DELVA panel widths are aligned to the reference proportions (216px left 
 The DELVA mobile layout now stacks the chat and production panel instead of compressing the desktop three-column layout; the sidebar uses the light slate/indigo reference palette and the logo image is not duplicated with text.
 
 Mobile/tablet responsive workspaces: DELVA has a dedicated phone chat-to-production flow with safe-area navigation, horizontal style chips and image preview; FlowvaCanvas retains canvas-first phone editing, touch tool shortcuts, layer/property/timeline sheets and a five-item app navigation. Tablet widths use canvas-first drawers/sheets; desktop layout remains unchanged.
+
+The mobile editor bottom sheets support collapsed, half and full-height drag states. The More menu exposes Layers, Properties, Timeline, Save and Sell as Template while preserving existing editor operations.
