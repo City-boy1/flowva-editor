@@ -70,3 +70,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .project-card{border:1px solid #E7E7F0;border-radius:14px;box-shadow:0 8px 24px rgba(23,23,46,.05)}.project-card .project-info b{color:#17172E}.project-card .project-info small,.project-date{color:#9A9AB0}
 #homeTemplateEmpty[hidden],#homeRecentEmpty[hidden]{display:none!important}
 @media(max-width:767px){.delva-home-art{aspect-ratio:16/7}.delva-home-art b{font-size:17px}.delva-home-art small{font-size:9px}.search-result{min-height:62px;padding:9px}.search-result .button{min-height:40px;padding:0 11px}}
+
+.custom-size-row{display:grid;grid-template-columns:1fr 1fr 110px;gap:10px;margin-top:10px}.custom-size-row .field-label{font-size:10px;color:#6B6B82}.custom-size-row input,.custom-size-row select{width:100%;min-height:40px;margin-top:5px;padding:0 10px;border:1px solid #E3E3EF;border-radius:8px;background:#fff;color:#17172E;font-size:12px}
+.top-new-design{display:none!important}
+@media(max-width:767px){.custom-size-row{grid-template-columns:1fr 1fr 82px;gap:7px}.custom-size-row input,.custom-size-row select{min-height:44px}}
