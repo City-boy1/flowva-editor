@@ -1,8 +1,8 @@
 /* FLOWVA API facade. Marketplace auth is the identity authority; editor data uses its authenticated workspace API. */
 (function (root) {
   const cfg = root.FLOWVA_CONFIG || {};
-  const apiBase = () => String(cfg.API_BASE_URL || '').replace(/\\/+$/, '');
-  const workspacePrefix = () => String(cfg.API_PREFIX || '/api/delva/workspace').replace(/\\/+$/, '');
+  const apiBase = () => String(cfg.API_BASE_URL || '').replace(/\/+$/, '');
+  const workspacePrefix = () => String(cfg.API_PREFIX || '/api/delva/workspace').replace(/\/+$/, '');
   let accessToken = '';
   let currentUser = null;
   let refreshPromise = null;
@@ -55,10 +55,10 @@
       try { await ensureSession(); }
       catch (error) { emit('flowva:auth-required', { reason: error.message }); throw new ApiError('Sign in to your FlowvaMarket account to continue.', 401, 'auth_required'); }
     }
-    try { return await raw(workspacePrefix() + '/' + String(path).replace(/^\\/+/, ''), method, body); }
+    try { return await raw(workspacePrefix() + '/' + String(path).replace(/^\/+/, ''), method, body); }
     catch (error) {
       if (error.status === 401 && protectedRequest) {
-        try { await refreshSession(); return await raw(workspacePrefix() + '/' + String(path).replace(/^\\/+/, ''), method, body); }
+        try { await refreshSession(); return await raw(workspacePrefix() + '/' + String(path).replace(/^\/+/, ''), method, body); }
         catch (refreshError) { accessToken = ''; currentUser = null; emit('flowva:auth-required', { reason: refreshError.message }); throw new ApiError('Your FlowvaMarket session has expired. Please sign in again.', 401, 'auth_required'); }
       }
       throw error;
@@ -68,7 +68,7 @@
     if (!accessToken) await ensureSession();
     const headers = { Accept: 'application/json', Authorization: 'Bearer ' + accessToken };
     let res;
-    try { res = await fetch(apiBase() + workspacePrefix() + '/' + String(path).replace(/^\\/+/, ''), { method: 'POST', credentials: 'include', headers, body: formData }); }
+    try { res = await fetch(apiBase() + workspacePrefix() + '/' + String(path).replace(/^\/+/, ''), { method: 'POST', credentials: 'include', headers, body: formData }); }
     catch { throw new ApiError('Cannot reach the Flowva server.', 0, 'network'); }
     let json = null; try { json = await res.json(); } catch {}
     if (!res.ok) throw new ApiError(json?.message || json?.error || 'Upload failed (' + res.status + ')', res.status, json?.code || '');
