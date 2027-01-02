@@ -108,7 +108,8 @@ document.addEventListener('click',e=>{
  if(e.target.closest('[data-utility-close]')||e.target.id==='utilitySheet')closeUtility();
  const ua=e.target.closest('[data-utility-action]');if(ua)runUtility(ua.dataset.utilityAction);
  if(e.target.closest('[data-sell-template]')){toast('Creator onboarding is managed through your FlowvaMarket account.','info');window.open(cfg.MARKETPLACE_ORIGIN||'https://flowvamarket.com','_blank','noopener')}
- const tf=e.target.closest('[data-template-filter]');if(tf){$$('[data-template-filter]').forEach(x=>x.classList.toggle('active',x===tf));const term=tf.dataset.templateFilter;$$('#homeTemplateGrid .template-card').forEach(card=>card.hidden=term!=='all'&&!card.textContent.toLowerCase().includes(term==='flyers'?'flyer':term==='social'?'social':term==='letterheads'?'letterhead':term==='brochures'?'brochure':term));}
+ const tf=e.target.closest('[data-template-filter]');if(tf){$('[data-template-filter]').forEach(x=>x.classList.toggle('active',x===tf));const term=tf.dataset.templateFilter;$('#homeTemplateGrid .template-card').forEach(card=>card.hidden=term!=='all'&&!card.textContent.toLowerCase().includes(term==='flyers'?'flyer':term==='social'?'social':term==='letterheads'?'letterhead':term==='brochures'?'brochure':term));}
+ const st=e.target.closest('[data-search-tab]');if(st){$('.search-result-tabs [data-search-tab]').forEach(x=>x.classList.toggle('active',x===st));$('#homeSearchCategory').value=st.dataset.searchTab;search(false)}
 });
 $('#createCategorySearchButton')?.addEventListener('click',search);
 $('#createCategorySearch')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search()}if(e.key==='Escape'){e.target.value='';$$('.workspace-card').forEach(c=>c.hidden=false)}});
