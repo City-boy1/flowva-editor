@@ -18,6 +18,7 @@ function route(view,replace=false){
  $('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view));
 }
 function currentView(){const p=location.hash.replace(/^#/,'').split('?')[0];return Object.keys(routeNames).find(k=>routeNames[k]===p)||'home'}
+function syncHelpFab(){const node=$('#helpFab');if(node)node.style.display=$('#view-home')?.classList.contains('active')?'grid':'none'}
 function syncView(){const view=currentView();const btn=$('.sidebar [data-view="'+view+'"]')||$('.mobile-bottom-nav [data-view="'+view+'"]');if(btn)btn.click();else if(view==='settings'){const node=$('#view-settings');$('.view').forEach(v=>v.classList.toggle('active',v===node));$('#breadcrumb').textContent='WORKSPACE / SETTINGS';$('#pageTitle').textContent='Settings'}$('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view))}
 async function loadProfile(){
  if(!cfg.BACKEND_ENABLED||!window.FlowvaAPI?.me)return;
@@ -63,7 +64,7 @@ async function search(push=true){
  if(push)history.pushState({view:'search'},'','#/editor/search?'+params.toString());
  $('.sidebar [data-view]').forEach(x=>x.classList.remove('active'));$('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.remove('active'));
  const searchView=$('#view-search');$$('.view').forEach(v=>v.classList.toggle('active',v===searchView));
- $('#breadcrumb').textContent='WORKSPACE / SEARCH';$('#pageTitle').textContent='Search results';
+ $('#breadcrumb').textContent='WORKSPACE / SEARCH';$('#pageTitle').textContent='Search results';syncHelpFab();
  $('#searchResultsLabel').textContent='Results for “'+q+'”';
  $('#searchResults').innerHTML='<div class="search-loading"><i data-lucide="loader-circle"></i> Searching your workspace…</div>';
  const tabs=$$('.search-result-tabs [data-search-tab]');tabs.forEach(t=>t.classList.toggle('active',t.dataset.searchTab===kind));
@@ -125,5 +126,5 @@ window.addEventListener('hashchange',syncView);
 if(location.hash.startsWith('#/editor/search')){const params=new URLSearchParams(location.hash.split('?')[1]||'');$('#createCategorySearch').value=params.get('q')||'';search(false)}else if(location.hash.startsWith('#/editor'))syncView();else history.replaceState({view:'home'},'','#/editor');
 window.addEventListener('offline',()=>toast('You are offline. Changes that require Flowva services may not be available.','warning'));
 window.addEventListener('online',()=>toast('Connection restored.','success'));
-window.lucide?.createIcons?.({attrs:{'stroke-width':1.8}});loadProfile();
+syncHelpFab();window.lucide?.createIcons?.({attrs:{'stroke-width':1.8}});loadProfile();
 })();
