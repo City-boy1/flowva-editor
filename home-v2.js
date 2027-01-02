@@ -2,7 +2,7 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const cfg=window.FLOWVA_CONFIG||{};
-const routeNames={home:'/editor',search:'/editor/search',projects:'/editor/projects',templates:'/editor/templates',library:'/editor/assets'};
+const routeNames={home:'/editor',search:'/editor/search',projects:'/editor/projects',templates:'/editor/templates',library:'/editor/assets',settings:'/editor/settings'};
 function toast(message,type='info'){
  const n=$('#toast');if(!n)return;
  n.querySelector('.toast-message').textContent=message;
@@ -91,7 +91,7 @@ function runUtility(action){
  if(action==='credits')openCredits();
  else if(action==='notifications')openNotifications();
  else if(action==='help'||action==='faq'||action==='delva-guide'||action==='shortcuts'||action==='support'||action==='bug')openHelp();
- else if(action==='settings')openSettings();
+ else if(action==='settings')route('settings');
  else if(action==='profile')openProfile();
  else if(action==='market')window.open(cfg.MARKETPLACE_ORIGIN||'https://flowvamarket.com','_blank','noopener');
  else if(action==='brand')toast('Brand assets can be managed from the editor Brand Kit panel.','info');
@@ -102,7 +102,8 @@ document.addEventListener('click',e=>{
  if(e.target.closest('[data-delva-open]')){e.preventDefault();openDelva()}
  if(e.target.closest('[data-profile-open]'))openProfile();
  if(e.target.closest('[data-help-open]'))openHelp();
- if(e.target.closest('[data-settings-open]'))openSettings();
+ if(e.target.closest('[data-settings-open]'))route('settings');
+ const setting=e.target.closest('[data-settings-action]');if(setting){const action=setting.dataset.settingsAction;if(action==='profile')openProfile();else if(action==='brand')toast('Brand Kit is available inside the editor workspace.','info');else if(action==='notifications')openNotifications();else if(action==='credits')openCredits();else if(action==='export'||action==='workspace'||action==='account')toast('These settings are not yet exposed by the connected editor API.','warning')}
  if(e.target.closest('[data-credits-open]'))openCredits();
  if(e.target.closest('[data-notifications-open]'))openNotifications();
  if(e.target.closest('[data-utility-close]')||e.target.id==='utilitySheet')closeUtility();
