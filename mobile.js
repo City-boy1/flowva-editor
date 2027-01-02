@@ -206,7 +206,7 @@
   const moves = [
     ['#projectName', '#mmName'], ['#sizeSelect', '#mmSize'],
     ['#btnZoomOut', '#mmZoom'], ['#zoomLabel', '#mmZoom'], ['#btnZoomIn', '#mmZoom'], ['#btnFit', '#mmZoom'],
-    ['#btnNew', '#mmFiles', 'New design'], ['#btnDownloadProject', '#mmFiles', 'Download project']
+    ['#btnNew', '#mmFiles', 'New design'], ['#btnOpenProject', '#mmFiles', 'Open project'], ['#btnCloudSave', '#mmFiles', 'Save to Flowva'], ['#btnPublishTemplate', '#mmFiles', 'Sell as Template'], ['#btnDownloadProject', '#mmFiles', 'Download project']
   ].map(([sel, target, label]) => {
     const el = $(sel);
     if (!el || !el.parentNode) return null;
