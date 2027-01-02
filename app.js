@@ -174,6 +174,7 @@
       marketplaceTemplates = [];
       renderMarketplaceTemplates();
       $('#homeTemplateStatus').textContent = 'Marketplace templates are unavailable because the catalogue API is not configured.';
+      if ($('#retryHomeTemplates')) $('#retryHomeTemplates').hidden = true;
       if ($('#homeTemplateEmpty')) $('#homeTemplateEmpty').hidden = true;
       return;
     }
@@ -188,11 +189,13 @@
       renderMarketplaceTemplates();
       $('#templateStatus').textContent = 'Could not load templates: ' + error.message;
       $('#homeTemplateStatus').textContent = 'Could not load templates: ' + error.message;
+      if ($('#retryHomeTemplates')) $('#retryHomeTemplates').hidden = false;
       if ($('#homeTemplateEmpty')) $('#homeTemplateEmpty').hidden = true;
       return;
     }
     renderMarketplaceTemplates();
     if ($('#homeTemplateEmpty')) $('#homeTemplateEmpty').hidden = marketplaceTemplates.length > 0 || marketplaceLoadState !== 'ready';
+    if ($('#retryHomeTemplates')) $('#retryHomeTemplates').hidden = true;
     if (!marketplaceTemplates.length) $('#homeTemplateStatus').textContent = 'No templates are available yet.';
   }
 
@@ -478,6 +481,7 @@
       if (action.dataset.action === 'create') showCreateModal();
       if (action.dataset.action === 'import') $('#projectImport').click();
       if (action.dataset.action === 'retry-projects' || action.dataset.action === 'retry-assets') load();
+      if (action.dataset.action === 'retry-templates') loadMarketplaceTemplates();
     }
     const createCategory = t.closest('[data-create-category]');
     if (createCategory) {
