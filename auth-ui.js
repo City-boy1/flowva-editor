@@ -32,7 +32,7 @@
     ['#profileName'].forEach(sel=>{const n=$(sel);if(n)n.textContent=user?name:'Sign in';});
     ['#profileAvatar','#topAvatar'].forEach(sel=>{const n=$(sel);if(n)n.innerHTML=avatarMarkup(user);});
     const label=$('#connectionLabel');if(label)label.textContent=user?(u.role==='CREATOR'?'Creator account':'FlowvaMarket account'):'Sign in to sync your workspace';
-    document.querySelectorAll('[data-profile-open]').forEach(b=>{b.title=user?name:'Sign in to FlowvaMarket';});
+    document.querySelectorAll('[data-profile-open]').forEach(b=>{b.title=user?name:'Sign in to FlowvaMarket';if(b.id==='flowvaEditorAccountBtn')b.innerHTML=avatarMarkup(user);});
     const credits=$('#creditsLabel');if(credits&&!user)credits.textContent='Credits';
     if(user){ API.credits().then(data=>{const n=document.querySelector('#creditsLabel');if(n)n.textContent=String(data?.balance ?? 0)+' credits';const b=document.querySelector('#flowvaCreditsBtn span');if(b)b.textContent=String(data?.balance ?? 0)+' credits';}).catch(()=>{}); }
     window.FLOWVA_CURRENT_USER=user;
