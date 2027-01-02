@@ -14,7 +14,7 @@ function route(view,replace=false){
  const path=routeNames[view]||routeNames.home;
  const hash='#'+path;
  if(location.hash!==hash){(replace?history.replaceState:history.pushState).call(history,{view},'',hash)}
- const button=$('[data-view="'+view+'"]');if(button)button.click();else{const node=$('#view-'+view);if(node){$('.view').forEach(v=>v.classList.toggle('active',v===node));$('#breadcrumb').textContent='WORKSPACE / SETTINGS';$('#pageTitle').textContent='Settings';}}
+ const button=$('[data-view="'+view+'"]');if(button)button.click();else{const node=$('#view-'+view);if(node){$$('.view').forEach(v=>v.classList.toggle('active',v===node));$('#breadcrumb').textContent='WORKSPACE / SETTINGS';$('#pageTitle').textContent='Settings';}}
  $('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view));syncHelpFab();
 }
 function currentView(){const p=location.hash.replace(/^#/,'').split('?')[0];return Object.keys(routeNames).find(k=>routeNames[k]===p)||'home'}
