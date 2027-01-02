@@ -4,6 +4,8 @@
 (function (root) {
   const cfg = root.FLOWVA_CONFIG || {};
   const base = () => String(cfg.API_BASE_URL || '').replace(/\/+$/, '');
+  const prefix = () => String(cfg.API_PREFIX || '/api/editor').replace(/\/+$/, '');
+  let accessToken = '';
   const ROUTES = {
     health: 'health', me: 'me', rates: 'rates',
     projects: 'projects', templates: 'templates', listings: 'listings',
@@ -22,8 +24,9 @@
 
   async function request(method, path, body) {
     if (!cfg.BACKEND_ENABLED) throw new ApiError('Standalone mode: no Flowva backend connected.', 0, 'standalone');
-    const url = base() + '/api/editor/' + String(path).replace(/^\/+/, '');
+    const url = base() + prefix() + '/' + String(path).replace(/^\/+/, '');
     const headers = { Accept: 'application/json' };
+    if (accessToken) headers.Authorization = 'Bearer ' + accessToken;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     // CSRF: if the backend issues an XSRF/CSRF cookie, echo it back on mutations (double-submit pattern).
     if (method !== 'GET') { const t = readCookie('XSRF-TOKEN') || readCookie('csrf_token'); if (t) headers['X-CSRF-Token'] = t; }
@@ -49,6 +52,7 @@
   const R = ROUTES;
   root.FlowvaAPI = {
     ApiError,
+    setAccessToken(token) { accessToken = typeof token === 'string' ? token : ''; },
     health: () => request('GET', R.health),
     me: () => request('GET', R.me),
     rates: () => request('GET', R.rates),                    // { base:'USD', rates:{ GHS: 15.2 }, updatedAt }
