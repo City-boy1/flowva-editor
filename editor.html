@@ -26,7 +26,7 @@
     </div>
 
     <button class="icon-btn" id="btnNew" title="New design"><i data-lucide="file-plus"></i></button>
-    <input id="projectName" value="Untitled design" spellcheck="false" title="Design name" />
+    <input id="projectName" value="Untitled design" spellcheck="false" title="Design name" /><span id="saveStatus" class="save-status" data-state="pending"><i></i><span>Ready to save</span></span>
 
     <div id="workspaceContext" class="workspace-context" aria-label="Current workspace">
       <strong id="workspaceContextName">Graphic Design</strong>
@@ -47,11 +47,10 @@
     <button class="icon-btn" id="btnOpenProject" title="Open a Flowva project (.flowva)"><i
         data-lucide="folder-open"></i></button>
     <button class="ghost" id="btnSave" aria-label="Save static design to this browser"
-      title="Save static design · Ctrl+S"><i data-lucide="save"></i> Save</button>
+      title="Save static design · Ctrl+S"><i data-lucide="save"></i> Save locally</button>
     <button class="icon-btn" id="btnDownloadProject" aria-label="Download editable .flowva project"
       title="Download portable .flowva with media"><i data-lucide="file-down"></i></button>
-    <button class="ghost" id="btnCloudSave" title="Save this project to your Flowva workspace">Save to
-      workspace</button>
+    <button class="ghost" id="btnCloudSave" title="Save the editable project to your Flowva workspace">Save</button>
     <button class="primary publish-template-btn" id="btnPublishTemplate" type="button" title="Publish this editable project on FlowvaMarket"><i data-lucide="store"></i> Sell as Template</button>
     <button class="primary delva-launch" id="btnDelva" type="button" title="Open DELVA AI production panel"><i data-lucide="sparkles"></i> Generate with DELVA AI</button>
 
