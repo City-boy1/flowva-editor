@@ -392,3 +392,59 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
   .letter-dock { bottom:6px; }
   .letter-dock button { min-height:40px; }
 }
+/* Tablet 768–1023px: canvas-first workspace, with existing panels presented as drawers/sheets. */
+@media (min-width:901px) and (max-width:1023px){
+  :root{--top-h:56px;--nav-h:64px}
+  html,body{height:100dvh;overflow:hidden}
+  body{grid-template-rows:var(--top-h) minmax(0,1fr)}
+  #main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:0 0 var(--nav-h);min-height:0}
+  #rail{position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;height:var(--nav-h);z-index:70;flex-direction:row;justify-content:space-around;overflow:auto}
+  #rail .rail-btn{display:none!important}
+  #flyout,#props,#timeline{position:fixed;left:0;right:0;bottom:var(--nav-h);top:auto;width:100%;height:min(48dvh,440px)!important;border-radius:18px 18px 0 0;z-index:60;transform:translateY(calc(100% + var(--nav-h)));visibility:hidden}
+  body.sheet-left #flyout,body.sheet-props #props,body.sheet-tl #timeline{transform:none;visibility:visible}
+  #mobileAppNav{display:grid}
+  #mobileToolStrip{display:flex}
+}
+
+/* Phone editor shell: branded two-row top bar, canvas-first viewport, horizontal tool strip and app nav. */
+@media (max-width:767px){
+  :root{--top-h:96px;--nav-h:64px;--sheet-h:clamp(260px,48dvh,470px)}
+  html,body{height:100dvh;overflow:hidden}
+  body{grid-template-rows:var(--top-h) minmax(0,1fr)}
+  #topbar{height:var(--top-h);min-height:var(--top-h);max-height:var(--top-h);display:flex;flex-wrap:wrap;align-content:center;gap:4px 6px;padding:6px max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left));overflow:hidden}
+  #topbar .brand{order:0;flex:0 0 34px;width:34px;height:36px;margin:0}
+  #topbar .brand .logo{width:32px;height:32px}
+  #topbar .brand .logo img{width:30px;height:30px}
+  #topbar > #projectName{display:block;order:1;flex:1 1 110px;width:auto;min-width:0;height:36px;padding:0 7px;font-size:12px}
+  #topbar > #saveStatus{display:flex;order:2;flex:0 1 auto;min-width:54px;font-size:9px}
+  #topbar > #btnUndo,#topbar > #btnRedo,#topbar > #btnSave,#topbar > #btnCloudSave,#topbar > #btnOpenProject,#topbar > #btnNew,#topbar > #btnDownloadProject,#topbar > #sizeSelect,#topbar > #btnZoomOut,#topbar > #zoomLabel,#topbar > #btnZoomIn,#topbar > #btnFit,#topbar > .divider,#topbar > .spacer,#topbar > .workspace-context,#topbar > .publish-template-btn{display:none!important}
+  #topbar > .delva-launch{display:flex!important;order:3;flex:1 1 auto;min-width:0;height:42px;min-height:42px;justify-content:center;font-size:12px;padding:0 12px}
+  #topbar > #exportBtn{display:flex!important;order:4;flex:0 0 44px;width:44px;min-width:44px;height:42px;min-height:42px;padding:0;justify-content:center;font-size:0}
+  #topbar > #exportBtn svg{width:19px;height:19px}
+  #main{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-height:0;padding:0 0 var(--nav-h);overflow:hidden}
+  #rail{display:none!important}
+  #workspace{position:relative;min-width:0;min-height:0;overflow:hidden;padding-bottom:58px}
+  #stageScroll{inset:0 0 58px;overflow:auto;overscroll-behavior:contain}
+  #mobileToolStrip{position:absolute;left:8px;right:8px;bottom:6px;z-index:30;display:flex;align-items:center;gap:5px;min-height:50px;padding:4px 6px;background:#fff;border:1px solid #e2e8f0;border-radius:13px;box-shadow:0 5px 20px #0f172a18;overflow-x:auto;scrollbar-width:none}
+  #mobileToolStrip::-webkit-scrollbar{display:none}
+  #mobileToolStrip button{flex:0 0 48px;min-width:48px;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:8px;background:transparent;color:#334155;font-size:9px}
+  #mobileToolStrip button:active{background:#eef2ff;color:#312e81}
+  #mobileToolStrip button i{width:18px;height:18px}
+  #flyout,#props,#timeline{bottom:var(--nav-h);height:var(--sheet-h)!important;max-height:calc(100dvh - var(--top-h) - var(--nav-h))!important;z-index:65}
+  #props{overflow:hidden}
+  #props .tab-body{min-height:0;overflow:auto;padding-bottom:78px}
+  #props .delva-edit-sticky{position:sticky;bottom:0;z-index:8;background:#fff;padding:9px 10px calc(9px + env(safe-area-inset-bottom,0px))}
+  #timeline{overflow:hidden}
+  body.sheet-open #main{padding-bottom:calc(var(--nav-h) + var(--sheet-h))}
+  body.sheet-open #mobileToolStrip{bottom:calc(var(--sheet-h) + 6px)}
+  #mobileAppNav{position:fixed;left:0;right:0;bottom:0;height:var(--nav-h);z-index:90;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:4px max(5px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom,0px)) max(5px,env(safe-area-inset-left));background:#fff;border-top:1px solid #e2e8f0}
+  #mobileAppNav a,#mobileAppNav button{min-width:0;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;color:#64748b;text-decoration:none;font-size:10px;font-weight:600}
+  #mobileAppNav .active{color:#4f46e5}
+  #moreMenu{z-index:110;bottom:calc(var(--nav-h) + 8px);top:auto;max-height:calc(100dvh - var(--top-h) - var(--nav-h) - 16px)}
+}
+@media(max-width:380px){
+  #topbar{gap:3px 4px;padding-left:6px;padding-right:6px}
+  #topbar > #projectName{font-size:11px;flex-basis:90px}
+  #topbar > .delva-launch{font-size:11px}
+  #mobileToolStrip button{flex-basis:44px;min-width:44px}
+}
