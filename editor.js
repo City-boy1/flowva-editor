@@ -5831,7 +5831,8 @@ $('#btnDelva')?.addEventListener('click', () => {
   if (S.embedded && target && target !== window && CONFIG.DELVA_ORIGIN) {
     target.postMessage({ type: 'FLOWVA_DELVA_OPEN' }, CONFIG.DELVA_ORIGIN);
   } else {
-    window.open('https://city-boy1.github.io/Delva-AI/', '_blank', 'noopener');
+    window.open('https://flowvamarket.com/', '_blank', 'noopener');
+    toast('Open Generate with DELVA AI from FlowvaMarket to start a secure signed-in session.');
   }
 });
 if (!CONFIG.BACKEND_ENABLED) $('#btnCloudSave').style.display = 'none';
