@@ -437,9 +437,19 @@
     try { const r = await FlowvaAPI.projects.create({ title }); closeCreateModal(); openEditor(r.data, launchOptions); } catch (error) { toast(error.message, 'error'); }
   }
   async function importAssets(files) {
-    if (!files?.length) return; let imported = 0; const failed = [];
-    for (const file of files) { try { await FlowvaProjectEngine.addAsset(file); imported++; } catch (error) { failed.push(`${file.name}: ${error.message}`); } }
-    await load(); if (imported) toast(`${imported} file${imported === 1 ? '' : 's'} added to your private asset library.`, 'success'); if (failed.length) toast(failed[0], 'error');
+    if (!files?.length) return;
+    const allowed = /\.(png|jpe?g|svg|psd|mp4|json|lottie)$/i;
+    let imported = 0; const failed = [];
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      toast('Adding ' + file.name + ' (' + (i + 1) + '/' + files.length + ')…', 'info');
+      if (!allowed.test(file.name)) { failed.push(file.name + ': supported formats are PNG, JPG, SVG, PSD, MP4 and Lottie JSON.'); continue; }
+      try { await FlowvaProjectEngine.addAsset(file); imported++; }
+      catch (error) { failed.push(file.name + ': ' + error.message); }
+    }
+    await load();
+    if (imported) toast(imported + ' file' + (imported === 1 ? '' : 's') + ' added to your asset library.', 'success');
+    if (failed.length) toast(failed[0], 'error');
   }
   async function deleteProject(id) {
     const project = projects.find(x => x.id === id); if (!project || !confirm(`Delete "${project.title}"? This cannot be undone.`)) return;
