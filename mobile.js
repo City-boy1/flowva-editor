@@ -68,6 +68,9 @@
     open = name;
     ['left', 'props', 'tl'].forEach(n => body.classList.toggle('sheet-' + n, n === name));
     body.classList.toggle('sheet-open', !!name);
+    const target = name === 'left' ? $('#flyout') : name === 'props' ? $('#props') : name === 'tl' ? $('#timeline') : null;
+    ['#flyout','#props','#timeline'].forEach(selector => $(selector)?.style.removeProperty('--sheet-h'));
+    if (target) target.dataset.sheetState = 'half';
     syncNav();
     scheduleFit();
   }
@@ -86,9 +89,21 @@
       bar.setPointerCapture(e.pointerId);
     });
     bar.addEventListener('pointermove', e => {
-      if (y0 !== null && e.clientY - y0 > 60) {
+      if (y0 === null) return;
+      const delta = e.clientY - y0;
+      if (delta < -60) {
+        el.style.setProperty('--sheet-h','82dvh');
+        el.dataset.sheetState = 'full';
         y0 = null;
-        setSheet(null);
+      } else if (delta > 60) {
+        if (el.dataset.sheetState === 'full') {
+          el.style.setProperty('--sheet-h','clamp(250px,44vh,440px)');
+          el.dataset.sheetState = 'half';
+        } else {
+          y0 = null;
+          setSheet(null);
+        }
+        y0 = null;
       }
     });
     ['pointerup', 'pointercancel'].forEach(ev => bar.addEventListener(ev, () => { y0 = null; }));
