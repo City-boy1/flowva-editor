@@ -4,6 +4,7 @@
   const CFG = window.FLOWVA_CONFIG || {};
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   let projects = [], assets = [], objectUrls = [], marketplaceTemplates = [], purchasedTemplates = [];
+  let projectsLoadState = 'loading', assetsLoadState = 'loading', projectsLoadError = '', assetsLoadError = '';
   let myTemplateTab = 'discover', purchaseLoadState = 'idle', pendingPreset = null, marketplaceLoadState = 'idle';
   const WORKSPACES = window.FLOWVA_WORKSPACES;
   if (!WORKSPACES) throw new Error('Flowva workspace registry failed to load.');
@@ -94,6 +95,13 @@
     return '<article class="project-card"><div class="project-preview">' + preview + '</div><div class="project-info"><div class="project-info-top"><div><b title="' + escapeHTML(p.title) + '">' + escapeHTML(p.title || 'Untitled design') + '</b><small>Saved editor project</small></div><button class="icon-button" data-open="' + escapeHTML(p.id) + '" aria-label="Open project"><i data-lucide="arrow-up-right"></i></button></div><div class="project-actions"><span class="project-date">Updated ' + formatDate(p.updatedAt) + '</span><details class="project-menu"><summary aria-label="Project actions"><i data-lucide="more-horizontal"></i></summary><div class="project-menu-list"><button type="button" data-project-action="rename" data-project-id="' + escapeHTML(p.id) + '">Rename</button><button type="button" data-project-action="duplicate" data-project-id="' + escapeHTML(p.id) + '">Duplicate</button><button type="button" data-project-action="share" data-project-id="' + escapeHTML(p.id) + '">Share</button><button type="button" data-project-action="sell" data-project-id="' + escapeHTML(p.id) + '">Sell as template</button><button type="button" data-project-action="delete" data-project-id="' + escapeHTML(p.id) + '">Delete</button></div></details></div></div></article>';
   }
   function renderProjects() {
+    if (projectsLoadState === 'error') {
+      const errorCard = '<div class="empty-state"><span class="empty-icon"><i data-lucide="alert-circle"></i></span><h3>Could not load projects</h3><p>' + escapeHTML(projectsLoadError || 'Please try again.') + '</p><button class="button button-secondary" type="button" data-action="retry-projects">Retry</button></div>';
+      $('#recentProjects').innerHTML = errorCard; $('#allProjects').innerHTML = errorCard;
+      if ($('#homeRecentEmpty')) $('#homeRecentEmpty').hidden = true;
+      if ($('#projectCount')) $('#projectCount').textContent = '—';
+      refreshIcons(); return;
+    }
     const recent = projects.slice().sort((a,b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)).slice(0,3);
     const recentBlock = $('.recent-block');
     if (recentBlock) recentBlock.hidden = false;
@@ -105,11 +113,12 @@
     items.sort((a,b) => sort === 'name' ? String(a.title).localeCompare(String(b.title)) : new Date((sort === 'created' ? a.createdAt : a.updatedAt) || 0) - new Date((sort === 'created' ? b.createdAt : b.updatedAt) || 0));
     if (sort !== 'name') items.reverse();
     $('#allProjects').innerHTML = items.length ? items.map(projectCard).join('') : emptyState('files','No projects yet',q ? 'Try another search term.' : 'When you create or save a design, it will appear here automatically. Use New design at the top to get started.',null,null);
-    $('#projectCount').textContent = projects.length; if ($('#statProjects')) $('#statProjects').textContent = projects.length;
+    $('#projectCount').textContent = projectsLoadState === 'ready' ? projects.length : '—'; if ($('#statProjects')) $('#statProjects').textContent = projects.length;
     refreshIcons();
   }
   async function renderAssets() {
     clearObjectUrls();
+    if (assetsLoadState === 'error') { $('#assetGrid').innerHTML = '<div class="empty-state"><span class="empty-icon"><i data-lucide="alert-circle"></i></span><h3>Could not load assets</h3><p>' + escapeHTML(assetsLoadError || 'Please try again.') + '</p><button class="button button-secondary" type="button" data-action="retry-assets">Retry</button></div>'; refreshIcons(); return; }
     const q = ($('#assetSearch')?.value || '').trim().toLowerCase(), visible = assets.filter(a => a.name.toLowerCase().includes(q));
     $('#librarySummary').textContent = `${assets.length} ${assets.length === 1 ? 'asset' : 'assets'} stored in this browser.`;
     if (!visible.length) { $('#assetGrid').innerHTML = emptyState('folder-open', q ? 'No matching assets' : 'Your asset library is empty', 'Add images, videos or audio to keep them handy for your projects.', q ? null : 'Add assets', q ? null : 'import'); refreshIcons(); return; }
@@ -302,13 +311,13 @@
 
   async function load() {
     setBanner('');
-    try { assets = await FlowvaProjectEngine.listAssets(); } catch (e) { assets = []; toast('Browser asset storage is unavailable: ' + e.message, 'error'); }
+    assetsLoadState = 'loading'; assetsLoadError = ''; try { assets = await FlowvaProjectEngine.listAssets(); assetsLoadState = 'ready'; } catch (e) { assets = []; assetsLoadState = 'error'; assetsLoadError = e.message; toast('Browser asset storage is unavailable: ' + e.message, 'error'); }
     if (CFG.BACKEND_ENABLED && window.FlowvaAPI?.projects?.list) {
-      try { const result = await FlowvaAPI.projects.list(); projects = arr(result?.data); setConnection('Connected','Workspace projects connected','ok'); }
-      catch (error) { projects = []; setConnection('Local mode','Account projects are unavailable','warn'); setBanner(`Could not load account projects: ${error.message}`); }
+      try { const result = await FlowvaAPI.projects.list(); projects = arr(result?.data); projectsLoadState = 'ready'; setConnection('Connected','Workspace projects connected','ok'); }
+      catch (error) { projects = []; projectsLoadState = 'error'; projectsLoadError = error.message; setConnection('Local mode','Account projects are unavailable','warn'); setBanner(`Could not load account projects: ${error.message}`); }
     } else {
-      try { projects = await FlowvaProjectEngine.listProjects(); setConnection('Local mode','Projects and assets stay in this browser','warn'); }
-      catch (error) { projects = []; setConnection('Storage unavailable','Check browser storage','warn'); setBanner(`Local projects could not be loaded: ${error.message}`); }
+      try { projects = await FlowvaProjectEngine.listProjects(); projectsLoadState = 'ready'; setConnection('Local mode','Projects and assets stay in this browser','warn'); }
+      catch (error) { projects = []; projectsLoadState = 'error'; projectsLoadError = error.message; setConnection('Storage unavailable','Check browser storage','warn'); setBanner(`Local projects could not be loaded: ${error.message}`); }
     }
     if ($('#statAssets')) $('#statAssets').textContent = assets.length;
     renderProjects(); await renderAssets();
@@ -468,6 +477,7 @@
     const action = t.closest('[data-action]'); if (action) {
       if (action.dataset.action === 'create') showCreateModal();
       if (action.dataset.action === 'import') $('#projectImport').click();
+      if (action.dataset.action === 'retry-projects' || action.dataset.action === 'retry-assets') load();
     }
     const createCategory = t.closest('[data-create-category]');
     if (createCategory) {
