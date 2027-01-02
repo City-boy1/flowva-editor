@@ -7008,7 +7008,7 @@ canvas.on('after:render', e => {   // registered after the precision overlay's o
   fitZoom(); renderProps();
 
   // expose the helpers FIRST so mobile.js (pinch-zoom etc.) can use them right away
-  window.FlowvaEditor = { canvas, exportAs, loadFromUrl, setZoom, fitZoom, getZoom: () => S.zoom, isFitted };
+  window.FlowvaEditor = { canvas, exportAs, loadFromUrl, setZoom, fitZoom, getZoom: () => S.zoom, isFitted, resizeCanvas, addText, commit, toast, openExportStudio, openPublishTemplate, renderProps, renderLayers, addImage };
 
   // 1) a link like ?file_url=... wins; 2) otherwise restore the last auto-save
   let recovery = null;
