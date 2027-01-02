@@ -19,6 +19,17 @@ function route(view,replace=false){
 }
 function currentView(){const p=location.hash.replace(/^#/,'').split('?')[0];return Object.keys(routeNames).find(k=>routeNames[k]===p)||'home'}
 function syncView(){const view=currentView();const btn=$('.sidebar [data-view="'+view+'"]')||$('.mobile-bottom-nav [data-view="'+view+'"]');if(btn)btn.click();$$('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view))}
+async function loadProfile(){
+ if(!cfg.BACKEND_ENABLED||!window.FlowvaAPI?.me)return;
+ try{
+  const response=await FlowvaAPI.me();const raw=response?.data||{};const user=raw.user||raw.profile||raw;
+  const name=String(user.name||user.fullName||user.displayName||user.username||'').trim();
+  const email=String(user.email||'').trim();const avatar=String(user.avatarUrl||user.avatar||user.photoURL||'').trim();
+  if(name){$('#profileName').textContent=name;const initials=name.split(/\\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();$('#profileAvatar').textContent=initials;$('#topAvatar').textContent=initials}
+  if(email)$('#connectionLabel').textContent=email;
+  if(avatar&&/^https:\\/\\//i.test(avatar)){['#profileAvatar','#topAvatar'].forEach(sel=>{const n=$(sel);if(n){n.textContent='';n.style.backgroundImage='url("'+avatar.replace(/["\\\\]/g,'')+'")';n.style.backgroundSize='cover';n.style.backgroundPosition='center'}})}
+ }catch(e){if(e.status===401||e.code==='AUTH_REQUIRED')$('#connectionLabel').textContent='Sign in to Flowva';}
+}
 function openUtility(title,html){
  $('#utilityTitle').textContent=title;$('#utilityContent').innerHTML=html;$('#utilitySheet').hidden=false;document.body.classList.add('utility-open');window.lucide?.createIcons?.({attrs:{'stroke-width':1.8}});
 }
@@ -45,13 +56,12 @@ function openHelp(){openUtility('Help & support','<p class="utility-intro">Find 
 function openSettings(){openUtility('Settings','<p class="utility-intro">Workspace preferences and account settings.</p>'+utilityAction('user-round','Profile','Manage account details','profile')+utilityAction('palette','Brand kit','Manage brand assets in the editor','brand')+utilityAction('bell','Notifications','Notification preferences','notifications')+utilityAction('wallet','Billing & credits','Wallet and billing settings','credits')+'<p class="utility-note">Account settings are managed by FlowvaMarket. Workspace-specific settings are available inside the editor.</p>')}
 function openCredits(){openUtility('Credits wallet','<div class="utility-empty"><i data-lucide="wallet"></i><b>Credit balance unavailable</b><p>The current editor API does not expose a wallet balance or purchase-history endpoint. No balance is being estimated or displayed.</p><button class="button button-primary" type="button" data-utility-action="market">Open FlowvaMarket</button></div>')}
 function openNotifications(){openUtility('Notifications','<div class="utility-empty"><i data-lucide="bell"></i><b>Notifications are not connected</b><p>The current editor API does not expose notification or unread-count endpoints yet.</p><button class="button button-secondary" type="button" data-utility-action="retry-notifications">Try again</button></div>')}
-async function search(){
+async function search(push=true){
  const input=$('#createCategorySearch'),q=(input?.value||'').trim(),kind=$('#homeSearchCategory')?.value||'all';
  if(!q){toast('Type what you are looking for.','warning');input?.focus();return}
  const params=new URLSearchParams({q,category:kind});
- history.pushState({view:'search'},'','#/editor/search?'+params.toString());
- const btn=$('.sidebar [data-view="home"]');if(btn)btn.click();
- const searchBtn=$('.sidebar [data-view="home"]');if(searchBtn)searchBtn.classList.remove('active');
+ if(push)history.pushState({view:'search'},'','#/editor/search?'+params.toString());
+ $('.sidebar [data-view]').forEach(x=>x.classList.remove('active'));$('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.remove('active'));
  const searchView=$('#view-search');$$('.view').forEach(v=>v.classList.toggle('active',v===searchView));
  $('#breadcrumb').textContent='WORKSPACE / SEARCH';$('#pageTitle').textContent='Search results';
  $('#searchResultsLabel').textContent='Results for “'+q+'”';
@@ -73,7 +83,7 @@ async function search(){
    const data=await FlowvaProjectEngine.listAssets();data.filter(x=>String(x.name||'').toLowerCase().includes(query)).forEach(x=>rows.push('<article class="search-result"><span class="search-result-icon"><i data-lucide="image"></i></span><span><b>'+safe(x.name)+'</b><small>Asset · '+safe(x.type||'File')+'</small></span><button class="button button-secondary" data-use-asset="'+safe(x.id)+'">Use</button></article>'));
   }
   $('#searchResults').innerHTML=rows.length?rows.join(''):'<div class="search-empty"><i data-lucide="search-x"></i><b>No matching results</b><p>Try another search term or category.</p></div>';
- }catch(e){$('#searchResults').innerHTML='<div class="search-empty"><i data-lucide="alert-circle"></i><b>Search could not be completed</b><p>'+safe(e.message)+'</p><button class="button button-secondary" type="button" id="retryHomeSearch">Retry search</button></div>';$('#retryHomeSearch')?.addEventListener('click',search)}
+ }catch(e){$('#searchResults').innerHTML='<div class="search-empty"><i data-lucide="alert-circle"></i><b>Search could not be completed</b><p>'+safe(e.message)+'</p><button class="button button-secondary" type="button" id="retryHomeSearch">Retry search</button></div>';$('#retryHomeSearch')?.addEventListener('click',()=>search(false))}
  window.lucide?.createIcons?.({attrs:{'stroke-width':1.8}});
 }
 function runUtility(action){
@@ -104,8 +114,8 @@ $('#createCategorySearchButton')?.addEventListener('click',search);
 $('#createCategorySearch')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search()}if(e.key==='Escape'){e.target.value='';$$('.workspace-card').forEach(c=>c.hidden=false)}});
 $('#globalSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#createCategorySearch').value=e.target.value;search()}});
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();const input=$('#globalSearch');input?.focus()}if(e.key==='Escape')closeUtility()});
-window.addEventListener('popstate',()=>{if(currentView()==='search'){const params=new URLSearchParams(location.hash.split('?')[1]||'');$('#createCategorySearch').value=params.get('q')||'';search()}else syncView()});
+window.addEventListener('popstate',()=>{if(currentView()==='search'){const params=new URLSearchParams(location.hash.split('?')[1]||'');$('#createCategorySearch').value=params.get('q')||'';search(false)}else syncView()});
 window.addEventListener('hashchange',syncView);
-if(location.hash.startsWith('#/editor/search')){const params=new URLSearchParams(location.hash.split('?')[1]||'');$('#createCategorySearch').value=params.get('q')||'';search()}else if(location.hash.startsWith('#/editor'))syncView();else history.replaceState({view:'home'},'','#/editor');
-window.lucide?.createIcons?.({attrs:{'stroke-width':1.8}});
+if(location.hash.startsWith('#/editor/search')){const params=new URLSearchParams(location.hash.split('?')[1]||'');$('#createCategorySearch').value=params.get('q')||'';search(false)}else if(location.hash.startsWith('#/editor'))syncView();else history.replaceState({view:'home'},'','#/editor');
+window.lucide?.createIcons?.({attrs:{'stroke-width':1.8}});loadProfile();
 })();
