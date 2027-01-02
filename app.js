@@ -477,6 +477,24 @@
     const nav = t.closest('[data-view]'); if (nav) showView(nav.dataset.view);
     const go = t.closest('[data-goto]'); if (go) showView(go.dataset.goto);
     const myTab = t.closest('[data-my-template-tab]'); if (myTab) { myTemplateTab = myTab.dataset.myTemplateTab; $$('[data-my-template-tab]').forEach(btn => { const active = btn === myTab; btn.classList.toggle('active', active); btn.setAttribute('aria-selected', String(active)); }); const discover = myTemplateTab === 'discover'; $('#myPurchasedGrid').hidden = discover || myTemplateTab !== 'purchased'; $('#myRecentGrid').hidden = discover || myTemplateTab !== 'recent'; $('.template-toolbar').hidden = !discover; $('#templateGrid').hidden = !discover; $('#templateStatus').hidden = !discover; $('.marketplace-external-link').hidden = !discover; $('#myTemplateSearch').placeholder = myTemplateTab === 'recent' ? 'Search recently used' : 'Search your templates'; if (discover) renderMarketplaceTemplates(); else renderMyTemplates(); }
+    const templatePreviewButton = t.closest('[data-template-preview]');
+    if (templatePreviewButton) {
+      const id = templatePreviewButton.dataset.templatePreview;
+      const template = marketplaceTemplates.find(item => String(item.id || item._id || '') === String(id));
+      if (!template) toast('This template is no longer available. Refresh the catalogue and try again.', 'warning');
+      else {
+        const title = template.title || template.name || 'Marketplace template';
+        const description = template.description || template.shortDescription || '';
+        const image = safeUrl(template.previewUrl || template.thumbnailUrl || template.thumbnail || template.imageUrl || template.preview);
+        const url = marketplaceTemplateUrl(template);
+        const price = template.isFree || template.price === 0 || template.priceLabel === 'Free' ? 'Free' : (template.priceLabel || template.formattedPrice || (template.price != null ? String(template.price) : 'Price shown on listing'));
+        $('#templatePreviewContent').innerHTML = (image ? '<img class="template-preview-large" src="' + escapeHTML(image) + '" alt="' + escapeHTML(title) + ' preview">' : '<div class="template-preview-empty"><i data-lucide="image"></i><span>No preview image supplied by the listing.</span></div>') + '<h2 id="templatePreviewTitle">' + escapeHTML(title) + '</h2><p class="template-preview-description">' + escapeHTML(description) + '</p><div class="template-preview-meta"><span>' + escapeHTML(String(template.category || 'Template')) + '</span><b>' + escapeHTML(price) + '</b></div><div class="template-preview-actions"><button class="button button-secondary" type="button" data-template-use="' + escapeHTML(id) + '">Use template</button><a class="button button-primary" href="' + escapeHTML(url || (CFG.MARKETPLACE_ORIGIN || 'https://flowvamarket.com')) + '" target="_blank" rel="noopener noreferrer">Open listing <i data-lucide="arrow-up-right"></i></a></div>';
+        $('#templatePreviewModal').hidden = false; refreshIcons();
+      }
+    }
+    if (t.closest('[data-template-preview-close]') || t.id === 'templatePreviewModal') $('#templatePreviewModal').hidden = true;
+    const useTemplate = t.closest('[data-template-use]');
+    if (useTemplate) { $('#templatePreviewModal').hidden = true; toast('Template download and editable-project cloning are not exposed by the current marketplace API. Open the listing to complete acquisition.','warning'); }
     const action = t.closest('[data-action]'); if (action) {
       if (action.dataset.action === 'create') showCreateModal();
       if (action.dataset.action === 'import') $('#projectImport').click();
