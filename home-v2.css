@@ -196,3 +196,112 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
   .workspace-card-delva .delva-home-art b{font-size:18px}
   .workspace-card-delva .workspace-card-copy{padding:10px 14px 12px}
 }
+
+
+/* Mobile header, DELVA identity and desktop collapsed-rail alignment refinement. */
+@media(max-width:767px){
+  .topbar{
+    height:58px;min-height:58px;display:flex;flex-wrap:nowrap;
+    align-items:center;justify-content:space-between;gap:7px;
+    padding:0 12px;margin:0 -16px 0;
+  }
+  .mobile-brand{flex:1 1 auto;min-width:0;max-width:none;overflow:hidden}
+  .mobile-brand .brand-logo{display:block;width:clamp(104px,31vw,128px);height:30px;max-width:100%;object-fit:contain;object-position:left center}
+  .topbar-actions{flex:0 0 auto;width:auto;display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:5px}
+  .credits-pill{
+    flex:0 0 36px;width:36px;height:36px;min-height:36px;
+    justify-content:center;gap:0;padding:0;border-radius:11px;
+  }
+  .credits-pill i{width:18px;height:18px}
+  .credits-pill span{display:none}
+  .topbar-actions .notification-button,.avatar-button{
+    flex:0 0 36px;width:36px;height:36px;min-width:36px;min-height:36px;
+    display:grid;place-items:center;border-radius:10px;
+  }
+  .topbar-actions .notification-button i{width:19px;height:19px}
+  .avatar-button .profile-avatar{width:30px;height:30px}
+  .topbar-actions .notification-button{border-color:transparent}
+  .topbar-actions .notification-button:hover,.avatar-button:hover{background:#F1F1F8}
+  .notification-dot{right:5px;top:5px}
+  .home-search-section{top:58px}
+}
+@media(max-width:380px){
+  .topbar{padding:0 10px;gap:4px}
+  .mobile-brand .brand-logo{width:clamp(98px,29vw,112px)}
+  .topbar-actions{gap:3px}
+  .credits-pill,.topbar-actions .notification-button,.avatar-button{flex-basis:34px;width:34px;min-width:34px;height:34px;min-height:34px}
+  .avatar-button .profile-avatar{width:28px;height:28px}
+}
+
+/* One DELVA destination in the category mosaic; video stays a video workspace. */
+.workspace-card[data-workspace-card="video"] .workspace-card-copy:after{content:none!important}
+.workspace-card-delva{
+  border:1px solid rgba(255,255,255,.13);
+  background:#241b3c;
+}
+.workspace-card-delva .workspace-card-art{
+  background-image:
+    linear-gradient(90deg,rgba(20,15,39,.72) 0%,rgba(25,17,47,.48) 55%,rgba(25,17,47,.28) 100%),
+    linear-gradient(0deg,rgba(18,13,34,.88) 0%,rgba(18,13,34,.05) 76%),
+    url("assets/workspaces/models-3d.jpg");
+  background-size:cover;
+  background-position:center;
+}
+.workspace-card-delva .workspace-card-art:after{
+  background:linear-gradient(90deg,rgba(20,15,39,.18),rgba(20,15,39,.05));
+}
+.workspace-card-delva .delva-home-art{
+  inset:0 0 38%;padding:clamp(16px,2vw,24px);
+  background:linear-gradient(90deg,rgba(20,15,39,.18),transparent);
+}
+.workspace-card-delva .delva-home-art i{
+  background:linear-gradient(135deg,#a78bfa,#ec4899);
+  box-shadow:0 8px 24px rgba(0,0,0,.3);
+}
+.workspace-card-delva .workspace-card-copy{
+  background:linear-gradient(180deg,transparent,rgba(16,11,30,.84));
+}
+.workspace-card-delva .workspace-card-copy>b,
+.workspace-card-delva .workspace-card-copy>small,
+.workspace-card-delva .workspace-card-link{color:#fff}
+.workspace-card-delva .workspace-card-link{
+  background:rgba(255,255,255,.16);
+  border:1px solid rgba(255,255,255,.22);
+  border-radius:999px;padding:7px 11px;
+}
+.workspace-card-delva .new-pill{background:#FCE7F3;color:#9D174D}
+
+/* Keep the collapsed rail and the content grid in sync while it expands. */
+@media(min-width:761px){
+  .app-shell:has(.sidebar:hover),
+  .app-shell:has(.sidebar:focus-within),
+  .app-shell:has(.sidebar.open){
+    grid-template-columns:252px minmax(0,1fr);
+  }
+  .main-content{
+    width:100%;max-width:1320px;min-width:0;
+    margin-inline:auto;padding-left:clamp(22px,3.2vw,48px);
+    padding-right:clamp(22px,3.2vw,48px);
+  }
+  .sidebar{
+    z-index:30;border-right:1px solid #E7E7F0;
+    background:rgba(255,255,255,.98);
+  }
+  .sidebar:not(:hover):not(:focus-within):not(.open){
+    width:76px;padding-left:12px;padding-right:12px;
+    box-shadow:4px 0 18px rgba(23,23,46,.035);
+  }
+  .sidebar:not(:hover):not(:focus-within):not(.open) .brand-logo{
+    width:43px;height:43px;object-fit:contain;object-position:center;
+  }
+  .sidebar:not(:hover):not(:focus-within):not(.open) .nav-link{
+    border-radius:13px;
+  }
+  .sidebar:not(:hover):not(:focus-within):not(.open) .sidebar-delva-card{display:none}
+  .sidebar:hover .sidebar-delva-card,
+  .sidebar:focus-within .sidebar-delva-card,
+  .sidebar.open .sidebar-delva-card{display:none}
+}
+@media(max-width:767px){
+  .sidebar-delva-card{display:none!important}
+}
