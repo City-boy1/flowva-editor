@@ -431,7 +431,7 @@ function snapshot() {
   return json;
 }
 // Auto-save is intentionally silent; there is no visible status label in the editor chrome.
-function setSaveStatus() {}
+function setSaveStatus(message = 'Saved', state = 'saved') { const node = $('#saveStatus'); if (!node) return; const label = node.querySelector('span'); if (label) label.textContent = message; node.dataset.state = state; }
 function commit() {
   if (S.restoring) return;
   if (letterDoc) lhScheduleCheck();
@@ -856,7 +856,7 @@ async function saveToWorkspace() {
     history.replaceState({}, '', nextUrl.pathname + nextUrl.search + nextUrl.hash);
     if (window.FlowvaProjectEngine?.saveRecovery) await FlowvaProjectEngine.saveRecovery(payload);
     S.dirty = false;
-    setSaveStatus('Saved to workspace', 'saved');
+    setSaveStatus('Saved', 'saved');
     toast('Saved to your Flowva workspace', 'ok');
   } catch (e) { toast(e.message || 'Workspace save failed', 'error'); }
 }
@@ -5953,7 +5953,7 @@ document.addEventListener('keydown', e => {
   else if (mod && k === 'c') { copy(); }
   else if (mod && k === 'v') { e.preventDefault(); paste(); }
   else if (mod && k === 'd') { e.preventDefault(); duplicate(); }
-  else if (mod && k === 's') { e.preventDefault(); saveWorkingProject(); }
+  else if (mod && k === 's') { e.preventDefault(); if (S.embedded && window.FlowvaAPI?.hasAccessToken?.()) saveToWorkspace(); else saveWorkingProject(); }
   else if (mod && k === 'a') { e.preventDefault(); canvas.discardActiveObject(); const s = new fabric.ActiveSelection(canvas.getObjects().filter(x => x.visible !== false && !x.fvLocked), { canvas }); canvas.setActiveObject(s); canvas.requestRenderAll(); }
   else if (k === 'backspace' && o && o.type === 'group' && collectTextObjects(o).length) {
     // Backspace on a selected block usually means "I'm trying to erase its text", not "delete the block".
