@@ -271,12 +271,12 @@
         : purchaseLoadState === 'error'
           ? 'Your purchases could not be retrieved. Check your connection and try again.'
           : 'Purchase information is provided by FlowvaMarket. The marketplace account connection is not enabled yet.';
-    $('#homePurchasedStatus').textContent = purchaseLoadState === 'ready'
+    if ($('#homePurchasedStatus')) $('#homePurchasedStatus').textContent = purchaseLoadState === 'ready'
       ? `${count} purchased template${count === 1 ? '' : 's'} in your FlowvaMarket collection.`
       : purchaseLoadState === 'loading' ? 'Checking your FlowvaMarket collection…' : 'Your marketplace purchases will appear here when account connection is enabled.';
     const homeOwnedBlock = $('.home-owned-block');
     if (homeOwnedBlock) homeOwnedBlock.hidden = purchasedTemplates.length === 0;
-    $('#homePurchasedGrid').innerHTML = purchasedTemplates.length
+    if ($('#homePurchasedGrid')) $('#homePurchasedGrid').innerHTML = purchasedTemplates.length
       ? purchasedTemplates.slice(0, 3).map(purchaseTemplateData).map(ownedTemplateCard).join('')
       : '';
     const notice = $('#myTemplatesNotice');
