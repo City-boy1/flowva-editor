@@ -22,10 +22,14 @@
     renderFrequentPresets();
   }
   function renderWorkspaceCards() {
-    const host = $('#creationCategoryRow');
-    if (!host) return;
-    host.innerHTML = CREATE_CATEGORIES.map((workspace, index) => `<button class="workspace-card ${workspace.cardClass}" type="button" data-workspace-card="${workspace.id}"${workspace.cardAriaLabel ? ` aria-label="${escapeHTML(workspace.cardAriaLabel)}"` : ''}>
-      <span class="workspace-card-art"><img src="${escapeHTML(workspace.cardImage)}" alt="${escapeHTML(workspace.cardImageAlt)}" loading="${index === 0 ? 'eager' : 'lazy'}">${workspace.cardBadge ? `<span class="workspace-coming-badge">${escapeHTML(workspace.cardBadge)}</span>` : ''}<span class="workspace-card-copy"><b>${escapeHTML(workspace.label)}</b><small>${escapeHTML(workspace.cardDescription)}</small><span class="workspace-card-link">${escapeHTML(workspace.cardCta)} <i data-lucide="arrow-up-right"></i></span></span></span></button>`).join('');
+    const host = $('#creationCategoryRow'); if (!host) return;
+    const ids = ['graphic-design','social','documents','branding','video'];
+    const descriptions = {'graphic-design':'Flyers, posters, business cards','social':'Posts, stories, covers','documents':'Letterheads, brochures, CVs','branding':'Logos, brand kits','video':'Reels, motion graphics'};
+    host.innerHTML = ids.map((id,index) => {
+      const w = WORKSPACES.get(id); if (!w) return '';
+      const label = id === 'documents' ? 'Documents' : id === 'branding' ? 'Logo & Branding' : id === 'video' ? 'Video & Motion' : w.label;
+      return '<button class="workspace-card '+w.cardClass+'" type="button" data-workspace-card="'+w.id+'" aria-label="Create '+escapeHTML(label)+'"><span class="workspace-card-art"><img src="'+escapeHTML(w.cardImage)+'" alt="'+escapeHTML(w.cardImageAlt)+'" loading="'+(index<3?'eager':'lazy')+'" decoding="async"><span class="workspace-card-copy"><b>'+escapeHTML(label)+'</b><small>'+descriptions[id]+'</small><span class="workspace-card-link">Start creating <i data-lucide="arrow-up-right"></i></span></span></span></button>';
+    }).join('') + '<button class="workspace-card workspace-card-delva" type="button" data-delva-open aria-label="Open DELVA AI"><span class="workspace-card-art"><span class="delva-home-art"><i data-lucide="sparkles"></i><b>DELVA AI</b><small>Chat · Text-to-Video · Image-to-Video</small></span><span class="workspace-card-copy"><b>DELVA AI</b><small>Chat, Text-to-Video, Image-to-Video</small><span class="workspace-card-link">Create with DELVA <i data-lucide="arrow-up-right"></i></span></span></span></button>';
     refreshIcons();
   }
 
@@ -74,9 +78,9 @@
     location.href = url.toString();
   }
   function setConnection(label, note, state = 'warn') {
-    $('#modeIndicator').innerHTML = `<span class="dot-${state}"></span><span>${escapeHTML(label)}</span>`;
-    $('#connectionLabel').textContent = note;
-    $('#connectionDot').className = `connection-dot ${state}`;
+    const indicator = $('#modeIndicator'); if (indicator) indicator.innerHTML = `<span class="dot-${state}"></span><span>${escapeHTML(label)}</span>`;
+    const labelNode = $('#connectionLabel'); if (labelNode) labelNode.textContent = note;
+    const dot = $('#connectionDot'); if (dot) dot.className = `connection-dot ${state}`;
   }
   function setBanner(message) { const b = $('#statusBanner'); b.hidden = !message; b.textContent = message || ''; }
   function emptyState(icon, title, description, buttonText, action) {
@@ -90,8 +94,9 @@
   function renderProjects() {
     const recent = projects.slice().sort((a,b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)).slice(0,3);
     const recentBlock = $('.recent-block');
-    if (recentBlock) recentBlock.hidden = recent.length === 0;
+    if (recentBlock) recentBlock.hidden = false;
     $('#recentProjects').innerHTML = recent.map(projectCard).join('');
+    if ($('#homeRecentEmpty')) $('#homeRecentEmpty').hidden = recent.length > 0;
     let items = projects.slice(); const q = ($('#projectSearch')?.value || '').trim().toLowerCase();
     if (q) items = items.filter(p => (p.title || '').toLowerCase().includes(q));
     const sort = $('#projectSort')?.value || 'updated';
@@ -143,7 +148,8 @@
       ? '<div class="empty-state"><span class="empty-icon"><i data-lucide="search-x"></i></span><h3>No matching templates</h3><p>Try a different search.</p></div>'
       : '<div class="empty-state"><span class="empty-icon"><i data-lucide="store"></i></span><h3>Marketplace catalog is not connected yet</h3><p>You can still browse and purchase on FlowvaMarket. Once its public catalog endpoint is connected, approved templates will appear here automatically.</p><a class="button button-secondary" href="https://flowvamarket.com" target="_blank" rel="noopener noreferrer">Visit FlowvaMarket <i data-lucide="external-link"></i></a></div>';
     $('#templateGrid').innerHTML = filtered.length ? filtered.map(templateCard).join('') : empty;
-    $('#homeTemplateGrid').innerHTML = marketplaceTemplates.slice(0, 3).map(templateCard).join('') || '<div class="home-template-empty"><span class="home-template-empty-art"><i data-lucide="layout-template"></i><i data-lucide="sparkles"></i></span><div><b>Fresh ideas are on their way</b><p>FlowvaMarket templates will appear here when its public catalogue connection is ready. You can explore and create your own designs in the meantime.</p></div></div>';
+    $('#homeTemplateGrid').innerHTML = marketplaceTemplates.slice(0, 3).map(templateCard).join('');
+    if ($('#homeTemplateEmpty')) $('#homeTemplateEmpty').hidden = marketplaceTemplates.length > 0;
     const status = marketplaceTemplates.length ? `${marketplaceTemplates.length} marketplace template${marketplaceTemplates.length === 1 ? '' : 's'} available.` : 'Browse and create freely. FlowvaMarket templates will appear here when the catalogue endpoint is connected.';
     $('#templateStatus').textContent = status;
     $('#homeTemplateStatus').textContent = status;
@@ -462,8 +468,6 @@
   $('#createModal').addEventListener('click', e => { if (e.target.id === 'createModal') closeCreateModal(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCreateModal(); });
   $('#projectImport').addEventListener('change', async e => { await importAssets([...e.target.files]); e.target.value = ''; });
-  $('#createCategorySearch')?.addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); let shown = 0; $$('#creationCategoryRow [data-workspace-card]').forEach(card => { const match = card.textContent.toLowerCase().includes(q); card.hidden = !match; if (match) shown++; }); $('#categorySearchEmpty').hidden = shown > 0; });
-  $('#createCategorySearch')?.addEventListener('keydown', e => { if (e.key === 'Enter') { const first = $$('#creationCategoryRow [data-workspace-card]').find(card => !card.hidden); if (first) { const workspace = WORKSPACES.get(first.dataset.workspaceCard); if (workspace?.status === 'planned') toast(`${workspace.label} workspace is planned; its editor is not available yet.`, 'info'); else showCreateModal(null, workspace?.id); } } });
   $('#projectSearch').addEventListener('input', renderProjects); $('#projectSort').addEventListener('change', renderProjects); $('#assetSearch').addEventListener('input', renderAssets); $('#templateSearch').addEventListener('input', renderMarketplaceTemplates); $('#myTemplateSearch').addEventListener('input', renderMyTemplates);
   $('#appVersion').textContent = 'v' + (CFG.APP_VERSION || '');
   renderWorkspaceCards(); refreshIcons(); renderFrequentPresets(); load(); loadMarketplaceTemplates(); loadMyTemplates();
