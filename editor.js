@@ -7000,7 +7000,7 @@ canvas.on('after:render', e => {   // registered after the precision overlay's o
     if (!editorParams.get('project_name')) $('#projectName').value = `Untitled ${activeCreatePreset.title.toLowerCase()}`;
   }
   const customCanvasWidth = Number(editorParams.get('custom_width') || 0), customCanvasHeight = Number(editorParams.get('custom_height') || 0);
-  if (freshSession && Number.isInteger(customCanvasWidth) && Number.isInteger(customCanvasHeight) && customCanvasWidth >= 64 && customCanvasHeight >= 64 && customCanvasWidth <= 10000 && customCanvasHeight <= 10000) {
+  if (editorParams.get('fresh') === '1' && Number.isInteger(customCanvasWidth) && Number.isInteger(customCanvasHeight) && customCanvasWidth >= 64 && customCanvasHeight >= 64 && customCanvasWidth <= 10000 && customCanvasHeight <= 10000) {
     resizeCanvas(customCanvasWidth, customCanvasHeight);
     syncSizeSelect();
   }
