@@ -2,7 +2,7 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const cfg=window.FLOWVA_CONFIG||{};
-const routeNames={home:'/editor',projects:'/editor/projects',templates:'/editor/templates',library:'/editor/assets'};
+const routeNames={home:'/editor',search:'/editor/search',projects:'/editor/projects',templates:'/editor/templates',library:'/editor/assets'};
 function toast(message,type='info'){
  const n=$('#toast');if(!n)return;
  n.querySelector('.toast-message').textContent=message;
@@ -17,15 +17,15 @@ function route(view,replace=false){
  const button=$('[data-view="'+view+'"]');if(button)button.click();
  $$('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view));
 }
-function currentView(){const p=location.hash.replace(/^#/,'');return Object.keys(routeNames).find(k=>routeNames[k]===p)||'home'}
+function currentView(){const p=location.hash.replace(/^#/,'').split('?')[0];return Object.keys(routeNames).find(k=>routeNames[k]===p)||'home'}
 function syncView(){const view=currentView();const btn=$('.sidebar [data-view="'+view+'"]')||$('.mobile-bottom-nav [data-view="'+view+'"]');if(btn)btn.click();$$('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view))}
 function openUtility(title,html){
  $('#utilityTitle').textContent=title;$('#utilityContent').innerHTML=html;$('#utilitySheet').hidden=false;document.body.classList.add('utility-open');window.lucide?.createIcons?.({attrs:{'stroke-width':1.8}});
 }
 function closeUtility(){$('#utilitySheet').hidden=true;document.body.classList.remove('utility-open')}
 async function openDelva(){
- const target=new URL(cfg.EDITOR_PATH||'editor.html',location.href);
- target.searchParams.set('mode','delva');target.searchParams.set('preset','video');target.searchParams.set('fresh','1');
+ const target=new URL('delva/',location.href);
+ target.searchParams.set('returnTo',location.href);
  const returnTo=target.toString();
  if(!cfg.BACKEND_ENABLED||!window.FlowvaAPI?.me){toast('Account verification is not available because the Flowva account API is not configured.','warning');return}
  try{await FlowvaAPI.me();location.href=returnTo}
@@ -45,18 +45,36 @@ function openHelp(){openUtility('Help & support','<p class="utility-intro">Find 
 function openSettings(){openUtility('Settings','<p class="utility-intro">Workspace preferences and account settings.</p>'+utilityAction('user-round','Profile','Manage account details','profile')+utilityAction('palette','Brand kit','Manage brand assets in the editor','brand')+utilityAction('bell','Notifications','Notification preferences','notifications')+utilityAction('wallet','Billing & credits','Wallet and billing settings','credits')+'<p class="utility-note">Account settings are managed by FlowvaMarket. Workspace-specific settings are available inside the editor.</p>')}
 function openCredits(){openUtility('Credits wallet','<div class="utility-empty"><i data-lucide="wallet"></i><b>Credit balance unavailable</b><p>The current editor API does not expose a wallet balance or purchase-history endpoint. No balance is being estimated or displayed.</p><button class="button button-primary" type="button" data-utility-action="market">Open FlowvaMarket</button></div>')}
 function openNotifications(){openUtility('Notifications','<div class="utility-empty"><i data-lucide="bell"></i><b>Notifications are not connected</b><p>The current editor API does not expose notification or unread-count endpoints yet.</p><button class="button button-secondary" type="button" data-utility-action="retry-notifications">Try again</button></div>')}
-function search(){
+async function search(){
  const input=$('#createCategorySearch'),q=(input?.value||'').trim(),kind=$('#homeSearchCategory')?.value||'all';
  if(!q){toast('Type what you are looking for.','warning');input?.focus();return}
- if(kind==='projects'||kind==='all'){const p=$('#projectSearch');if(p)p.value=q}
- if(kind==='templates'||kind==='all'){const p=$('#templateSearch');if(p)p.value=q}
- if(kind==='assets'||kind==='all'){const p=$('#assetSearch');if(p)p.value=q}
- if(kind==='projects')route('projects');else if(kind==='templates')route('templates');else if(kind==='assets')route('library');else{
-  const hit=$$('.workspace-card').some(c=>c.textContent.toLowerCase().includes(q.toLowerCase()));
-  if(hit){const cards=$$('.workspace-card');cards.forEach(c=>c.hidden=!c.textContent.toLowerCase().includes(q.toLowerCase()));$('#categorySearchEmpty').hidden=cards.some(c=>!c.hidden);$('#creationCategoryRow').scrollIntoView({behavior:'smooth',block:'center'})}
-  else if(window.FlowvaAPI?.templates?.list){route('templates');toast('Showing available template results.','info')}
-  else toast('No matching workspace or connected search source was found.','info');
- }
+ const params=new URLSearchParams({q,category:kind});
+ history.pushState({view:'search'},'','#/editor/search?'+params.toString());
+ const btn=$('.sidebar [data-view="home"]');if(btn)btn.click();
+ const searchBtn=$('.sidebar [data-view="home"]');if(searchBtn)searchBtn.classList.remove('active');
+ const searchView=$('#view-search');$$('.view').forEach(v=>v.classList.toggle('active',v===searchView));
+ $('#breadcrumb').textContent='WORKSPACE / SEARCH';$('#pageTitle').textContent='Search results';
+ $('#searchResultsLabel').textContent='Results for “'+q+'”';
+ $('#searchResults').innerHTML='<div class="search-loading"><i data-lucide="loader-circle"></i> Searching your workspace…</div>';
+ const tabs=$$('.search-result-tabs [data-search-tab]');tabs.forEach(t=>t.classList.toggle('active',t.dataset.searchTab===kind));
+ const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const query=q.toLowerCase();let rows=[];
+ try{
+  if(kind==='all'||kind==='projects'){
+   let data=[];
+   if(cfg.BACKEND_ENABLED&&window.FlowvaAPI?.projects?.list){const r=await FlowvaAPI.projects.list();data=Array.isArray(r.data)?r.data:(r.data?.items||[])}
+   else data=await FlowvaProjectEngine.listProjects();
+   data.filter(x=>String(x.title||x.name||'').toLowerCase().includes(query)).forEach(x=>rows.push('<article class="search-result"><span class="search-result-icon"><i data-lucide="file-image"></i></span><span><b>'+safe(x.title||x.name)+'</b><small>Project</small></span><button class="button button-secondary" data-open="'+safe(x.id)+'">Open</button></article>'));
+  }
+  if(kind==='all'||kind==='templates'){
+   if(cfg.BACKEND_ENABLED&&window.FlowvaAPI?.templates?.list){const r=await FlowvaAPI.templates.list();const data=Array.isArray(r.data)?r.data:(r.data?.items||[]);data.filter(x=>(String(x.title||x.name||'')+' '+String(x.description||'')+' '+String(x.category||'')).toLowerCase().includes(query)).forEach(x=>{const href=x.productUrl||x.marketplaceUrl||x.url||'';rows.push('<article class="search-result"><span class="search-result-icon"><i data-lucide="layout-template"></i></span><span><b>'+safe(x.title||x.name||'Template')+'</b><small>Marketplace template</small></span>'+(href?'<a class="button button-secondary" href="'+safe(href)+'" target="_blank" rel="noopener">View</a>':'<span class="search-unavailable">Preview unavailable</span>')+'</article>')})}
+  }
+  if(kind==='all'||kind==='assets'){
+   const data=await FlowvaProjectEngine.listAssets();data.filter(x=>String(x.name||'').toLowerCase().includes(query)).forEach(x=>rows.push('<article class="search-result"><span class="search-result-icon"><i data-lucide="image"></i></span><span><b>'+safe(x.name)+'</b><small>Asset · '+safe(x.type||'File')+'</small></span><button class="button button-secondary" data-use-asset="'+safe(x.id)+'">Use</button></article>'));
+  }
+  $('#searchResults').innerHTML=rows.length?rows.join(''):'<div class="search-empty"><i data-lucide="search-x"></i><b>No matching results</b><p>Try another search term or category.</p></div>';
+ }catch(e){$('#searchResults').innerHTML='<div class="search-empty"><i data-lucide="alert-circle"></i><b>Search could not be completed</b><p>'+safe(e.message)+'</p><button class="button button-secondary" type="button" id="retryHomeSearch">Retry search</button></div>';$('#retryHomeSearch')?.addEventListener('click',search)}
+ window.lucide?.createIcons?.({attrs:{'stroke-width':1.8}});
 }
 function runUtility(action){
  closeUtility();
@@ -67,9 +85,7 @@ function runUtility(action){
  else if(action==='profile')openProfile();
  else if(action==='market')window.open(cfg.MARKETPLACE_ORIGIN||'https://flowvamarket.com','_blank','noopener');
  else if(action==='brand')toast('Brand assets can be managed from the editor Brand Kit panel.','info');
- else if(action==='logout'){
-  const url=new URL('/logout',cfg.MARKETPLACE_ORIGIN||'https://flowvamarket.com');window.location.href=url.toString();
- }else if(action==='retry-notifications')toast('Notifications cannot be refreshed until the notification API is connected.','warning');
+ else if(action==='logout')toast('A logout endpoint is not exposed by the connected editor API. Open FlowvaMarket to manage your signed-in session.','warning');else if(action==='retry-notifications')toast('Notifications cannot be refreshed until the notification API is connected.','warning');
 }
 document.addEventListener('click',e=>{
  const view=e.target.closest('[data-view]');if(view){const v=view.dataset.view;if(v&&routeNames[v]){const hash='#'+routeNames[v];if(location.hash!==hash)history.pushState({view:v},'',hash);$$('.mobile-bottom-nav [data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===v))}}
@@ -88,8 +104,8 @@ $('#createCategorySearchButton')?.addEventListener('click',search);
 $('#createCategorySearch')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search()}if(e.key==='Escape'){e.target.value='';$$('.workspace-card').forEach(c=>c.hidden=false)}});
 $('#globalSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#createCategorySearch').value=e.target.value;search()}});
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();const input=$('#globalSearch');input?.focus()}if(e.key==='Escape')closeUtility()});
-window.addEventListener('popstate',syncView);
+window.addEventListener('popstate',()=>{if(currentView()==='search'){const params=new URLSearchParams(location.hash.split('?')[1]||'');$('#createCategorySearch').value=params.get('q')||'';search()}else syncView()});
 window.addEventListener('hashchange',syncView);
-if(location.hash.startsWith('#/editor'))syncView();else history.replaceState({view:'home'},'','#/editor');
+if(location.hash.startsWith('#/editor/search')){const params=new URLSearchParams(location.hash.split('?')[1]||'');$('#createCategorySearch').value=params.get('q')||'';search()}else if(location.hash.startsWith('#/editor'))syncView();else history.replaceState({view:'home'},'','#/editor');
 window.lucide?.createIcons?.({attrs:{'stroke-width':1.8}});
 })();
