@@ -953,3 +953,8 @@ body.letterhead-active #stageScroll{padding-bottom:68px;box-sizing:border-box}
 #topbar .save-status[data-state="pending"] i,#topbar .save-status[data-state="saving"] i{background:#f59e0b}
 #topbar .save-status[data-state="warning"] i,#topbar .save-status[data-state="error"] i{background:#ef4444}
 @media(max-width:1250px){#topbar .save-status{display:none}}
+
+#props{display:flex;flex-direction:column;min-height:0}
+#props .delva-edit-sticky{margin-top:auto;position:sticky;bottom:0;z-index:4;padding:10px 11px 9px;border-top:1px solid #e2e8f0;background:#fff;display:grid;gap:5px}
+#props .delva-edit-sticky button{width:100%;min-height:34px;border:0;border-radius:7px;background:linear-gradient(100deg,#7c3aed,#4f46e5);color:#fff;font-size:11px;font-weight:750;display:flex;align-items:center;justify-content:center;gap:7px}
+#props .delva-edit-sticky small{color:#64748b;font-size:9px;text-align:center}
