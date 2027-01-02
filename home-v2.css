@@ -305,3 +305,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 @media(max-width:767px){
   .sidebar-delva-card{display:none!important}
 }
+
+@media(min-width:761px){
+  .sidebar:not(:hover):not(:focus-within):not(.open) .brand{
+    width:48px;height:44px;overflow:hidden;justify-content:flex-start;
+    padding:0;margin:0 auto 24px;border-radius:11px;
+  }
+  .sidebar:not(:hover):not(:focus-within):not(.open) .brand-logo{
+    display:block;flex:0 0 187px;width:187px;height:38px;
+    max-width:none;object-fit:contain;object-position:left center;
+  }
+}
