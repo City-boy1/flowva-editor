@@ -782,6 +782,7 @@ function openPublishTemplate() {
   const modal = $('#publishTemplateModal');
   if (!modal) return;
   $('#publishTitle').value = $('#projectName').value || '';
+  if ($('#publishCategory') && !$('#publishCategory').value.trim()) $('#publishCategory').value = activeWorkspaceContext?.workspace?.label || activeCreatePreset?.category || 'Design templates';
   modal.hidden = false;
   $('#publishTitle').focus();
 }
