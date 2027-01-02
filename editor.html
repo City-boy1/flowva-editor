@@ -52,6 +52,7 @@
       title="Download portable .flowva with media"><i data-lucide="file-down"></i></button>
     <button class="ghost" id="btnCloudSave" title="Save this project to your Flowva workspace">Save to
       workspace</button>
+    <button class="primary publish-template-btn" id="btnPublishTemplate" type="button" title="Publish this editable project on FlowvaMarket"><i data-lucide="store"></i> Sell as Template</button>
     <button class="primary delva-launch" id="btnDelva" type="button" title="Open DELVA AI production panel"><i data-lucide="sparkles"></i> Generate with DELVA AI</button>
 
     <button class="primary" id="exportBtn"><i data-lucide="download"></i> Export</button>
@@ -1110,6 +1111,23 @@
       </div>
       <footer><button type="button" class="ghost" id="cancelQr">Cancel</button><button type="button" class="primary"
           id="insertQr" disabled><i data-lucide="qr-code"></i> Insert editable QR</button></footer>
+    </section>
+  </div>
+
+  <div id="publishTemplateModal" class="publish-template-modal" hidden>
+    <section class="publish-template-card" role="dialog" aria-modal="true" aria-labelledby="publishTemplateTitle">
+      <header><div><h2 id="publishTemplateTitle">Sell as a FlowvaCanvas Template</h2><p>Your editable project will be submitted for marketplace review.</p></div><button type="button" class="icon-btn" id="closePublishTemplate" aria-label="Close publish dialog"><i data-lucide="x"></i></button></header>
+      <form id="publishTemplateForm">
+        <label class="publish-field"><span>Template title</span><input id="publishTitle" name="title" maxlength="150" required placeholder="Give your template a clear title"></label>
+        <label class="publish-field"><span>Description</span><textarea id="publishDescription" name="description" maxlength="2000" minlength="10" required rows="3" placeholder="Explain what buyers can edit and what the template includes"></textarea></label>
+        <div class="publish-field-row">
+          <label class="publish-field"><span>Category</span><input id="publishCategory" name="category" maxlength="60" required placeholder="e.g. Video templates"></label>
+          <label class="publish-field"><span>Price</span><input id="publishPrice" name="priceLocal" type="number" min="0.01" step="0.01" required placeholder="0.00"></label>
+        </div>
+        <label class="publish-field"><span>Currency</span><input id="publishCurrency" name="currency" value="USD" minlength="3" maxlength="3" required></label>
+        <p class="publish-template-note">FlowvaCanvas uploads the editable .flowva project and a canvas thumbnail. MP4 exports alone cannot be sold as editable templates. Creator payout setup is required.</p>
+        <div class="publish-template-actions"><button type="button" class="ghost" id="cancelPublishTemplate">Cancel</button><button type="submit" class="primary" id="submitPublishTemplate">Submit for review</button></div>
+      </form>
     </section>
   </div>
 
