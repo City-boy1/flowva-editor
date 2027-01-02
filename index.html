@@ -46,7 +46,7 @@
         <div class="topbar-actions"><button class="credits-pill" type="button" data-credits-open aria-label="Open credits wallet"><i data-lucide="wallet"></i><span id="creditsLabel">Credits</span></button>
           <button class="icon-button notification-button" type="button" data-notifications-open aria-label="Notifications"><i data-lucide="bell"></i><span class="notification-dot" id="notificationDot" hidden></span></button>
           <button class="avatar-button" type="button" data-profile-open aria-label="Open profile menu"><span class="profile-avatar" id="topAvatar">F</span></button>
-          <button class="button button-primary top-new-design" id="newBtn"><i data-lucide="plus"></i><span>New design</span></button></div>
+          <button class="button button-primary top-new-design" id="newBtn" hidden><i data-lucide="plus"></i><span>New design</span></button></div>
       </header>
 
       <section class="view active" id="view-home">
@@ -181,6 +181,7 @@
         <label class="field-label">Project name<input id="newProjectName" name="title" maxlength="90" required
             value="Untitled design" autocomplete="off"></label>
         <div class="create-selection-summary" id="createSelectionSummary">Instagram Post · 1080 × 1080 px</div>
+        <div class="custom-size-row"><label class="field-label">Custom width<input id="customWidth" type="number" min="64" max="10000" placeholder="Width"></label><label class="field-label">Height<input id="customHeight" type="number" min="64" max="10000" placeholder="Height"></label><label class="field-label">Unit<select id="customUnit"><option value="px">px</option><option value="in">in</option><option value="mm">mm</option></select></label></div>
         <div class="modal-actions"><button type="button" class="button button-secondary"
             id="cancelCreate">Cancel</button><button type="submit" class="button button-primary"><i
               data-lucide="arrow-right"></i> Open editor</button></div>
