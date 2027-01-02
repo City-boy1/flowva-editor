@@ -430,6 +430,7 @@
     const scale = unit === 'in' ? 96 : unit === 'mm' ? 96 / 25.4 : 1;
     const customWidth = customEntered ? Math.round(widthValue * scale) : null;
     const customHeight = customEntered ? Math.round(heightValue * scale) : null;
+    if (customEntered && (customWidth > 10000 || customHeight > 10000)) { toast('The converted canvas dimensions must not exceed 10,000 px.', 'error'); return; }
     const launchOptions = { fresh: true, workspaceId, presetId, customWidth, customHeight };
     if (presetId) recordPresetUse(presetId);
     if (!CFG.BACKEND_ENABLED) { closeCreateModal(); return openEditor({ title }, launchOptions); }
