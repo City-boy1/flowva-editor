@@ -34,11 +34,13 @@
     const label=$('#connectionLabel');if(label)label.textContent=user?(u.role==='CREATOR'?'Creator account':'FlowvaMarket account'):'Sign in to sync your workspace';
     document.querySelectorAll('[data-profile-open]').forEach(b=>{b.title=user?name:'Sign in to FlowvaMarket';});
     const credits=$('#creditsLabel');if(credits&&!user)credits.textContent='Credits';
+    if(user){ API.credits().then(data=>{const n=document.querySelector('#creditsLabel');if(n)n.textContent=String(data?.balance ?? 0)+' credits';const b=document.querySelector('#flowvaCreditsBtn span');if(b)b.textContent=String(data?.balance ?? 0)+' credits';}).catch(()=>{}); }
     window.FLOWVA_CURRENT_USER=user;
   }
   function showMenu(){if(!user){openAuth();return;}menu.hidden=!menu.hidden;}
+  if (!document.querySelector('[data-profile-open]') && $('#topbar')) { const b=document.createElement('button'); b.type='button'; b.className='icon-btn'; b.id='flowvaEditorAccountBtn'; b.setAttribute('data-profile-open',''); b.setAttribute('aria-label','FlowvaMarket account'); b.innerHTML='<i data-lucide="user-round"></i>'; const anchor=$('#exportBtn'); $('#topbar').insertBefore(b,anchor||null); window.lucide?.createIcons?.(); }
   document.querySelectorAll('[data-profile-open]').forEach(b=>b.addEventListener('click',showMenu));
-  document.querySelectorAll('[data-credits-open]').forEach(b=>b.addEventListener('click',()=>user?location.assign((CFG.MARKETPLACE_ORIGIN||'https://flowvamarket.com')+'/wallet'):openAuth()));
+  document.querySelectorAll('[data-credits-open],#flowvaCreditsBtn').forEach(b=>b.addEventListener('click',()=>user?location.assign((CFG.MARKETPLACE_ORIGIN||'https://flowvamarket.com')+'/wallet'):openAuth()));
   menu.addEventListener('click',async e=>{const b=e.target.closest('[data-auth-menu]');if(!b)return;const a=b.dataset.authMenu;menu.hidden=true;if(a==='wallet')location.assign((CFG.MARKETPLACE_ORIGIN||'https://flowvamarket.com')+'/wallet');if(a==='market')location.assign(CFG.MARKETPLACE_ORIGIN||'https://flowvamarket.com');if(a==='profile')location.assign((CFG.MARKETPLACE_ORIGIN||'https://flowvamarket.com')+'/dashboard');if(a==='logout'){try{await API.auth.logout();}catch{}paintIdentity(null);openAuth('login','');}});
   $('#fvaAuthForm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;renderAuth();const email=$('#fvaEmail').value.trim(),password=$('#fvaPassword').value;try{
     if(mode==='signup'){const result=await API.auth.signup({name:$('#fvaName').value.trim(),email,password,country:'ghana'});if(!API.hasAccessToken()){closeAuth();openAuth('login');$('#fvaAuthError').textContent='Your FlowvaMarket account was created. If email verification is required, verify it before signing in.';return;}}
