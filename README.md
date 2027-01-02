@@ -109,3 +109,5 @@ DELVA AI is built from the `City-boy1/Delva-AI` source repository into `/delva/`
 The DELVA-to-editor bridge marks the editor ready on iframe load and retains the message-based command channel.
 
 Compact layouts retain the same left sidebar, conversation and production columns; the editor and DELVA workspaces remain mutually exclusive at every viewport.
+
+Desktop DELVA panel widths are aligned to the reference proportions (216px left navigation and 360px production controls).
