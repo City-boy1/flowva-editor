@@ -22,6 +22,23 @@
     try { const m = (root.document?.cookie || '').match(new RegExp('(?:^|; )' + name + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; } catch { return ''; }
   }
 
+  async function upload(path, formData) {
+    if (!cfg.BACKEND_ENABLED) throw new ApiError('Standalone mode: no Flowva backend connected.', 0, 'standalone');
+    const headers = { Accept: 'application/json' };
+    if (accessToken) headers.Authorization = 'Bearer ' + accessToken;
+    const url = base() + prefix() + '/' + String(path).replace(/^\\/+/, '');
+    let response;
+    try {
+      response = await fetch(url, { method: 'POST', credentials: 'include', headers, body: formData });
+    } catch {
+      throw new ApiError('Cannot reach the Flowva server. Check your connection and try again.', 0, 'network');
+    }
+    let json = null;
+    try { json = await response.json(); } catch {}
+    if (!response.ok) throw new ApiError(json?.message || json?.error || 'Upload failed (' + response.status + ')', response.status, json?.code || '');
+    return { data: json && typeof json === 'object' && 'data' in json ? json.data : json };
+  }
+
   async function request(method, path, body) {
     if (!cfg.BACKEND_ENABLED) throw new ApiError('Standalone mode: no Flowva backend connected.', 0, 'standalone');
     const url = base() + prefix() + '/' + String(path).replace(/^\/+/, '');
@@ -63,7 +80,7 @@
       update: (id, data) => request('PUT', R.projects + '/' + enc(id), data),
       remove: id => request('DELETE', R.projects + '/' + enc(id))
     },
-    templates: { list: () => request('GET', R.templates) },
+    templates: { list: () => request('GET', R.templates), publish: formData => upload(R.templates + '/publish', formData) },
     listings: { list: () => request('GET', R.listings) },
     publish: data => request('POST', R.publish, data),
     purchases: { list: () => request('GET', R.purchases) },
