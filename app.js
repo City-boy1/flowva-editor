@@ -48,7 +48,7 @@
     refreshIcons();
   }
 
-  const toast = (message, type = 'info') => { const n = $('#toast'); if (n.classList.contains('toast-error') && n.classList.contains('show') && type !== 'error') return; n.querySelector('.toast-message').textContent = message; n.classList.remove('toast-error','toast-success','toast-info'); n.classList.add(type === 'error' ? 'toast-error' : type === 'success' ? 'toast-success' : 'toast-info','show'); n.hidden = false; clearTimeout(toast.timer); if (type !== 'error') toast.timer = setTimeout(() => { n.classList.remove('show'); n.hidden = true; }, 3500); };
+  const toast = (message, type = 'info') => { const n = $('#toast'); if (n.classList.contains('toast-error') && n.classList.contains('show') && type !== 'error') return; n.querySelector('.toast-message').textContent = message; n.classList.remove('toast-error','toast-success','toast-info'); n.classList.add(type === 'error' ? 'toast-error' : type === 'success' ? 'toast-success' : 'toast-info','show'); n.hidden = false; clearTimeout(toast.timer); toast.timer = setTimeout(() => { n.classList.remove('show'); n.hidden = true; }, 4000); };
   $('#toast .toast-close')?.addEventListener('click', () => { const n = $('#toast'); n.classList.remove('show'); n.hidden = true; clearTimeout(toast.timer); });
   const escapeHTML = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const safeUrl = value => { if (!value || typeof value !== 'string') return ''; if (/^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(value)) return value; try { const u = new URL(value, location.href); return ['https:', 'http:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
