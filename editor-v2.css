@@ -1,0 +1,89 @@
+/* FlowvaEditor normal-workspace visual system — aligned with Editor Home */
+:root{
+  --p:#4F46E5;--p-dark:#4338CA;--p-soft:#EEF2FF;
+  --line:#E7E7F0;--white:#FFFFFF;--bg:#F7F7FB;
+  --dark:#17172E;--muted:#6B6B82;--pink:#EC4899;
+  --canvas-bg:#EEF0F7;--violet:#7C3AED;--blue:#2563EB;--cyan:#06B6D4;
+  --top-h:60px;
+}
+html,body{background:var(--bg);color:var(--dark);font-family:'Plus Jakarta Sans',Inter,sans-serif}
+body h1,body h2,body h3,#topbar .brand-word{font-family:Outfit,'Plus Jakarta Sans',sans-serif}
+#topbar{height:60px;min-height:60px;gap:7px;padding:0 14px;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 1px 2px #17172e05}
+#topbar .brand{gap:7px;margin-right:8px}
+#topbar .brand-word{font-size:17px;font-weight:750;letter-spacing:-.55px;color:var(--dark)}
+#topbar .editor-badge{background:#F1F1F8;color:#6B6B82;border:1px solid var(--line);border-radius:6px}
+#topbar .icon-btn{border:1px solid transparent;border-radius:10px;color:#55556e}
+#topbar .icon-btn:hover{background:#F1F1F8;border-color:var(--line);color:var(--p)}
+#projectName{height:36px;max-width:190px;border:1px solid var(--line);border-radius:9px;background:#F1F1F8;color:var(--dark);font:600 12px 'Plus Jakarta Sans',sans-serif}
+#projectName:focus,#sizeSelect:focus{outline:2px solid #4F46E533;border-color:var(--p)}
+#topbar .workspace-context{border:1px solid var(--line);border-radius:9px;background:#fff;padding:5px 9px;gap:2px}
+#workspaceContextName{color:var(--dark);font-size:10px}
+#workspaceContextPreset{color:var(--muted);font-size:9px}
+#sizeSelect{border:1px solid var(--line);border-radius:9px;background:#F1F1F8;color:var(--dark);font:600 11px 'Plus Jakarta Sans',sans-serif}
+#topbar .save-status{color:var(--muted);font-size:10px}
+#topbar .save-status i{background:#10B981}
+#topbar .ghost{border:1px solid var(--line);border-radius:10px;background:#fff;color:#4b4b63}
+#topbar .primary{border-radius:10px;background:linear-gradient(110deg,var(--p),var(--violet));box-shadow:0 3px 9px #4f46e522;font:650 11px 'Plus Jakarta Sans',sans-serif}
+#topbar .delva-launch{background:linear-gradient(110deg,var(--p),var(--violet),var(--blue))}
+#topbar .publish-template-btn{background:#fff;color:var(--p);border:1px solid #D9D8FA;box-shadow:none}
+#main{grid-template-columns:76px 300px minmax(0,1fr) 320px;background:#fff}
+#rail{background:#fff;border-right:1px solid var(--line);padding:10px 7px;gap:5px}
+.rail-btn{min-height:58px;border:0;border-radius:11px;color:#6B6B82;font:600 10px 'Plus Jakarta Sans',sans-serif}
+.rail-btn svg{width:20px;height:20px}
+.rail-btn:hover{background:#F7F7FB;color:var(--p)}
+.rail-btn.active,.rail-btn.on{background:#EEF2FF;color:var(--p);border-color:transparent}
+#flyout{background:#fff;border-right:1px solid var(--line);padding:16px}
+#flyout .panel h3{font:700 17px Outfit,sans-serif;color:var(--dark)}
+#flyout input:not([type=checkbox]):not([type=radio]):not([type=color]),#flyout select,#flyout textarea,
+#props input:not([type=checkbox]):not([type=radio]):not([type=color]),#props select,#props textarea{
+ background:#F1F1F8;border:1px solid #E7E7F0;border-radius:9px;color:var(--dark);font-family:'Plus Jakarta Sans',sans-serif
+}
+#workspace{background-color:#EEF0F7;background-image:radial-gradient(#D7DAE7 0.7px,transparent .7px);background-size:16px 16px}
+#stage{box-shadow:0 14px 34px #17172e20,0 2px 6px #17172e12}
+#props{background:#fff;border-left:1px solid var(--line);color:var(--dark)}
+#props .tab{color:var(--muted);font-weight:650}
+#props .tab.active{color:var(--p);border-color:var(--p)}
+#props .tab-body{color:var(--dark)}
+#props label,.f label,.f>span{color:#55556e}
+#timeline{border-top:1px solid var(--line);background:#fff}
+body.timeline-enabled #timeline{border-top-color:#DCDCF0}
+#mobileToolStrip{background:#fff;border:1px solid var(--line);box-shadow:0 6px 22px #17172e16}
+#mobileToolStrip button{color:#55556e;font:600 9px 'Plus Jakarta Sans',sans-serif}
+#mobileToolStrip button:active,#mobileToolStrip button.active{background:#EEF2FF;color:var(--p)}
+#mobileAppNav{background:#fff;border-top:1px solid var(--line)}
+#mobileAppNav .active{color:var(--p)}
+#moreMenu{border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 48px #17172e24}
+.toastify{font-family:'Plus Jakarta Sans',sans-serif!important;border-radius:10px!important;box-shadow:0 8px 28px #17172e22!important}
+@media(min-width:1024px){
+ #topbar .delva-launch{order:90}
+ #topbar #exportBtn{order:100}
+ #main{grid-template-columns:76px 300px minmax(0,1fr) 320px}
+}
+@media(max-width:1023px){
+ #main{background:#EEF0F7}
+ #flyout,#props,#timeline{background:#fff;border-color:var(--line);box-shadow:0 -12px 34px #17172e1c}
+}
+@media(max-width:767px){
+ :root{--top-h:60px;--nav-h:68px;--sheet-h:clamp(280px,55dvh,560px)}
+ #topbar{height:60px;min-height:60px;max-height:60px;flex-wrap:nowrap;align-content:center;gap:4px;padding:0 7px;overflow:visible}
+ #topbar .brand{flex:0 0 34px;width:34px}
+ #topbar .brand .logo{width:32px;height:32px}
+ #topbar .brand .logo .mobile-brand-image{width:32px;height:32px;object-fit:contain}
+ #topbar>#projectName{display:block;order:1;flex:1 1 70px;max-width:none;height:34px;font-size:11px}
+ #topbar>#saveStatus{display:none}
+ #topbar>#btnUndo,#topbar>#btnRedo{display:grid!important;order:2;width:32px;height:34px;flex:0 0 32px}
+ #topbar>.delva-launch{display:none!important}
+ #topbar>#exportBtn{display:flex!important;order:3;flex:0 0 42px;width:42px;height:36px;min-height:36px;border-radius:9px;font-size:0}
+ #topbar>#exportBtn svg{width:18px;height:18px}
+ #main{padding-bottom:var(--nav-h)}
+ #workspace{background-size:14px 14px}
+ #mobileToolStrip{bottom:7px;min-height:50px}
+ #mobileAppNav{height:var(--nav-h);padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
+ #flyout,#props,#timeline{bottom:var(--nav-h);border-radius:16px 16px 0 0}
+}
+@media(max-width:380px){
+ #topbar .brand{flex-basis:30px;width:30px}
+ #topbar>#projectName{font-size:10px}
+ #topbar>#btnUndo,#topbar>#btnRedo{width:29px;flex-basis:29px}
+ #topbar>#exportBtn{width:38px;flex-basis:38px}
+}
