@@ -66,6 +66,7 @@
     if (options.assetId) url.searchParams.set('asset_id', options.assetId);
     if (options.customWidth) url.searchParams.set('custom_width', String(options.customWidth));
     if (options.customHeight) url.searchParams.set('custom_height', String(options.customHeight));
+    if (options.delva) url.searchParams.set('delva', '1');
     const requestedPresetId = options.presetId || options.preset || null;
     const requestedPreset = requestedPresetId ? CREATE_PRESETS[requestedPresetId] : null;
     const requestedWorkspaceId = options.workspaceId || requestedPreset?.category || null;
@@ -511,6 +512,8 @@
     }
     const createFormat = t.closest('[data-create-format]');
     if (createFormat && CREATE_PRESETS[createFormat.dataset.createFormat]) { pendingPreset = CREATE_PRESETS[createFormat.dataset.createFormat]; if (createQuery && pendingPreset.category) selectedCreateCategory = pendingPreset.category; renderCreatePicker(); }
+    const delvaHome = t.closest('[data-delva-open]');
+    if (delvaHome) { openEditor({ title: 'DELVA Video' }, { fresh: true, workspaceId: 'video', presetId: 'video', delva: true }); }
     const workspaceCard = t.closest('[data-workspace-card]');
     if (workspaceCard) {
       const workspaceId = workspaceCard.dataset.workspaceCard;
