@@ -105,3 +105,5 @@ Plain HTML, CSS and JavaScript with no framework. Fabric.js 5.x (canvas), jsPDF 
 ## Unified DELVA workspace
 
 DELVA AI is built from the `City-boy1/Delva-AI` source repository into `/delva/` during the FlowvaCanvas Pages deployment. Both workspaces share the `city-boy1.github.io/flowva-editor/` origin; the DELVA view and editor view are switched in the same application shell. The DELVA sidebar and production controls use the approved indigo/violet palette and Lucide line icons. Run the Pages workflow after changing the DELVA source to publish the updated integrated workspace.
+
+The DELVA-to-editor bridge marks the editor ready on iframe load and retains the message-based command channel.
