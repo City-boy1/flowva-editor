@@ -448,3 +448,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
   #topbar > .delva-launch{font-size:11px}
   #mobileToolStrip button{flex-basis:44px;min-width:44px}
 }
+
+@media (min-width:768px) and (max-width:1023px){#mobileAppNav{position:fixed;left:0;right:0;bottom:0;height:64px;z-index:90;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#fff;border-top:1px solid #e2e8f0;padding:4px 8px}#mobileAppNav a,#mobileAppNav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;color:#64748b;text-decoration:none;font-size:10px}#mobileAppNav .active{color:#4f46e5}}
+#moreMenu .mm-panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;border-top:1px solid var(--line);padding-top:10px}
+#moreMenu .mm-panels button{min-height:44px;border:1px solid var(--line);border-radius:9px;background:#f8fafc;color:#334155;font-size:11px;font-weight:650}
