@@ -28,6 +28,7 @@ These are not fabricated or represented with fake values:
 - Credits balance, Paystack purchase and wallet history.
 - Notification feed, unread count, mark-read and deep-link payloads.
 - Dedicated account settings, support ticket, share and backend project duplication endpoints.
+- Editable template download/clone endpoint for the Home preview's “Use template” action.
 - Creator onboarding/publishing workflow details beyond the existing FlowvaMarket facade.
 
 The home UI explains these unavailable integrations when the relevant control is opened. Backend template/project errors are shown separately from genuine empty states and provide retry actions.
