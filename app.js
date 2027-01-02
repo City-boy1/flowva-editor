@@ -91,7 +91,7 @@
   function projectCard(p) {
     const thumb = safeUrl(p.thumbnail);
     const preview = thumb ? `<img src="${escapeHTML(thumb)}" alt="Preview of ${escapeHTML(p.title)}" loading="lazy">` : '<div class="preview-placeholder"><i data-lucide="file-image"></i></div>';
-    return `<article class="project-card"><div class="project-preview">${preview}</div><div class="project-info"><div class="project-info-top"><div><b title="${escapeHTML(p.title)}">${escapeHTML(p.title || 'Untitled design')}</b><small>Saved editor project</small></div><button class="icon-button" data-open="${escapeHTML(p.id)}" aria-label="Open project ${escapeHTML(p.title)}" title="Open project"><i data-lucide="arrow-up-right"></i></button></div><div class="project-actions"><span class="project-date">Updated ${formatDate(p.updatedAt)}</span><button class="icon-button" data-delete-project="${escapeHTML(p.id)}" aria-label="Delete project" title="Delete project"><i data-lucide="trash-2"></i></button></div></div></article>`;
+    return '<article class="project-card"><div class="project-preview">' + preview + '</div><div class="project-info"><div class="project-info-top"><div><b title="' + escapeHTML(p.title) + '">' + escapeHTML(p.title || 'Untitled design') + '</b><small>Saved editor project</small></div><button class="icon-button" data-open="' + escapeHTML(p.id) + '" aria-label="Open project"><i data-lucide="arrow-up-right"></i></button></div><div class="project-actions"><span class="project-date">Updated ' + formatDate(p.updatedAt) + '</span><details class="project-menu"><summary aria-label="Project actions"><i data-lucide="more-horizontal"></i></summary><div class="project-menu-list"><button type="button" data-project-action="rename" data-project-id="' + escapeHTML(p.id) + '">Rename</button><button type="button" data-project-action="duplicate" data-project-id="' + escapeHTML(p.id) + '">Duplicate</button><button type="button" data-project-action="share" data-project-id="' + escapeHTML(p.id) + '">Share</button><button type="button" data-project-action="sell" data-project-id="' + escapeHTML(p.id) + '">Sell as template</button><button type="button" data-project-action="delete" data-project-id="' + escapeHTML(p.id) + '">Delete</button></div></details></div></div></article>';
   }
   function renderProjects() {
     const recent = projects.slice().sort((a,b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)).slice(0,3);
@@ -482,6 +482,25 @@
     if (t.closest('#refreshMyTemplates') || t.closest('[data-action="refresh-purchases"]')) loadMyTemplates(true);
     if (t.closest('#menuBtn')) $('#sidebar').classList.toggle('open');
     const open = t.closest('[data-open]'); if (open) { const p = projects.find(x => x.id === open.dataset.open); if (p) openEditor(p); }
+    const pa = t.closest('[data-project-action]');
+    if (pa) {
+      const id = pa.dataset.projectId, project = projects.find(x => String(x.id) === String(id)), actionName = pa.dataset.projectAction;
+      pa.closest('details')?.removeAttribute('open');
+      if (actionName === 'delete') deleteProject(id);
+      if (actionName === 'rename' && project) {
+        const title = prompt('Rename project', project.title || 'Untitled design');
+        if (title && title.trim()) {
+          if (CFG.BACKEND_ENABLED && window.FlowvaAPI?.projects?.update) FlowvaAPI.projects.update(id, { title: title.trim() }).then(() => load()).then(() => toast('Project renamed.', 'success')).catch(error => toast(error.message, 'error'));
+          else FlowvaProjectEngine.getProject(id).then(record => { if (!record?.content) throw new Error('Save this project once in the editor before renaming it in local storage.'); return FlowvaProjectEngine.saveProject(id, { ...record.content, name: title.trim() }, record.thumbnail); }).then(() => load()).then(() => toast('Project renamed.', 'success')).catch(error => toast(error.message, 'error'));
+        }
+      }
+      if (actionName === 'duplicate') {
+        if (CFG.BACKEND_ENABLED) toast('Project duplication is not exposed by the connected projects API yet.', 'warning');
+        else FlowvaProjectEngine.getProject(id).then(record => { if (!record?.content) throw new Error('This project has no saved editable content to duplicate.'); const title = (record.title || 'Untitled design') + ' copy'; return FlowvaProjectEngine.createProject(title).then(copy => FlowvaProjectEngine.saveProject(copy.id, { ...record.content, name: title }, record.thumbnail)); }).then(() => load()).then(() => toast('Project duplicated.', 'success')).catch(error => toast(error.message, 'error'));
+      }
+      if (actionName === 'share') toast('Project sharing is not exposed by the connected editor API yet.', 'warning');
+      if (actionName === 'sell') { toast('Template publishing is managed through FlowvaMarket creator tools.', 'info'); window.open(CFG.MARKETPLACE_ORIGIN || 'https://flowvamarket.com', '_blank', 'noopener'); }
+    }
     const dp = t.closest('[data-delete-project]'); if (dp) deleteProject(dp.dataset.deleteProject);
     const useAsset = t.closest('[data-use-asset]'); if (useAsset) openEditor(null, { fresh: true, assetId: useAsset.dataset.useAsset });
     const da = t.closest('[data-delete-asset]'); if (da) deleteAsset(da.dataset.deleteAsset);
