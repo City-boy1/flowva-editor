@@ -6,7 +6,7 @@ const word=$('.brand-word');if(word)word.textContent='FLOWVA';const logo=$('.bra
 const pub=$('#btnPublishTemplate');if(pub)pub.innerHTML=ico('store')+' Publish as Template';
 function topBtn(id,label,icon){let b=$('#'+id);if(!b){b=document.createElement('button');b.type='button';b.id=id;b.className='ghost';b.innerHTML=ico(icon)+' <span>'+label+'</span>';b.title=label;top.insertBefore(b,$('#exportBtn'));}return b;}
 const notesBtn=topBtn('flowvaNotesBtn','Notes','sticky-note'),helpBtn=topBtn('flowvaHelpBtn','Help','circle-help'),creditsBtn=topBtn('flowvaCreditsBtn','Credits','wallet');
-creditsBtn.onclick=()=>location.href='https://flowvamarket.com/wallet';
+creditsBtn.onclick=()=>window.FlowvaAuthUI?.user()?location.assign('https://flowvamarket.com/wallet'):window.FlowvaAuthUI?.open('login');
 const drawer=document.createElement('aside');drawer.id='flowvaUtilityDrawer';drawer.className='flowva-utility-drawer';drawer.hidden=true;drawer.innerHTML='<header><div><small>FLOWVA EDITOR</small><h2 id="flowvaDrawerTitle">Notes</h2></div><button class="flowva-close" aria-label="Close">'+ico('x')+'</button></header><div id="flowvaDrawerBody" class="flowva-drawer-body"></div>';document.body.append(drawer);
 const shade=document.createElement('div');shade.id='flowvaDrawerShade';shade.className='flowva-drawer-shade';shade.hidden=true;document.body.append(shade);
 function close(){drawer.hidden=true;shade.hidden=true;document.body.classList.remove('flowva-drawer-open');}
