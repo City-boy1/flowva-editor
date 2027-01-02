@@ -54,6 +54,7 @@ jobs:
         run: |
           node --check editor/editor.js
           node --check editor/app.js
+          node --check editor/home-v2.js
           node --check editor/mobile.js
           node --check editor/project-engine.js
           node --check editor/api/client.js
