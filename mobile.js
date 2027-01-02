@@ -123,7 +123,7 @@
     const button = event.target.closest('[data-mobile-tool]');
     if (!button) return;
     const action = button.dataset.mobileTool;
-    if (action === 'select') { setSheet(null); FE().canvas?.discardActiveObject?.(); FE().canvas?.requestRenderAll?.(); return; }
+    if (action === 'select') { setSheet(null); FE().canvas?.calcOffset?.(); FE().canvas?.requestRenderAll?.(); return; }
     if (action === 'more') { moreBtn.click(); return; }
     if (action === 'text' || action === 'elements' || action === 'uploads') {
       const panel = rail.querySelector('[data-panel="'+action+'"]');
