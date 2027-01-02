@@ -199,7 +199,7 @@
 
   const more = document.createElement('div');
   more.id = 'moreMenu';
-  more.innerHTML = '<div id="mmName"></div><div id="mmSize"></div><div class="mm-zoom" id="mmZoom"></div><div class="mm-files" id="mmFiles"></div>';
+  more.innerHTML = '<div id="mmName"></div><div id="mmSize"></div><div class="mm-zoom" id="mmZoom"></div><div class="mm-files" id="mmFiles"></div><div class="mm-panels"><button type="button" data-mm-panel="layers">Layers</button><button type="button" data-mm-panel="props">Properties</button><button type="button" data-mm-panel="tl">Timeline</button></div>';
   document.body.appendChild(more);
 
   // Each moved element has a comment placeholder so desktop order is restored exactly.
@@ -236,6 +236,18 @@
   });
   more.addEventListener('click', e => {
     if (e.target.closest('.mm-files button')) more.classList.remove('open');
+  });
+  more.addEventListener('click', e => {
+    const action = e.target.closest('[data-mm-panel]');
+    if (!action) return;
+    more.classList.remove('open');
+    if (action.dataset.mmPanel === 'layers' || action.dataset.mmPanel === 'props') {
+      btnEdit.click();
+      setTimeout(() => {
+        const tab = $('#props [data-tab="'+action.dataset.mmPanel+'"]');
+        tab?.click();
+      }, 30);
+    } else if (action.dataset.mmPanel === 'tl') btnTimeline.click();
   });
   $('#sizeSelect')?.addEventListener('change', () => more.classList.remove('open'));
   $('#exportBtn')?.addEventListener('click', () => more.classList.remove('open'));
