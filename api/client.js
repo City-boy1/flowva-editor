@@ -70,6 +70,7 @@
   root.FlowvaAPI = {
     ApiError,
     setAccessToken(token) { accessToken = typeof token === 'string' ? token : ''; },
+    hasAccessToken() { return !!accessToken; },
     health: () => request('GET', R.health),
     me: () => request('GET', R.me),
     rates: () => request('GET', R.rates),                    // { base:'USD', rates:{ GHS: 15.2 }, updatedAt }
