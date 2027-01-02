@@ -4,15 +4,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#171525">
+  <meta name="theme-color" content="#F7F7FB">
   <meta name="description"
     content="FlowvaEditor is a focused creative editor. Create designs, open supported files from your device, and export your work.">
   <title>FlowvaEditor — Creative workspace</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.png">
-  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="app.css">\n  <link rel="stylesheet" href="home-v2.css">
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: data: https:; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'">
 </head>
@@ -20,131 +20,50 @@
 <body>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#home" aria-label="FlowvaEditor home">
-        <img class="brand-mark" src="assets/favicon.png" alt="FlowvaEditor" width="38" height="38">
-        <img class="brand-logo" src="assets/logo.jpg" alt="" width="187" height="38">
-      </a>
-      <div class="workspace-switch"><span class="workspace-avatar">W</span><span><b>My workspace</b><small>Personal
-            workspace</small></span><i data-lucide="chevrons-up-down"></i></div>
-      <div class="nav-label">WORKSPACE</div>
-      <nav class="primary-nav" aria-label="Workspace navigation">
-        <button class="nav-link active" data-view="home"><i
-            data-lucide="layout-dashboard"></i><span>Home</span></button>
-        <button class="nav-link" data-view="projects"><i data-lucide="files"></i><span>Projects</span><span
-            class="nav-count" id="projectCount">0</span></button>
-        <button class="nav-link" data-view="templates" title="Templates"><i
-            data-lucide="layout-template"></i><span>Templates</span><span class="nav-count"
-            id="myTemplateCount">—</span></button>
-        <button class="nav-link" data-view="library"><i data-lucide="folder-open"></i><span>Asset
-            library</span></button>
+      <a class="brand" href="#/editor" aria-label="FlowvaEditor home"><img class="brand-logo" src="assets/logo.jpg" alt="FlowvaEditor" width="187" height="38"></a>
+      <div class="nav-label">WORKSPACE</div><nav class="primary-nav" aria-label="Workspace navigation">
+        <button class="nav-link active" data-view="home"><i data-lucide="house"></i><span>Home</span></button>
+        <button class="nav-link" data-view="projects"><i data-lucide="folder"></i><span>Projects</span><span class="nav-count" id="projectCount">—</span></button>
+        <button class="nav-link" data-view="templates"><i data-lucide="layout-template"></i><span>Templates</span></button>
+        <button class="nav-link" data-view="library"><i data-lucide="images"></i><span>Asset library</span></button>
       </nav>
-      <div class="sidebar-bottom">
-        <div class="storage-card">
-          <div class="storage-heading"><i data-lucide="hard-drive"></i><b>Private asset library</b></div>
-          <p>Assets stay in this browser, not on our servers. Storage is subject to your browser and device limits.</p>
-          <div class="storage-track"><span></span></div><small id="storageSummary">Usage is calculated as you add
-            assets.</small>
-        </div>
-        <div class="sidebar-footer"><span class="profile-avatar" id="profileAvatar">F</span><span
-            class="profile-copy"><b id="profileName">Local workspace</b><small id="connectionLabel">Ready on this
-              device</small></span><span class="connection-dot warn" id="connectionDot" title="Workspace status"></span>
-        </div>
+      <div class="nav-label ai-nav-label">AI TOOLS</div>
+      <button class="nav-link delva-nav" type="button" data-delva-open><i data-lucide="sparkles"></i><span>DELVA AI</span><span class="new-pill">NEW</span></button>
+      <section class="sidebar-delva-card"><span class="delva-card-icon"><i data-lucide="sparkles"></i></span><b>DELVA AI</b><p>Chat for script, generate animation.</p><button class="button button-primary" type="button" data-delva-open>Try DELVA <i data-lucide="arrow-up-right"></i></button></section>
+      <div class="sidebar-bottom"><button class="nav-link utility-link" type="button" data-help-open><i data-lucide="circle-help"></i><span>Help</span></button>
+        <button class="nav-link utility-link" type="button" data-settings-open><i data-lucide="settings"></i><span>Settings</span></button>
+        <button class="sidebar-user" type="button" data-profile-open><span class="profile-avatar" id="profileAvatar">F</span><span class="profile-copy"><b id="profileName">Flowva workspace</b><small id="connectionLabel">Account status unavailable</small></span><i data-lucide="chevron-down"></i></button>
       </div>
     </aside>
 
     <main class="main-content">
       <div class="status-banner" id="statusBanner" role="alert" hidden></div>
       <header class="topbar">
-        <div class="mobile-brand"><button class="icon-button mobile-menu" id="menuBtn" aria-label="Open navigation"><i
-              data-lucide="menu"></i></button><img class="brand-mark small" src="assets/favicon.png" alt="" width="29"
-            height="29"></div>
-        <div class="page-heading">
-          <div class="breadcrumb" id="breadcrumb">WORKSPACE / HOME</div>
-          <h1 id="pageTitle">Your creative space</h1>
-        </div>
-        <div class="topbar-actions">
-          <div class="mode-indicator" id="modeIndicator"><span class="dot-warn"></span><span>On this device</span></div>
-          <button class="button button-primary" id="newBtn"><i data-lucide="plus"></i><span>New design</span></button>
-        </div>
+        <div class="mobile-brand"><img class="brand-logo" src="assets/logo.jpg" alt="FlowvaEditor"></div>
+        <div class="topbar-search"><i data-lucide="search"></i><input id="globalSearch" type="search" placeholder="Search projects, templates, assets..." autocomplete="off"><kbd>⌘ K</kbd></div>
+        <div class="topbar-actions"><button class="credits-pill" type="button" data-credits-open aria-label="Open credits wallet"><i data-lucide="wallet"></i><span id="creditsLabel">Credits</span></button>
+          <button class="icon-button notification-button" type="button" data-notifications-open aria-label="Notifications"><i data-lucide="bell"></i><span class="notification-dot" id="notificationDot" hidden></span></button>
+          <button class="avatar-button" type="button" data-profile-open aria-label="Open profile menu"><span class="profile-avatar" id="topAvatar">F</span></button>
+          <button class="button button-primary top-new-design" id="newBtn"><i data-lucide="plus"></i><span>New design</span></button></div>
       </header>
 
       <section class="view active" id="view-home">
-        <section class="home-welcome home-welcome-combined">
-          <div class="home-welcome-copy">
-            <div class="eyebrow"><span class="eyebrow-line"></span> YOUR IDEAS START HERE</div>
-            <h2>What would you love to <em>create today?</em></h2>
-            <p>Choose a creative workspace and start with the right canvas, tools and format. No sign-in needed to
-              explore.</p>
-            <div class="home-create-search-wrap">
-              <label class="home-create-search" for="createCategorySearch"><i data-lucide="search"></i><input id="createCategorySearch" type="search"
-                placeholder="Search a workspace or something to create" autocomplete="off"></label>
-              <button class="home-create-search-button" id="createCategorySearchButton" type="button">Search</button>
-            </div>
-          </div>
-          <div class="welcome-graphic" aria-hidden="true"><div class="graphic-orbit orbit-one"></div><div class="graphic-orbit orbit-two"></div><div class="graphic-square square-back"></div><div class="graphic-square square-front"><span>FV / STUDIO</span><b>IDEAS<br>TAKE<br>SHAPE<span>.</span></b><i></i><small>FLOWVAEDITOR</small></div><div class="graphic-dot"></div></div>
+        <section class="home-hero"><div class="hero-kicker"><span></span> FLOWVACANVAS EDITOR</div>
+          <h1>Your <span>creative space,</span><br>what will you create today?</h1>
+          <p>Design flyers, social posts, documents and videos, or generate animation with DELVA AI.</p>
+          <div class="hero-actions"><button class="button button-primary hero-new" type="button" data-action="create"><i data-lucide="plus"></i> New design</button><button class="button button-secondary hero-upload" type="button" data-action="import"><i data-lucide="upload"></i> Upload</button></div>
         </section>
-
-        <section class="home-workspaces-section" aria-labelledby="homeWorkspacesTitle">
-          <div class="section-heading home-workspaces-heading">
-            <div>
-              <div class="section-kicker">MAKE SOMETHING GREAT</div>
-              <h2 id="homeWorkspacesTitle">Explore creative workspaces</h2>
-              <p>Pick a starting point. You can always bring your own files into the editor.</p>
-            </div>
-          </div>
-          <div class="workspace-card-grid" id="creationCategoryRow" aria-label="Creative workspaces"></div>
-          <p class="category-search-empty" id="categorySearchEmpty" hidden>No matching workspace. Try another search.
-          </p>
+        <section class="home-search-section" role="search"><div class="home-search-field"><i data-lucide="search"></i><input id="createCategorySearch" type="search" placeholder="Search templates, projects, assets..." autocomplete="off"><select id="homeSearchCategory" aria-label="Search category"><option value="all">All</option><option value="templates">Templates</option><option value="projects">Projects</option><option value="assets">Assets</option></select><button id="createCategorySearchButton" type="button">Search</button></div><p id="categorySearchEmpty" class="category-search-empty" hidden>No matching category found.</p></section>
+        <section class="home-section home-workspaces-section" aria-labelledby="homeWorkspacesTitle"><div class="section-heading"><div><h2 id="homeWorkspacesTitle">Start creating</h2><p>Choose what you want to make.</p></div><button class="text-button" data-action="create">Explore all <i data-lucide="arrow-right"></i></button></div><div class="workspace-card-grid" id="creationCategoryRow" aria-label="Creative workspaces"></div></section>
+        <section class="home-section home-marketplace-block"><div class="section-heading"><div><h2>Marketplace templates</h2><p>Discover editable designs from Flowva creators.</p></div><button class="text-button" data-goto="templates">View all <i data-lucide="arrow-right"></i></button></div>
+          <div class="template-tabs" aria-label="Template categories"><button class="active" type="button" data-template-filter="all">All</button><button type="button" data-template-filter="flyers">Flyers</button><button type="button" data-template-filter="social">Social</button><button type="button" data-template-filter="letterheads">Letterheads</button><button type="button" data-template-filter="brochures">Brochures</button><button type="button" data-template-filter="motion">Motion</button><button type="button" data-template-filter="explainer">Explainer</button></div>
+          <div class="template-grid home-template-grid" id="homeTemplateGrid"></div><p class="marketplace-footnote" id="homeTemplateStatus" aria-live="polite">Loading marketplace templates…</p>
+          <div class="home-template-empty" id="homeTemplateEmpty" hidden><span><i data-lucide="layout-template"></i></span><b>No templates yet</b><p>Be the first creator to share an editable design.</p><div><button class="button button-primary" type="button" data-delva-open>Create with DELVA</button><button class="button button-secondary" type="button" data-action="import">Upload template</button></div></div>
         </section>
-
-        <section class="home-quick-actions" aria-label="More ways to get started">
-          <button class="home-import-card" data-action="import" type="button"><span class="home-import-icon"><i
-                data-lucide="upload-cloud"></i></span><span><b>Have a file already?</b><small>Bring images, audio or
-                video into your private asset library.</small></span><i data-lucide="arrow-up-right"></i></button>
-          <div class="home-local-note"><i data-lucide="shield-check"></i><span><b>Your creative space, on your
-                device.</b><small>Create and explore without an editor account. Marketplace purchases and account
-                activity stay with FlowvaMarket.</small></span></div>
+        <section class="home-section recent-block"><div class="section-heading"><div><h2>Recent projects</h2><p>Continue where you left off.</p></div><button class="text-button" data-goto="projects">View all <i data-lucide="arrow-right"></i></button></div>
+          <div class="project-grid" id="recentProjects"></div><div class="home-recent-empty" id="homeRecentEmpty" hidden><span><i data-lucide="folder-open"></i></span><b>No projects yet</b><p>Your recent designs will appear here. Start by creating a new design.</p><button class="button button-primary" type="button" data-action="create"><i data-lucide="plus"></i> Create your first design</button></div>
         </section>
-
-        <section class="section-block home-marketplace-block">
-          <div class="section-heading section-heading-inline">
-            <div>
-              <div class="section-kicker">FLOWVAMARKET COLLECTION</div>
-              <h2>Find your next starting point</h2>
-              <p>Explore marketplace templates. Browsing is open; FlowvaMarket handles accounts and checkout.</p>
-            </div>
-            <button class="text-button" data-goto="templates">Explore templates <i
-                data-lucide="arrow-right"></i></button>
-          </div>
-          <div class="template-grid" id="homeTemplateGrid"></div>
-          <p class="marketplace-footnote" id="homeTemplateStatus" aria-live="polite">FlowvaMarket templates will appear
-            here when the public catalogue endpoint is connected.</p>
-        </section>
-
-        <section class="section-block home-owned-block" hidden>
-          <div class="section-heading section-heading-inline">
-            <div>
-              <div class="section-kicker">YOUR COLLECTION</div>
-              <h2>My templates</h2>
-              <p>Templates you've purchased from FlowvaMarket.</p>
-            </div><button class="text-button" data-goto="my-templates">View my templates <i
-                data-lucide="arrow-right"></i></button>
-          </div>
-          <div class="template-grid owned-template-grid" id="homePurchasedGrid"></div>
-          <p class="marketplace-footnote" id="homePurchasedStatus" aria-live="polite"></p>
-        </section>
-
-        <section class="section-block recent-block" hidden>
-          <div class="section-heading section-heading-inline">
-            <div>
-              <div class="section-kicker">YOUR WORK</div>
-              <h2>Recent projects</h2>
-              <p>Pick up where you left off.</p>
-            </div><button class="text-button" data-goto="projects">View all projects <i
-                data-lucide="arrow-right"></i></button>
-          </div>
-          <div class="project-grid" id="recentProjects"></div>
-        </section>
+        <section class="creator-strip"><div><span><i data-lucide="store"></i></span><div><b>Sell editable templates on FlowvaMarket</b><p>Turn your designs into products other creators can use.</p></div></div><button class="button button-secondary" type="button" data-sell-template>Become a creator <i data-lucide="arrow-up-right"></i></button></section>
       </section>
 
       <section class="view" id="view-projects">
@@ -229,13 +148,12 @@
         <div class="asset-grid" id="assetGrid"></div>
       </section>
 
-      <footer class="app-footer"><span><b>FLOWVAEDITOR</b> <span class="footer-version"
-            id="appVersion"></span></span><span>Creative work, thoughtfully made.</span><a
-          href="https://flowvamarket.com" target="_blank" rel="noopener">FlowvaMarket <i
-            data-lucide="external-link"></i></a></footer>
+
     </main>
   </div>
 
+  <nav class="mobile-bottom-nav" aria-label="Primary navigation"><button class="active" type="button" data-view="home"><i data-lucide="house"></i><span>Home</span></button><button type="button" data-view="projects"><i data-lucide="folder"></i><span>Projects</span></button><button class="mobile-delva" type="button" data-delva-open aria-label="Open DELVA AI"><i data-lucide="sparkles"></i></button><button type="button" data-view="templates"><i data-lucide="layout-template"></i><span>Templates</span></button><button type="button" data-view="library"><i data-lucide="images"></i><span>Assets</span></button></nav>
+  <div class="utility-sheet-backdrop" id="utilitySheet" hidden><section class="utility-sheet" role="dialog" aria-modal="true" aria-labelledby="utilityTitle"><button class="utility-close" type="button" data-utility-close aria-label="Close"><i data-lucide="x"></i></button><h2 id="utilityTitle">FlowvaEditor</h2><div id="utilityContent"></div></section></div><button class="help-fab" type="button" data-help-open aria-label="Help and support"><i data-lucide="circle-help"></i></button>
   <div class="modal-backdrop create-modal-backdrop" id="createModal" aria-hidden="true">
     <section class="create-modal" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
       <button class="modal-close" id="closeCreateModal" aria-label="Close"><i data-lucide="x"></i></button>
@@ -277,7 +195,7 @@
   <script src="api/client.js"></script>
   <script src="project-engine.js"></script>
   <script src="app.js"></script>
-  <script src="hero-search.js"></script>
+  <script src="hero-search.js"></script>\n  <script src="home-v2.js"></script>
 </body>
 
 </html>
