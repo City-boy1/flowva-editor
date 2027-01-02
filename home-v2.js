@@ -123,5 +123,7 @@ document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLower
 window.addEventListener('popstate',()=>{if(currentView()==='search'){const params=new URLSearchParams(location.hash.split('?')[1]||'');$('#createCategorySearch').value=params.get('q')||'';search(false)}else syncView()});
 window.addEventListener('hashchange',syncView);
 if(location.hash.startsWith('#/editor/search')){const params=new URLSearchParams(location.hash.split('?')[1]||'');$('#createCategorySearch').value=params.get('q')||'';search(false)}else if(location.hash.startsWith('#/editor'))syncView();else history.replaceState({view:'home'},'','#/editor');
+window.addEventListener('offline',()=>toast('You are offline. Changes that require Flowva services may not be available.','warning'));
+window.addEventListener('online',()=>toast('Connection restored.','success'));
 window.lucide?.createIcons?.({attrs:{'stroke-width':1.8}});loadProfile();
 })();
