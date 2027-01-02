@@ -4857,7 +4857,7 @@ function openBrochureSetup({ invoker = null, first = false } = {}) {
   const dialog = $('#brochureSetup'); if (!dialog || !isBrochureActive()) return;
   const active = invoker || document.activeElement;
   brochureUI.returnFocus = active instanceof HTMLElement && !dialog.contains(active) ? active : $('#brochureSetupBtn');
-  brochureUI.draft = brochureNormalizeDoc(brochureDoc || brochureDefaultDoc()); brochureUI.first = first;
+  brochureUI.draft = brochureNormalizeDoc(brochureDoc || brochureDefaultDoc()); if (first && activeCreatePreset?.id === 'brochure-bi-fold') brochureUI.draft.format = 'bi-fold'; brochureUI.first = first;
   $('#brochureSetupTitle').textContent = first ? 'Choose your brochure format' : 'Brochure setup';
   $('#brochureSetupCancel').textContent = first ? 'Keep Tri-fold · A4' : 'Cancel';
   $('#bsScaleField').hidden = canvas.getObjects().length === 0;
