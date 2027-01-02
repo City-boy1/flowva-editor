@@ -28,7 +28,7 @@ async function loadProfile(){
   if(name){$('#profileName').textContent=name;const initials=name.split(/\\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();$('#profileAvatar').textContent=initials;$('#topAvatar').textContent=initials}
   if(email)$('#connectionLabel').textContent=email;
   if(avatar&&avatar.startsWith('https://')){['#profileAvatar','#topAvatar'].forEach(sel=>{const n=$(sel);if(n){n.textContent='';n.style.backgroundImage='url('+JSON.stringify(avatar)+')';n.style.backgroundSize='cover';n.style.backgroundPosition='center'}})}
- }catch(e){if(e.status===401||e.code==='AUTH_REQUIRED')$('#connectionLabel').textContent='Sign in to Flowva';}
+ }catch(e){if(e.status===401||e.code==='AUTH_REQUIRED')$('#connectionLabel').textContent='Sign in to Flowva';else toast('Could not load account profile: '+e.message,'error');}
 }
 function openUtility(title,html){
  $('#utilityTitle').textContent=title;$('#utilityContent').innerHTML=html;$('#utilitySheet').hidden=false;document.body.classList.add('utility-open');window.lucide?.createIcons?.({attrs:{'stroke-width':1.8}});
@@ -90,7 +90,11 @@ function runUtility(action){
  closeUtility();
  if(action==='credits')openCredits();
  else if(action==='notifications')openNotifications();
- else if(action==='help'||action==='faq'||action==='delva-guide'||action==='shortcuts'||action==='support'||action==='bug')openHelp();
+ else if(action==='help')openHelp();
+ else if(action==='faq')openUtility('Help articles','<p class="utility-intro">Browse the editor, projects, templates and asset library. Choose a workspace card to see its supported presets and tools.</p><p class="utility-note">For account, payment or marketplace questions, open FlowvaMarket support.</p>');
+ else if(action==='delva-guide')openUtility('DELVA AI guide','<p class="utility-intro">Open DELVA AI to chat about your idea, prepare a script, choose Text-to-Video or Image-to-Video, then generate your animation. Generated work can be brought back into the editor when the DELVA workspace completes its handoff.</p>');
+ else if(action==='shortcuts')openUtility('Editor shortcuts','<ul class="utility-shortcuts"><li><kbd>Ctrl / ⌘ + K</kbd> Focus search</li><li><kbd>Ctrl / ⌘ + S</kbd> Save in the editor</li><li><kbd>Space</kbd> Play or pause timeline</li><li><kbd>Esc</kbd> Close a dialog or sheet</li></ul>');
+ else if(action==='support'||action==='bug'){toast('A support-ticket API is not connected here. Opening FlowvaMarket for account support.','warning');window.open(cfg.MARKETPLACE_ORIGIN||'https://flowvamarket.com','_blank','noopener');}
  else if(action==='settings')route('settings');
  else if(action==='profile')openProfile();
  else if(action==='market')window.open(cfg.MARKETPLACE_ORIGIN||'https://flowvamarket.com','_blank','noopener');
