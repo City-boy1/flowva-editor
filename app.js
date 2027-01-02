@@ -85,7 +85,7 @@
     const labelNode = $('#connectionLabel'); if (labelNode) labelNode.textContent = note;
     const dot = $('#connectionDot'); if (dot) dot.className = `connection-dot ${state}`;
   }
-  function setBanner(message) { const b = $('#statusBanner'); b.hidden = !message; b.textContent = message || ''; }
+  function setBanner(message) { const b = $('#statusBanner'); if (b) { b.hidden = true; b.textContent = ''; } if (message) toast(message, 'error'); }
   function emptyState(icon, title, description, buttonText, action) {
     return `<div class="empty-state"><span class="empty-icon"><i data-lucide="${icon}"></i></span><h3>${escapeHTML(title)}</h3><p>${escapeHTML(description)}</p>${buttonText ? `<button class="button button-primary" data-action="${action}"><i data-lucide="${action === 'import' ? 'upload' : 'plus'}"></i>${escapeHTML(buttonText)}</button>` : ''}</div>`;
   }
@@ -188,6 +188,7 @@
       marketplaceLoadState = 'error';
       renderMarketplaceTemplates();
       $('#templateStatus').textContent = 'Could not load templates: ' + error.message;
+      toast('Could not load templates: ' + error.message, 'error');
       $('#homeTemplateStatus').textContent = 'Could not load templates: ' + error.message;
       if ($('#retryHomeTemplates')) $('#retryHomeTemplates').hidden = false;
       if ($('#homeTemplateEmpty')) $('#homeTemplateEmpty').hidden = true;
