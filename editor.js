@@ -5821,7 +5821,7 @@ $('#closeSaveGuide')?.addEventListener('click', () => { const guide = $('#saveGu
 $('#btnZoomIn').onclick = () => setZoom(S.zoom * 1.2); $('#btnZoomOut').onclick = () => setZoom(S.zoom / 1.2); $('#btnFit').onclick = fitZoom;
 $('#btnSave').onclick = saveWorkingProject;
 $('#btnDownloadProject').onclick = saveProjectFile;
-$('#btnCloudSave').onclick = saveToWorkspace;
+$('#btnCloudSave').onclick = saveToWorkspace;\n$('#btnDelva')?.addEventListener('click', () => {\n  const target = window.opener || window.parent;\n  if (S.embedded && target && target !== window) target.postMessage({ type: 'FLOWVA_DELVA_OPEN' }, CONFIG.DELVA_ORIGIN || '*');\n  else window.open('https://city-boy1.github.io/Delva-AI/', '_blank', 'noopener');\n});
 if (!CONFIG.BACKEND_ENABLED) $('#btnCloudSave').style.display = 'none';
 $('#btnOpenProject').onclick = () => $('#projectInput').click();
 $('#projectInput').onchange = async e => { const f = e.target.files[0]; if (f) { try { const raw = JSON.parse(await f.text()); const project = window.FlowvaProjectEngine ? FlowvaProjectEngine.unpackProject(raw) : raw; openProject(project); } catch (error) { toast(error.message || 'Invalid project file', 'error'); } } e.target.value = ''; };
