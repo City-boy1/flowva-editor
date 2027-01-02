@@ -50,7 +50,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{
-  font-family:'Inter',system-ui,sans-serif; font-size:13px; color:var(--dark);
+  font-family:'Plus Jakarta Sans','Inter',system-ui,sans-serif; font-size:13px; color:var(--dark);
   background:var(--light); display:grid; grid-template-rows:56px minmax(0,1fr) var(--timeline-row,236px); overflow:hidden;
 }
 button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
@@ -959,3 +959,5 @@ body.letterhead-active #stageScroll{padding-bottom:68px;box-sizing:border-box}
 #props .delva-edit-sticky{margin-top:auto;position:sticky;bottom:0;z-index:4;padding:10px 11px 9px;border-top:1px solid #e2e8f0;background:#fff;display:grid;gap:5px}
 #props .delva-edit-sticky button{width:100%;min-height:34px;border:0;border-radius:7px;background:linear-gradient(100deg,#7c3aed,#4f46e5);color:#fff;font-size:11px;font-weight:750;display:flex;align-items:center;justify-content:center;gap:7px}
 #props .delva-edit-sticky small{color:#64748b;font-size:9px;text-align:center}
+
+body h1,body h2,body h3,#topbar .brand-word{font-family:'Outfit','Plus Jakarta Sans',sans-serif}
