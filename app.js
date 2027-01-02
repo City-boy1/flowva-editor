@@ -320,7 +320,7 @@
   function showView(name) {
     $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
     $$('.nav-link').forEach(l => l.classList.toggle('active', l.dataset.view === name));
-    const headings = { home:['WORKSPACE / HOME','Your creative space'], projects:['WORKSPACE / PROJECTS','Your projects'], templates:['FLOWVAMARKET / TEMPLATES','Templates'], library:['WORKSPACE / ASSETS','Asset library'] };
+    const headings = { home:['WORKSPACE / HOME','Your creative space'], search:['WORKSPACE / SEARCH','Search results'], projects:['WORKSPACE / PROJECTS','Your projects'], templates:['FLOWVAMARKET / TEMPLATES','Templates'], library:['WORKSPACE / ASSETS','Asset library'] };
     const heading = headings[name] || headings.home;
     $('#breadcrumb').textContent = heading[0]; $('#pageTitle').textContent = heading[1];
     if (name === 'library') renderAssets(); if (name === 'templates') { loadMyTemplates(); renderMarketplaceTemplates(); } $('#sidebar').classList.remove('open');
