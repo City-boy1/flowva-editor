@@ -1,7 +1,8 @@
 /* Public deployment configuration only. Never place API secrets or private keys here. */
 window.FLOWVA_CONFIG = Object.freeze({
-  BACKEND_ENABLED: false,
-  API_BASE_URL: '',
+  BACKEND_ENABLED: true,
+  API_BASE_URL: 'https://flowva-backend-ztai.onrender.com',
+  API_PREFIX: '/api/delva/editor',
   MARKETPLACE_ORIGIN: 'https://flowvamarket.com',
   DELVA_ORIGIN: 'https://city-boy1.github.io',
   LOGIN_URL: 'https://flowvamarket.com',
