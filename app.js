@@ -4,7 +4,7 @@
   const CFG = window.FLOWVA_CONFIG || {};
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   let projects = [], assets = [], objectUrls = [], marketplaceTemplates = [], purchasedTemplates = [];
-  let myTemplateTab = 'discover', purchaseLoadState = 'idle', pendingPreset = null;
+  let myTemplateTab = 'discover', purchaseLoadState = 'idle', pendingPreset = null, marketplaceLoadState = 'idle';
   const WORKSPACES = window.FLOWVA_WORKSPACES;
   if (!WORKSPACES) throw new Error('Flowva workspace registry failed to load.');
   const CREATE_CATEGORIES = WORKSPACES.categories;
@@ -156,20 +156,33 @@
     refreshIcons();
   }
   async function loadMarketplaceTemplates() {
+    marketplaceLoadState = 'loading';
+    $('#homeTemplateStatus').textContent = 'Loading marketplace templates…';
     if (!CFG.BACKEND_ENABLED || !window.FlowvaAPI?.templates?.list) {
+      marketplaceLoadState = 'unavailable';
+      marketplaceTemplates = [];
       renderMarketplaceTemplates();
+      $('#homeTemplateStatus').textContent = 'Marketplace templates are unavailable because the catalogue API is not configured.';
+      if ($('#homeTemplateEmpty')) $('#homeTemplateEmpty').hidden = true;
       return;
     }
     try {
       const result = await FlowvaAPI.templates.list();
       const rows = arr(result?.data);
       marketplaceTemplates = rows.filter(item => item && typeof item === 'object');
+      marketplaceLoadState = 'ready';
     } catch (error) {
       marketplaceTemplates = [];
-      $('#templateStatus').textContent = `Marketplace catalog is temporarily unavailable: ${error.message}`;
-      $('#homeTemplateStatus').textContent = 'Marketplace catalog is temporarily unavailable.';
+      marketplaceLoadState = 'error';
+      renderMarketplaceTemplates();
+      $('#templateStatus').textContent = 'Could not load templates: ' + error.message;
+      $('#homeTemplateStatus').textContent = 'Could not load templates: ' + error.message;
+      if ($('#homeTemplateEmpty')) $('#homeTemplateEmpty').hidden = true;
+      return;
     }
     renderMarketplaceTemplates();
+    if ($('#homeTemplateEmpty')) $('#homeTemplateEmpty').hidden = marketplaceTemplates.length > 0 || marketplaceLoadState !== 'ready';
+    if (!marketplaceTemplates.length) $('#homeTemplateStatus').textContent = 'No templates are available yet.';
   }
 
   const recentTemplateKey = 'flowva.editor.marketplace.recent.v1';
