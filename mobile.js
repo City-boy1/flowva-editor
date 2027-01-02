@@ -16,7 +16,7 @@
   const icons = () => window.lucide && lucide.createIcons();
   const FE = () => window.FlowvaEditor || {};
   // Keep identical to the query in responsive.css.
-  const MQ = window.matchMedia('(max-width:900px), (max-height:520px) and (pointer:coarse)');
+  const MQ = window.matchMedia('(max-width:1023px), (max-height:520px) and (pointer:coarse)');
   const COARSE = window.matchMedia('(pointer:coarse)');
 
   /* 1. Bottom navigation and sheets. */
@@ -107,6 +107,44 @@
   }
   const btnEdit = navBtn('props', 'sliders-horizontal', 'Edit');
   const btnTimeline = navBtn('tl', 'film', 'Timeline');
+
+  // Mobile canvas shortcuts use the existing editor panels; they do not create a second editor.
+  const workspace = $('#workspace');
+  const toolStrip = document.createElement('nav');
+  toolStrip.id = 'mobileToolStrip';
+  toolStrip.setAttribute('aria-label','Canvas tools');
+  toolStrip.innerHTML = [
+    ['Select','mouse-pointer','select'],['Text','type','text'],['Draw','pencil','elements'],
+    ['Shapes','shapes','elements'],['Image','image','uploads'],['Video','film','uploads'],
+    ['Audio','audio-lines','uploads'],['More','ellipsis','more']
+  ].map(([label,icon,action]) => '<button type="button" data-mobile-tool="'+action+'" aria-label="'+label+'"><i data-lucide="'+icon+'"></i><span>'+label+'</span></button>').join('');
+  workspace?.appendChild(toolStrip);
+  toolStrip.addEventListener('click', event => {
+    const button = event.target.closest('[data-mobile-tool]');
+    if (!button) return;
+    const action = button.dataset.mobileTool;
+    if (action === 'select') { setSheet(null); FE().canvas?.discardActiveObject?.(); FE().canvas?.requestRenderAll?.(); return; }
+    if (action === 'more') { moreBtn.click(); return; }
+    if (action === 'text' || action === 'elements' || action === 'uploads') {
+      const panel = rail.querySelector('[data-panel="'+action+'"]');
+      if (panel) panel.click();
+    }
+  });
+
+  // App navigation is separate from the editor's contextual tool/panel controls.
+  const appNav = document.createElement('nav');
+  appNav.id = 'mobileAppNav';
+  appNav.setAttribute('aria-label','Flowva navigation');
+  appNav.innerHTML = '<a href="https://flowvamarket.com/"><i data-lucide="house"></i><span>Home</span></a><a href="https://flowvamarket.com/dashboard.html"><i data-lucide="folder"></i><span>Projects</span></a><button type="button" class="active" data-app-nav="studio"><i data-lucide="clapperboard"></i><span>Studio</span></button><button type="button" data-app-nav="templates"><i data-lucide="layout-template"></i><span>Templates</span></button><button type="button" data-app-nav="more"><i data-lucide="ellipsis"></i><span>More</span></button>';
+  document.body.appendChild(appNav);
+  appNav.addEventListener('click', event => {
+    const button = event.target.closest('[data-app-nav]');
+    if (!button) return;
+    if (button.dataset.appNav === 'more') moreBtn.click();
+    if (button.dataset.appNav === 'studio') setSheet(null);
+    if (button.dataset.appNav === 'templates') rail.querySelector('[data-panel="templates"]')?.click();
+  });
+
   function syncTimelineNav() {
     const enabled = body.classList.contains('timeline-enabled');
     btnTimeline.hidden = !enabled;
