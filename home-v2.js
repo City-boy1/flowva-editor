@@ -83,7 +83,7 @@ async function search(push=true){
    const data=await FlowvaProjectEngine.listAssets();data.filter(x=>String(x.name||'').toLowerCase().includes(query)).forEach(x=>rows.push('<article class="search-result"><span class="search-result-icon"><i data-lucide="image"></i></span><span><b>'+safe(x.name)+'</b><small>Asset · '+safe(x.type||'File')+'</small></span><button class="button button-secondary" data-use-asset="'+safe(x.id)+'">Use</button></article>'));
   }
   $('#searchResults').innerHTML=rows.length?rows.join(''):'<div class="search-empty"><i data-lucide="search-x"></i><b>No matching results</b><p>Try another search term or category.</p></div>';
- }catch(e){$('#searchResults').innerHTML='<div class="search-empty"><i data-lucide="alert-circle"></i><b>Search could not be completed</b><p>'+safe(e.message)+'</p><button class="button button-secondary" type="button" id="retryHomeSearch">Retry search</button></div>';$('#retryHomeSearch')?.addEventListener('click',()=>search(false))}
+ }catch(e){toast('Search failed: '+e.message,'error');$('#searchResults').innerHTML='<div class="search-empty"><i data-lucide="alert-circle"></i><b>Search could not be completed</b><p>'+safe(e.message)+'</p><button class="button button-secondary" type="button" id="retryHomeSearch">Retry search</button></div>';$('#retryHomeSearch')?.addEventListener('click',()=>search(false))}
  window.lucide?.createIcons?.({attrs:{'stroke-width':1.8}});
 }
 function runUtility(action){
