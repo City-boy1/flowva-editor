@@ -947,3 +947,9 @@ body.letterhead-active #stageScroll{padding-bottom:68px;box-sizing:border-box}
 .publish-template-note{margin:2px 0;color:#64748b;font-size:10px;line-height:1.5}
 .publish-template-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 @media(max-width:760px){.publish-template-btn{display:none}.publish-template-modal{padding:10px}.publish-template-card{padding:15px}.publish-field-row{grid-template-columns:1fr}}
+
+#topbar .save-status{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;color:#64748b;font-size:10px;white-space:nowrap}
+#topbar .save-status i{width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block}
+#topbar .save-status[data-state="pending"] i,#topbar .save-status[data-state="saving"] i{background:#f59e0b}
+#topbar .save-status[data-state="warning"] i,#topbar .save-status[data-state="error"] i{background:#ef4444}
+@media(max-width:1250px){#topbar .save-status{display:none}}
