@@ -778,6 +778,69 @@ function makeThumbnail() {
   } catch { return ''; }
 }
 let workspaceProjectId = new URLSearchParams(location.search).get('project_id');
+function openPublishTemplate() {
+  const modal = $('#publishTemplateModal');
+  if (!modal) return;
+  $('#publishTitle').value = $('#projectName').value || '';
+  modal.hidden = false;
+  $('#publishTitle').focus();
+}
+function closePublishTemplate() {
+  const modal = $('#publishTemplateModal');
+  if (modal) modal.hidden = true;
+}
+function dataUrlToBlob(dataUrl) {
+  const parts = String(dataUrl || '').split(',');
+  if (parts.length !== 2 || !parts[0].startsWith('data:')) throw new Error('Could not prepare the project thumbnail.');
+  const mime = parts[0].slice(5).split(';')[0] || 'image/jpeg';
+  const binary = atob(parts[1]);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+async function publishEditableTemplate(event) {
+  event?.preventDefault?.();
+  const submit = $('#submitPublishTemplate');
+  if (!window.FlowvaAPI?.templates?.publish) return toast('Marketplace publishing is unavailable.', 'error');
+  const title = $('#publishTitle').value.trim();
+  const description = $('#publishDescription').value.trim();
+  const category = $('#publishCategory').value.trim();
+  const priceLocal = Number($('#publishPrice').value);
+  const currency = $('#publishCurrency').value.trim().toUpperCase();
+  if (title.length < 3 || description.length < 10 || category.length < 2 || !Number.isFinite(priceLocal) || priceLocal <= 0 || !/^[A-Z]{3}$/.test(currency)) {
+    return toast('Complete the title, description, category, price and 3-letter currency.', 'error');
+  }
+  submit.disabled = true;
+  submit.textContent = 'Preparing editable project…';
+  try {
+    const payload = await portableSnapshot(true);
+    const projectJson = JSON.stringify(payload);
+    if (projectJson.length > 24 * 1024 * 1024) throw new Error('This editable project is larger than the marketplace upload limit. Reduce its embedded media and try again.');
+    const safeName = title.replace(/[^a-z0-9._-]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 100) || 'flowva-template';
+    const projectFile = new File([projectJson], safeName + '.flowva', { type: 'application/json' });
+    const thumbnailBlob = dataUrlToBlob(makeThumbnail());
+    const thumbnailFile = new File([thumbnailBlob], safeName + '-preview.jpg', { type: thumbnailBlob.type || 'image/jpeg' });
+    const form = new FormData();
+    form.append('file', projectFile);
+    form.append('thumbnail', thumbnailFile);
+    form.append('title', title);
+    form.append('description', description);
+    form.append('category', category);
+    form.append('priceLocal', String(priceLocal));
+    form.append('currency', currency);
+    form.append('tags', JSON.stringify(['FlowvaCanvas', 'Editable template']));
+    submit.textContent = 'Uploading for review…';
+    const result = await FlowvaAPI.templates.publish(form);
+    closePublishTemplate();
+    toast('Template submitted for marketplace review. Status: ' + (result.data?.status || 'PENDING'), 'ok');
+  } catch (error) {
+    toast(error.message || 'Could not publish this editable template.', 'error');
+  } finally {
+    submit.disabled = false;
+    submit.textContent = 'Submit for review';
+  }
+}
+
 async function saveToWorkspace() {
   if (!window.FlowvaAPI) return toast('Workspace API is unavailable', 'error');
   try {
@@ -5826,6 +5889,11 @@ $('#btnZoomIn').onclick = () => setZoom(S.zoom * 1.2); $('#btnZoomOut').onclick 
 $('#btnSave').onclick = saveWorkingProject;
 $('#btnDownloadProject').onclick = saveProjectFile;
 $('#btnCloudSave').onclick = saveToWorkspace;
+$('#btnPublishTemplate')?.addEventListener('click', openPublishTemplate);
+$('#closePublishTemplate')?.addEventListener('click', closePublishTemplate);
+$('#cancelPublishTemplate')?.addEventListener('click', closePublishTemplate);
+$('#publishTemplateModal')?.addEventListener('click', event => { if (event.target === $('#publishTemplateModal')) closePublishTemplate(); });
+$('#publishTemplateForm')?.addEventListener('submit', publishEditableTemplate);
 $('#btnDelva')?.addEventListener('click', () => {
   const target = window.opener || window.parent;
   if (S.embedded && target && target !== window && CONFIG.DELVA_ORIGIN) {
