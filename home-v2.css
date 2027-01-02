@@ -85,3 +85,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 
 .home-retry-templates{margin-top:10px;min-height:40px}.home-retry-templates[hidden]{display:none!important}
 @media(max-width:767px){.home-retry-templates{width:100%;min-height:44px}}
+
+.home-skeleton{min-height:180px;border:1px solid #E7E7F0;border-radius:14px;background:linear-gradient(100deg,#F1F1F8 25%,#FAFAFD 38%,#F1F1F8 55%);background-size:300% 100%;animation:home-shimmer 1.4s ease-in-out infinite}.project-skeleton{min-height:170px}@keyframes home-shimmer{to{background-position:-150% 0}}
+@media(max-width:767px){.home-template-grid .home-skeleton{flex:0 0 72%;min-height:160px}.project-skeleton{min-height:100px}}
