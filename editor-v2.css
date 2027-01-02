@@ -87,3 +87,35 @@ body.timeline-enabled #timeline{border-top-color:#DCDCF0}
  #topbar>#btnUndo,#topbar>#btnRedo{width:29px;flex-basis:29px}
  #topbar>#exportBtn{width:38px;flex-basis:38px}
 }
+
+/* Preview */
+.flowva-preview-open{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--dark);font:650 11px 'Plus Jakarta Sans',sans-serif;white-space:nowrap}
+.flowva-preview-open:hover{background:#F1F1F8;color:var(--p)}
+.flowva-preview-open svg{width:17px;height:17px}
+.flowva-preview{position:fixed;inset:0;z-index:1000;display:grid;grid-template-rows:60px minmax(0,1fr) 58px;background:#111827;color:#fff}
+.flowva-preview[hidden]{display:none}
+.flowva-preview-head,.flowva-preview-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 20px;background:#fff;color:#17172E}
+.flowva-preview-head{border-bottom:1px solid var(--line)}
+.flowva-preview-controls{display:flex;gap:5px;padding:4px;background:#F1F1F8;border-radius:10px}
+.flowva-preview-controls button{border:0;background:transparent;color:#6B6B82;border-radius:7px;padding:7px 12px;font:600 11px 'Plus Jakarta Sans',sans-serif}
+.flowva-preview-controls button.active{background:#fff;color:var(--p);box-shadow:0 1px 4px #17172e18}
+.flowva-preview-close{width:36px;height:36px;border:0;border-radius:9px;background:#F1F1F8;color:#17172E}
+.flowva-preview-stage{display:grid;place-items:center;min-height:0;padding:28px;overflow:auto}
+.flowva-preview-frame{display:grid;place-items:center;max-width:min(90vw,1200px);max-height:100%;padding:16px;background:#202938;border:1px solid #64748b55;border-radius:14px;box-shadow:0 20px 60px #0006}
+.flowva-preview-frame img{display:block;max-width:min(82vw,1120px);max-height:calc(100dvh - 170px);width:auto;height:auto;object-fit:contain;background:#fff;box-shadow:0 8px 30px #0005}
+.flowva-preview-frame[data-device="phone"]{width:min(360px,80vw);padding:12px;border-radius:34px}
+.flowva-preview-frame[data-device="phone"] img{max-width:100%;max-height:calc(100dvh - 210px);border-radius:20px}
+.flowva-preview-frame[data-device="tv"]{width:min(92vw,1400px);aspect-ratio:16/9}
+.flowva-preview-frame[data-device="tv"] img{max-width:100%;max-height:100%}
+.flowva-preview-frame[data-device="print"]{background:#fff;padding:24px}
+.flowva-preview-foot{border-top:1px solid var(--line);font-size:11px;color:#6B6B82}
+.flowva-preview-export{border:0;border-radius:9px;padding:9px 18px;background:linear-gradient(110deg,#4F46E5,#7C3AED);color:#fff;font:650 12px 'Plus Jakarta Sans',sans-serif}
+@media(max-width:767px){
+ .flowva-preview-open{display:none}
+ .flowva-preview{grid-template-rows:54px minmax(0,1fr) 54px}
+ .flowva-preview-head,.flowva-preview-foot{padding:0 9px;gap:5px}
+ .flowva-preview-controls button{padding:7px 8px;font-size:10px}
+ .flowva-preview-stage{padding:10px}
+ .flowva-preview-frame img{max-width:90vw;max-height:calc(100dvh - 150px)}
+ .flowva-preview-frame[data-device="phone"]{width:min(320px,84vw)}
+}
