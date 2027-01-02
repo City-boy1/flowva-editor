@@ -26,7 +26,7 @@
     if (!cfg.BACKEND_ENABLED) throw new ApiError('Standalone mode: no Flowva backend connected.', 0, 'standalone');
     const headers = { Accept: 'application/json' };
     if (accessToken) headers.Authorization = 'Bearer ' + accessToken;
-    const url = base() + prefix() + '/' + String(path).replace(/^\\/+/, '');
+    const url = base() + prefix() + '/' + String(path).replace(/^\/+/, '');
     let response;
     try {
       response = await fetch(url, { method: 'POST', credentials: 'include', headers, body: formData });
